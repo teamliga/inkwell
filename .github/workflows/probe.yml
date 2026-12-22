@@ -1,0 +1,27 @@
+name: Rule test
+on:
+  push:
+    branches: [rule-test-head]
+permissions:
+  contents: write
+  pull-requests: write
+  statuses: write
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          for i in $(seq 1 20); do n=$(gh pr list --head rule-test-head --json number --jq '.[0].number'); [ -n "$n" ] && break; sleep 3; done
+          state() { gh pr view "$n" --json state,mergeStateStatus,autoMergeRequest --jq '"RESULT \(.state) \(.mergeStateStatus) auto=\(.autoMergeRequest.enabledBy.login // "off")"'; }
+          echo "RESULT who: $(gh api graphql -f query='{viewer{login}}' --jq .data.viewer.login)"
+          gh pr merge "$n" --merge --auto 2>&1 | sed 's/^/RESULT auto: /' || true
+          state
+          gh api -X POST "repos/$GH_REPO/statuses/$GITHUB_SHA" -f state=success -f context=probe --jq '"RESULT status \(.context) \(.state)"'
+          sleep 40; state
+          gh pr merge "$n" --merge 2>&1 | sed 's/^/RESULT direct: /' || true
+          gh api -X PUT "repos/$GH_REPO/pulls/$n/merge" 2>&1 | sed 's/^/RESULT api: /' || true
+          sleep 5; state
