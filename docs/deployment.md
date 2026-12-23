@@ -83,6 +83,7 @@ It lives at [teamliga/inkwell](https://github.com/teamliga/inkwell) since 22 Dec
 - **`main` and `staging`** take pull requests with green CI only, from everyone, owners included: no direct pushes, no force pushes, no deletion (ruleset "Protected branches").
 - **`staging`** can only be merged into by an organization owner, because it deploys to the maintainer's machine (ruleset "Staging: owners only"). Contributors open pull requests against it.
 - **Nothing deploys from `main`**.
+- **Dependency updates** are Renovate's job (`renovate.json`): pull requests against `staging` on Monday mornings, security fixes at any time. It can't merge them, because only organization owners can merge into `staging`. Dependabot's alerts stay on, since Renovate reads them, but its own update pull requests stay off.
 - **Staging deploys through a Gitea mirror** that syncs only by hand. It replaced the old repository under the same name (now `apps/inkwell-archive`, read-only) and uses the webhook of the `apps` organization. Actions are off there, or Gitea would run `.github/workflows` on its own runner.
 - No approvals are required while there is one maintainer, since nobody can approve their own pull request.
 - The organization requires two-factor login.

@@ -1,5 +1,9 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:best-practices"],
+  "timezone": "Europe/Berlin",
+  "schedule": ["before 8am on monday"],
+  "prHourlyLimit": 0,
   "packageRules": [
     {
       "description": "Keep Playwright packages and the CI browser image on the same release.",
@@ -8,6 +12,22 @@
       "groupName": "Playwright",
       "groupSlug": "playwright",
       "minimumGroupSize": 3
+    },
+    {
+      "description": "Keep the Go images and CI's setup-go on the same release.",
+      "matchDepNames": ["go", "golang"],
+      "matchUpdateTypes": ["major", "minor"],
+      "groupName": "Go",
+      "groupSlug": "go"
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Images that a workflow starts with docker run.",
+      "managerFilePatterns": ["/^\\.github/workflows/[^/]+\\.ya?ml$/"],
+      "matchStrings": ["docker run [^\\n]*?(?<depName>[a-z0-9.-]+\\.[a-z]+/[a-z0-9._/-]+):(?<currentValue>[A-Za-z0-9._-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "datasourceTemplate": "docker"
     }
   ]
 }
