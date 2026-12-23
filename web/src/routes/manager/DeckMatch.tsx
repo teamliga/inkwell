@@ -19,7 +19,7 @@ import { de } from "../../i18n/de";
 import { formatDateTime, formatDay, formatLongMatchDate } from "../../lib/format";
 import { Badge, Button, DialogCancel, DialogContent, Field, FormError, Query, Select, Skeleton, useToast } from "../../ui";
 import { useManagerContext } from "./context";
-import { DeckPanel, Problems, editableTone, stageText } from "./deckParts";
+import { DeckPanel, IgnoredLines, Problems, editableTone, stageText } from "./deckParts";
 
 const t = de.manager.decks;
 const slotNumbers = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
@@ -264,6 +264,7 @@ function CheckResult({ slug, matchId, list }: { slug: string; matchId: number; l
             <InkPair combo={c.ink} />
           </div>
           <Problems problems={c.problems} />
+          <IgnoredLines lines={c.ignored} />
         </>
       )}
     </div>

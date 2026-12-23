@@ -22,6 +22,18 @@ func TestParse(t *testing.T) {
 	}
 }
 
+func TestIgnoredLeavesOutSectionHeaders(t *testing.T) {
+	headers := "Characters\nCharacters (20)\nCharacter: 8\nACTIONS:\nSongs (4):\nItems 3\nLocations ( 2 )\nCharaktere (20)\n" +
+		"Aktionen\nLieder\nGegenstände (4)\nOrte\nDeck\nMain Deck\nTotal: 60\n"
+	if got := Parse(headers).Ignored(); got == nil || len(got) != 0 {
+		t.Errorf("headers %v", got)
+	}
+	got := fmt.Sprint(Parse(headers + "Ariel - On Human Legs\n1000 Dalmatian Puppy - Tail Wagger\nItems of Power\n4 Genie - On the Job").Ignored())
+	if want := "[{16 Ariel - On Human Legs} {17 1000 Dalmatian Puppy - Tail Wagger} {18 Items of Power}]"; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
+}
+
 func TestKey(t *testing.T) {
 	for in, want := range map[string]string{
 		"Félix Madrigal - Fun-Loving Family Man": "felix madrigal - fun-loving family man",

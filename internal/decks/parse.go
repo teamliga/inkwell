@@ -3,6 +3,7 @@
 package decks
 
 import (
+	"regexp"
 	"strconv"
 	"strings"
 	"unicode"
@@ -19,8 +20,8 @@ type Line struct {
 
 // Skipped is a non-empty line that names no card, such as a section header.
 type Skipped struct {
-	LineNo int
-	Text   string
+	LineNo int    `json:"line"`
+	Text   string `json:"text"`
 }
 
 type List struct {
@@ -34,6 +35,22 @@ func (l List) Total() int {
 		n += line.Count
 	}
 	return n
+}
+
+var header = regexp.MustCompile(`(?i)^(characters?|actions?|songs?|items?|locations?|` +
+	`charaktere?|aktion(en)?|lied(er)?|gegenst(a|ä)nde?|orte?|(main ?)?deck|total|cards|karten)` +
+	`\s*:?\s*(\d+|\(\s*\d+\s*\))?\s*:?$`)
+
+// Ignored is the skipped lines that aren't section headers of the usual
+// exports, such as "Characters (20)": what the player may have meant as a card.
+func (l List) Ignored() []Skipped {
+	out := []Skipped{}
+	for _, s := range l.Skipped {
+		if !header.MatchString(s.Text) {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 const (

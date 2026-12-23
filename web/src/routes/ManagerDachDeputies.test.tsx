@@ -178,7 +178,7 @@ const matchDecks: ManagerDecks = {
   opponent: { submitted: 0, decks: null, lists: null },
 };
 
-const valid: DeckCheck = { valid: true, total: 60, ink: "amber_steel", inks: ["Amber", "Steel"], problems: [], cards: [] };
+const valid: DeckCheck = { valid: true, total: 60, ink: "amber_steel", inks: ["Amber", "Steel"], problems: [], cards: [], ignored: [] };
 
 function deputyRoutes(perms: DachPermission[]) {
   return {

@@ -98,6 +98,7 @@ export type DeckCheck = {
   inks: string[];
   problems: DeckProblem[];
   cards: { name: string; count: number; known: boolean; legal: boolean }[];
+  ignored: { line: number; text: string }[];
 };
 
 export type DeckSubmission = { slot: number; player: number; name: string; list: string; force?: boolean };

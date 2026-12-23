@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from "react";
-import type { DeckEditable, DeckMatchRef, DeckProblem } from "../../api/managerDecks";
+import type { DeckCheck, DeckEditable, DeckMatchRef, DeckProblem } from "../../api/managerDecks";
 import { de } from "../../i18n/de";
 import { Card, CardBody, CardHeader, CardTitle, type BadgeTone } from "../../ui";
 
@@ -60,5 +60,22 @@ export function Problems({ problems }: { problems: DeckProblem[] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+export function IgnoredLines({ lines }: { lines: DeckCheck["ignored"] }) {
+  if (lines.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-1 rounded-lg border border-warning p-2 text-xs">
+      <p className="font-medium">{t.ignored(lines.length)}</p>
+      <ul className="flex list-disc flex-col gap-0.5 pl-5">
+        {lines.map((l) => (
+          <li key={l.line} className="break-words">
+            {t.ignoredLine(l.line, l.text)}
+          </li>
+        ))}
+      </ul>
+      <p className="text-muted">{t.ignoredHint}</p>
+    </div>
   );
 }
