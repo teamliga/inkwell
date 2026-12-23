@@ -346,6 +346,7 @@ func (s *Store) SetTeamEntry(ctx context.Context, id, seasonID int64, e TeamEntr
 }
 
 // RemoveTeamEntry takes a team out of a season it has no players or matches in.
+// The importer then leaves it out too (removed_season_teams).
 func (s *Store) RemoveTeamEntry(ctx context.Context, id, seasonID int64, by *int64) error {
 	return s.Write(ctx, func(tx *sql.Tx) error {
 		season, err := seasonName(ctx, tx, seasonID)
@@ -371,6 +372,12 @@ func (s *Store) RemoveTeamEntry(ctx context.Context, id, seasonID int64, by *int
 		}
 		if sanctioned {
 			return ErrEntryInUse
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO removed_season_teams (season_id, team_source_id, removed_at, roster_edited_at)
+			SELECT st.season_id, t.source_id, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), st.roster_edited_at
+			FROM season_teams st JOIN teams t ON t.id = st.team_id
+			WHERE st.season_id = ? AND st.team_id = ? AND t.source_id IS NOT NULL`, seasonID, id); err != nil {
+			return err
 		}
 		if _, err := tx.ExecContext(ctx, "DELETE FROM season_teams WHERE season_id = ? AND team_id = ?", seasonID, id); err != nil {
 			return err

@@ -15,6 +15,8 @@ type AdminEdits struct {
 	Players map[string]string
 	// Seasons whose settings, or a team's entry in which, an admin changed.
 	Settings, Entries map[int64]bool
+	// By season: the source_ids of the teams an admin took out of it.
+	Removed map[int64][]string
 	// By season: the teams whose roster an admin changed, and the slugs of the
 	// players on those rosters.
 	RosterTeams   map[int64][]EditedTeam
@@ -30,7 +32,7 @@ type AdminEdits struct {
 type EditedTeam struct{ SourceID, Slug, Name string }
 
 func (s *Store) AdminEdits(ctx context.Context) (AdminEdits, error) {
-	e := AdminEdits{Players: map[string]string{}, Settings: map[int64]bool{}, Entries: map[int64]bool{},
+	e := AdminEdits{Players: map[string]string{}, Settings: map[int64]bool{}, Entries: map[int64]bool{}, Removed: map[int64][]string{},
 		RosterTeams: map[int64][]EditedTeam{}, RosterPlayers: map[int64]map[string]bool{},
 		Matches: map[int64][]string{}, MatchDivisions: map[int64]map[int]bool{}, MatchPlayers: map[int64]map[string]bool{}}
 	each := func(query string, dest []any, fn func()) error {
@@ -60,6 +62,11 @@ func (s *Store) AdminEdits(ctx context.Context) (AdminEdits, error) {
 	}
 	if err == nil {
 		err = each("SELECT id FROM seasons WHERE edited_at IS NOT NULL", []any{&season}, func() { e.Settings[season] = true })
+	}
+	if err == nil {
+		err = each("SELECT season_id, team_source_id FROM removed_season_teams", []any{&season, &source}, func() {
+			e.Removed[season] = append(e.Removed[season], source.String)
+		})
 	}
 	if err == nil {
 		err = each(`SELECT st.season_id, st.edited_at IS NOT NULL, st.roster_edited_at IS NOT NULL, t.source_id, t.slug, t.name
