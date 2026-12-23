@@ -37,24 +37,6 @@ func (l List) Total() int {
 	return n
 }
 
-const cardType = `(characters?|actions?|songs?|items?|locations?|charaktere?|aktion(en)?|lied(er)?|gegenst[aä]nde?|orte?)`
-
-var header = regexp.MustCompile(`(?i)^(` + cardType + `(\s*([&/+-]|and|und)\s*` + cardType + `)*` +
-	`|(main ?|side ?)?(deck|board)|deck ?liste?|total( cards)?|gesamt|cards|karten)` +
-	`\s*[:-]?\s*([(\[]?\s*\d+(\s*(cards?|karten))?\s*[)\]]?)?\s*:?$`)
-
-// Ignored is the skipped lines that aren't section headers of the usual
-// exports, such as "Characters (20)": what the player may have meant as a card.
-func (l List) Ignored() []Skipped {
-	out := []Skipped{}
-	for _, s := range l.Skipped {
-		if !header.MatchString(s.Text) {
-			out = append(out, s)
-		}
-	}
-	return out
-}
-
 const (
 	// Longer numbers are years or phone prefixes ("0170 …"), not copies.
 	maxCountDigits = 3
@@ -112,6 +94,24 @@ func splitLine(s string) (count int, name string, ok bool) {
 }
 
 func collapseSpaces(s string) string { return strings.Join(strings.Fields(s), " ") }
+
+const cardType = `(characters?|actions?|songs?|items?|locations?|charaktere?|aktion(en)?|lied(er)?|gegenst[aä]nde?|orte?)`
+
+var header = regexp.MustCompile(`(?i)^(` + cardType + `(\s*([&/+-]|and|und)\s*` + cardType + `)*` +
+	`|(main ?|side ?)?(deck|board)|deck ?liste?|total( cards)?|gesamt|cards|karten)` +
+	`\s*[:-]?\s*([(\[]?\s*\d+(\s*(cards?|karten))?\s*[)\]]?)?\s*:?$`)
+
+// Ignored is the skipped lines that aren't section headers of the usual
+// exports, such as "Characters (20)": what the player may have meant as a card.
+func (l List) Ignored() []Skipped {
+	out := []Skipped{}
+	for _, s := range l.Skipped {
+		if !header.MatchString(s.Text) {
+			out = append(out, s)
+		}
+	}
+	return out
+}
 
 // Key folds a card name for matching: case, accents, typographic quotes and
 // dashes, and spacing don't matter, so "Ursula's Plan" finds "Ursula’s Plan" and
