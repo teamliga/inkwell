@@ -288,6 +288,36 @@ func TestApplyLeavesOutATeamAnAdminTookOutOfTheSeason(t *testing.T) {
 	}
 }
 
+func TestApplyRekeysATeamPastARemovalOfItsDeletedNamesake(t *testing.T) {
+	ctx := context.Background()
+	for _, again := range []bool{false, true} {
+		db := newTestDB(t)
+		plan := func(source string) *Plan {
+			p := testPlan()
+			p.Teams = append(p.Teams, TeamRow{SourceID: source, Slug: "jade-otters", Name: "Jade Otters", LogoScale: 1, Active: true})
+			p.SeasonTeams = append(p.SeasonTeams, SeasonTeamRow{SeasonID: 1, TeamSourceID: source, Division: 2})
+			return p
+		}
+		otters := func() int64 { return db.id(t, "SELECT id FROM teams WHERE slug = 'jade-otters'") }
+		apply(t, db, plan("team:3"))
+		must(t, db.st.RemoveTeamEntry(ctx, otters(), 1, nil))
+		must(t, db.st.DeleteTeam(ctx, otters(), nil))
+		apply(t, db, plan("team:name:Jade Otters"))
+		want := "1"
+		if again {
+			must(t, db.st.RemoveTeamEntry(ctx, otters(), 1, nil))
+			want = "0"
+		}
+		apply(t, db, plan("team:3"))
+		if got := db.query(t, "SELECT count(*) FROM season_teams WHERE team_id = ?", otters()); got != want {
+			t.Errorf("removed again %v: %s entries, want %s", again, got, want)
+		}
+		if !again {
+			must(t, db.st.RemoveTeamEntry(ctx, otters(), 1, nil))
+		}
+	}
+}
+
 func TestRemovingATeamTheSourceNeverHadLeavesNoTrace(t *testing.T) {
 	ctx := context.Background()
 	db := newTestDB(t)

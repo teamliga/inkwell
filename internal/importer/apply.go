@@ -450,6 +450,10 @@ func (w *writer) adoptTeam(t TeamRow) (string, error) {
 		if err := w.exec("UPDATE teams SET source_id = ? WHERE id = ?", t.SourceID, id); err != nil {
 			return "", err
 		}
+		// A removal already under the new source_id is from a team deleted since.
+		if err := w.exec("DELETE FROM removed_season_teams WHERE team_source_id = ?", t.SourceID); err != nil {
+			return "", err
+		}
 		if err := w.exec("UPDATE removed_season_teams SET team_source_id = ? WHERE team_source_id = ?", t.SourceID, have.String); err != nil {
 			return "", err
 		}
