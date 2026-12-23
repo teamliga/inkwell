@@ -82,7 +82,7 @@ export const managerDecks = {
       no_cutoff: "Für dieses Spiel steht noch nicht fest, welches Set gilt.",
     },
     force: "Trotzdem speichern",
-    forceHint: "Nur für Admins, etwa für Karten mit eigener Kopienregel.",
+    forceHint: "Nur für Admins: speichert das Deck, auch wenn es die Regeln nicht erfüllt.",
     lateWarningDach: "Die Abgabefrist ist vorbei; das Deck gilt als verspätet.",
     lateWarning: "Die Abgabefrist ist vorbei; das Deck gilt als verspätet (Strafenkatalog 4.3.1).",
     save: "Speichern",

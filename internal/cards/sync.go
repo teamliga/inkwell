@@ -140,8 +140,8 @@ func (c lorcastCard) ink() *string {
 }
 
 var (
-	copyLimitPattern = regexp.MustCompile(`(?i)\byou (?:may|can) (?:only )?have (?:up to )?(any number|[0-9]+) (?:of cards named|copies of) [^\n]+? in your deck\b`)
-	copyLimitHint    = regexp.MustCompile(`(?i)\b(?:copies|any number)\b[^.\n]*\bin your deck\b`)
+	copyLimitPattern = regexp.MustCompile(`(?i)\byou (?:may|can) (?:only )?have (?:up to )?(any number|[0-9]+) (?:(?:of )?cards? named|cop(?:y|ies) of) [^\n]+? in your deck\b`)
+	copyLimitHint    = regexp.MustCompile(`(?i)\b(?:cop(?:y|ies)|any number|cards? named)\b[^\n]*\bin your deck\b`)
 )
 
 // copyLimit derives a card's deck limit from Lorcast text. nil means no rule

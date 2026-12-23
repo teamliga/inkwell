@@ -65,9 +65,8 @@ type Check struct {
 }
 
 // Validate checks a list against the league's deck rules (Regelwerk §1.10 (2):
-// at least 60 cards, at most 4 of a card except card-specific exceptions,
-// at most 2 inks) and the season's
-// format. printings are by Key, as cards are.
+// at least 60 cards, at most 4 of a card unless it sets its own limit, at most 2
+// inks) and the season's format. printings are by Key, as cards are.
 func Validate(l List, cards map[string]Card, printings map[string][]Printing, f Format) Check {
 	c := Check{Total: l.Total(), Problems: []Problem{}, Cards: []CardCheck{}}
 	banned := map[string]bool{}
