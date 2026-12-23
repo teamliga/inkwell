@@ -12,7 +12,9 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -87,6 +89,7 @@ type lorcastSet struct {
 type lorcastCard struct {
 	ID         string   `json:"id"`
 	Name       string   `json:"name"`
+	Text       string   `json:"text"`
 	Version    *string  `json:"version"`
 	ReleasedAt *string  `json:"released_at"`
 	Cost       int      `json:"cost"`
@@ -134,6 +137,37 @@ func (c lorcastCard) ink() *string {
 	slices.Sort(ids)
 	combo := strings.Join(slices.Compact(ids), "_")
 	return &combo
+}
+
+var (
+	copyLimitPattern = regexp.MustCompile(`(?i)\byou (?:may|can) (?:only )?have (?:up to )?(any number|[0-9]+) (?:of cards named|copies of) [^\n]+? in your deck\b`)
+	copyLimitHint    = regexp.MustCompile(`(?i)\b(?:copies|any number)\b[^.\n]*\bin your deck\b`)
+)
+
+// copyLimit derives a card's deck limit from Lorcast text. nil means no rule
+// was found (the normal limit is four); zero means copies are unlimited.
+func copyLimit(text string) *int {
+	match := copyLimitPattern.FindStringSubmatch(text)
+	if match == nil {
+		return nil
+	}
+	if strings.EqualFold(match[1], "any number") {
+		limit := 0
+		return &limit
+	}
+	n, err := strconv.Atoi(match[1])
+	if err == nil && n > 0 {
+		return &n
+	}
+	return nil
+}
+
+func cardCopyLimit(name, text string) *int {
+	limit := copyLimit(text)
+	if limit == nil && copyLimitHint.MatchString(text) {
+		log.Printf("cards: can't parse copy limit for %q from %q", name, text)
+	}
+	return limit
 }
 
 func fetchJSON(ctx context.Context, src Source, path string, v any) error {
@@ -191,6 +225,7 @@ func Sync(ctx context.Context, st *store.Store, src Source) (Result, error) {
 				ID: c.ID, SetCode: s.Code, CollectorNumber: c.Number, Name: c.Name, Version: c.Version,
 				Cost: c.Cost, Ink: c.ink(), Inkable: c.Inkwell, Types: c.Type, Rarity: c.Rarity,
 				CoreLegality: c.Legalities.Core, ImageURL: c.imageURL(), ReleasedAt: c.ReleasedAt,
+				MaxCopies: cardCopyLimit(c.Name, c.Text),
 			})
 		}
 	}

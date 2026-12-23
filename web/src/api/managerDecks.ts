@@ -33,7 +33,7 @@ export type ManagerDeckMatches = {
 
 export type DeckProblemCode = "unknown_card" | "too_few" | "too_many_copies" | "inks" | "not_legal" | "not_released" | "banned" | "no_cutoff";
 
-export type DeckProblem = { code: DeckProblemCode; card?: string; count?: number };
+export type DeckProblem = { code: DeckProblemCode; card?: string; count?: number; limit?: number };
 
 export type DeckPlayer = { id: number; slug: string; name: string };
 

@@ -36,7 +36,7 @@ function problemText(p: DeckProblem) {
     case "too_few":
       return t.problems.too_few(n);
     case "too_many_copies":
-      return t.problems.too_many_copies(card, n);
+      return t.problems.too_many_copies(card, n, p.limit ?? 4);
     case "inks":
       return t.problems.inks(n);
     case "not_legal":

@@ -74,7 +74,7 @@ export const managerDecks = {
     problems: {
       unknown_card: (card: string) => `Unbekannte Karte: ${card}`,
       too_few: (n: number) => `${n} Karten, es müssen mindestens 60 sein`,
-      too_many_copies: (card: string, n: number) => `${n}× ${card}, höchstens 4 erlaubt`,
+      too_many_copies: (card: string, n: number, limit: number) => `${n}× ${card}, höchstens ${limit || 4} erlaubt`,
       inks: (n: number) => (n === 0 ? "Keine Tintenfarbe erkannt" : `${n} Tintenfarben, höchstens 2 erlaubt`),
       not_legal: (card: string) => `Nicht im Format der Saison: ${card}`,
       not_released: (card: string) => `Erst ab einem späteren Set legal als dem dieses Spiels: ${card}`,

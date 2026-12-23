@@ -457,7 +457,11 @@ func problemText(p decks.Problem) string {
 	case "too_few":
 		return "nur " + strconv.Itoa(p.Count) + " Karten"
 	case "too_many_copies":
-		return strconv.Itoa(p.Count) + "× " + p.Card
+		text := strconv.Itoa(p.Count) + "× " + p.Card
+		if p.Limit > 0 {
+			text += " (höchstens " + strconv.Itoa(p.Limit) + " erlaubt)"
+		}
+		return text
 	case "inks":
 		return strconv.Itoa(p.Count) + " Tintenfarben"
 	case "not_legal":

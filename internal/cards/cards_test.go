@@ -38,6 +38,87 @@ func syncFixture(t *testing.T, st *store.Store) Result {
 	return res
 }
 
+func TestCopyLimit(t *testing.T) {
+	for text, want := range map[string]int{
+		"You may have up to 99 copies of Dalmatian Puppy - Tail Wagger in your deck.": 99,
+		"You may only have 2 copies of The Glass Slipper in your deck.":               2,
+		"You may have any number of cards named Microbots in your deck.":              0,
+	} {
+		got := copyLimit(text)
+		if got == nil || *got != want {
+			t.Errorf("copyLimit(%q) = %v, want %d", text, got, want)
+		}
+	}
+	if got := copyLimit("Remove up to 3 damage."); got != nil {
+		t.Errorf("unreadable limit got limit %d", *got)
+	}
+	singTogether := "Any number of your or your teammates' characters with total cost 8 or more may {E} to sing this song for free."
+	if got := copyLimit(singTogether); got != nil {
+		t.Errorf("Sing Together text got limit %d", *got)
+	}
+}
+
+func TestSyncCardCopyLimitsToDeckCheck(t *testing.T) {
+	dir := t.TempDir()
+	setsDir := filepath.Join(dir, "sets", "10")
+	if err := os.MkdirAll(setsDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "sets.json"), []byte(`{"results":[{"id":"10","code":"10","name":"Test"}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cardsJSON := `[
+		{"id":"slipper","name":"The Glass Slipper","text":"You may only have 2 copies of The Glass Slipper in your deck.","cost":1,"inkwell":true,"ink":"Amber","type":["Item"],"rarity":"Common","collector_number":"1","legalities":{"core":"legal"}},
+		{"id":"puppy","name":"Dalmatian Puppy","version":"Tail Wagger","text":"You may have up to 99 copies of Dalmatian Puppy - Tail Wagger in your deck.","cost":1,"inkwell":true,"ink":"Amber","type":["Character"],"rarity":"Common","collector_number":"2","legalities":{"core":"legal"}},
+		{"id":"microbots","name":"Microbots","text":"You may have any number of cards named Microbots in your deck.","cost":1,"inkwell":true,"ink":"Amber","type":["Character"],"rarity":"Common","collector_number":"3","legalities":{"core":"legal"}},
+		{"id":"sing","name":"Sing Together","text":"Any number of your or your teammates' characters with total cost 8 or more may {E} to sing this song for free.","cost":1,"inkwell":true,"ink":"Amber","type":["Song"],"rarity":"Common","collector_number":"4","legalities":{"core":"legal"}}
+	]`
+	if err := os.WriteFile(filepath.Join(setsDir, "cards.json"), []byte(cardsJSON), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	st := openStore(t)
+	if _, err := Sync(context.Background(), st, DirSource(dir)); err != nil {
+		t.Fatal(err)
+	}
+	keys := []string{
+		decks.Key("The Glass Slipper"),
+		decks.Key("Dalmatian Puppy - Tail Wagger"),
+		decks.Key("Microbots"),
+		decks.Key("Sing Together"),
+	}
+	cards, err := st.CardsByKey(context.Background(), keys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range keys[:3] {
+		if _, ok := cards[key]; !ok {
+			t.Errorf("missing synced card %q", key)
+		}
+	}
+	if limit := cards[decks.Key("The Glass Slipper")].MaxCopies; limit == nil || *limit != 2 {
+		t.Errorf("Glass Slipper limit = %v, want 2", limit)
+	}
+	if limit := cards[decks.Key("Dalmatian Puppy - Tail Wagger")].MaxCopies; limit == nil || *limit != 99 {
+		t.Errorf("Dalmatian Puppy limit = %v, want 99", limit)
+	}
+	if limit := cards[decks.Key("Microbots")].MaxCopies; limit == nil || *limit != 0 {
+		t.Errorf("Microbots limit = %v, want 0", limit)
+	}
+	if limit := cards[decks.Key("Sing Together")].MaxCopies; limit != nil {
+		t.Errorf("Sing Together limit = %d, want nil", *limit)
+	}
+
+	printings := map[string][]decks.Printing{}
+	for key := range cards {
+		printings[key] = []decks.Printing{{Set: "10", Core: "legal"}}
+	}
+	check := decks.Validate(decks.Parse("3 The Glass Slipper\n99 Microbots"), cards, printings, decks.Format{})
+	if len(check.Problems) != 1 || check.Problems[0].Code != "too_many_copies" || check.Problems[0].Limit != 2 {
+		t.Errorf("deck check = %+v", check.Problems)
+	}
+}
+
 func TestSync(t *testing.T) {
 	st := openStore(t)
 	ctx := context.Background()

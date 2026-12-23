@@ -30,6 +30,7 @@ type Card struct {
 	CoreLegality    *string
 	ImageURL        *string
 	ReleasedAt      *string
+	MaxCopies       *int
 }
 
 // SaveCards upserts a card sync's sets and cards in one transaction and records
@@ -68,12 +69,13 @@ func (s *Store) SaveCards(ctx context.Context, sets []Set, cards []Card, at time
 		}
 		upsert, err := tx.PrepareContext(ctx, `
 			INSERT INTO cards (id, set_code, collector_number, name, version, match_key, cost, ink, inkable,
-			                   types, rarity, core_legality, image_url, released_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			                   types, rarity, core_legality, image_url, released_at, max_copies)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT (id) DO UPDATE SET set_code = excluded.set_code, collector_number = excluded.collector_number,
 				name = excluded.name, version = excluded.version, match_key = excluded.match_key, cost = excluded.cost,
 				ink = excluded.ink, inkable = excluded.inkable, types = excluded.types, rarity = excluded.rarity,
-				core_legality = excluded.core_legality, image_url = excluded.image_url, released_at = excluded.released_at`)
+				core_legality = excluded.core_legality, image_url = excluded.image_url, released_at = excluded.released_at,
+				max_copies = excluded.max_copies`)
 		if err != nil {
 			return err
 		}
@@ -85,7 +87,7 @@ func (s *Store) SaveCards(ctx context.Context, sets []Set, cards []Card, at time
 			}
 			_, err := upsert.ExecContext(ctx, c.ID, c.SetCode, c.CollectorNumber, c.Name, c.Version,
 				decks.FullKey(c.Name, version), c.Cost, c.Ink, c.Inkable, strings.Join(c.Types, ","), c.Rarity,
-				c.CoreLegality, c.ImageURL, c.ReleasedAt)
+				c.CoreLegality, c.ImageURL, c.ReleasedAt, c.MaxCopies)
 			if err != nil {
 				return err
 			}
@@ -139,7 +141,7 @@ func (s *Store) CardsByKey(ctx context.Context, keys []string) (map[string]decks
 	}
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT match_key, id, name, version, cost, ink, inkable, types, rarity, set_code, collector_number,
-		       image_url IS NOT NULL
+		       image_url IS NOT NULL, max_copies
 		FROM cards WHERE match_key IN (`+strings.Repeat("?,", len(keys)-1)+`?)
 		ORDER BY match_key, `+printingOrder, args...)
 	if err != nil {
@@ -149,9 +151,10 @@ func (s *Store) CardsByKey(ctx context.Context, keys []string) (map[string]decks
 	for rows.Next() {
 		var key, types string
 		var version, ink sql.NullString
+		var maxCopies sql.NullInt64
 		var c decks.Card
 		err := rows.Scan(&key, &c.ID, &c.Name, &version, &c.Cost, &ink, &c.Inkable, &types, &c.Rarity,
-			&c.SetCode, &c.Number, &c.HasImage)
+			&c.SetCode, &c.Number, &c.HasImage, &maxCopies)
 		if err != nil {
 			return nil, err
 		}
@@ -159,6 +162,10 @@ func (s *Store) CardsByKey(ctx context.Context, keys []string) (map[string]decks
 			continue
 		}
 		c.Version, c.Ink, c.Types = version.String, ink.String, strings.Split(types, ",")
+		if maxCopies.Valid {
+			n := int(maxCopies.Int64)
+			c.MaxCopies = &n
+		}
 		out[key] = c
 	}
 	return out, rows.Err()

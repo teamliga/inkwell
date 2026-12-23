@@ -122,7 +122,7 @@ var copied = map[string]map[string]rule{
 	"cards": {
 		"id": keep, "set_code": keep, "collector_number": keep, "name": keep, "version": keep, "match_key": keep,
 		"cost": keep, "ink": keep, "inkable": keep, "types": keep, "rarity": keep, "core_legality": keep,
-		"image_url": keep, "released_at": keep,
+		"image_url": keep, "released_at": keep, "max_copies": keep,
 	},
 }
 
