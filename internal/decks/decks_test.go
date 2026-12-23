@@ -25,8 +25,13 @@ func TestParse(t *testing.T) {
 func TestIgnoredLeavesOutSectionHeaders(t *testing.T) {
 	headers := "Characters\nCharacters (20)\nCharacter: 8\nACTIONS:\nSongs (4):\nItems 3\nLocations ( 2 )\nCharaktere (20)\n" +
 		"Aktionen\nLieder\nGegenstände (4)\nOrte\nDeck\nMain Deck\nTotal: 60\n"
+	variants := "\ufeffActions & Songs (8)\nActions/Songs\nAction - Song (4)\nAktionen und Lieder\nCharacters - 20\nCharacters [20]\n" +
+		"Characters (20 cards)\nTotal Cards: 60\nTotal: 60 cards\nGesamt: 60 Karten\nDecklist\nDeckliste\nMainboard\nSideboard"
 	if got := Parse(headers).Ignored(); got == nil || len(got) != 0 {
 		t.Errorf("headers %v", got)
+	}
+	if got := Parse(variants).Ignored(); len(got) != 0 {
+		t.Errorf("header variants %v", got)
 	}
 	got := fmt.Sprint(Parse(headers + "Ariel - On Human Legs\n1000 Dalmatian Puppy - Tail Wagger\nItems of Power\n4 Genie - On the Job").Ignored())
 	if want := "[{16 Ariel - On Human Legs} {17 1000 Dalmatian Puppy - Tail Wagger} {18 Items of Power}]"; got != want {

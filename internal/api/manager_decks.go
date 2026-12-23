@@ -458,9 +458,7 @@ type deckCheckJSON struct {
 	Inks     []string          `json:"inks"`
 	Problems []decks.Problem   `json:"problems"`
 	Cards    []decks.CardCheck `json:"cards"`
-	// Lines that weren't counted, without the section headers. They don't make
-	// the deck invalid.
-	Ignored []decks.Skipped `json:"ignored"`
+	Ignored  []decks.Skipped   `json:"ignored"`
 }
 
 func (a *API) writeDeckCheck(w http.ResponseWriter, r *http.Request, f decks.Format, list string) error {

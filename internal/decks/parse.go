@@ -37,9 +37,11 @@ func (l List) Total() int {
 	return n
 }
 
-var header = regexp.MustCompile(`(?i)^(characters?|actions?|songs?|items?|locations?|` +
-	`charaktere?|aktion(en)?|lied(er)?|gegenst(a|ä)nde?|orte?|(main ?)?deck|total|cards|karten)` +
-	`\s*:?\s*(\d+|\(\s*\d+\s*\))?\s*:?$`)
+const cardType = `(characters?|actions?|songs?|items?|locations?|charaktere?|aktion(en)?|lied(er)?|gegenst[aä]nde?|orte?)`
+
+var header = regexp.MustCompile(`(?i)^(` + cardType + `(\s*([&/+-]|and|und)\s*` + cardType + `)*` +
+	`|(main ?|side ?)?(deck|board)|deck ?liste?|total( cards)?|gesamt|cards|karten)` +
+	`\s*[:-]?\s*([(\[]?\s*\d+(\s*(cards?|karten))?\s*[)\]]?)?\s*:?$`)
 
 // Ignored is the skipped lines that aren't section headers of the usual
 // exports, such as "Characters (20)": what the player may have meant as a card.
@@ -66,7 +68,7 @@ const (
 func Parse(text string) List {
 	var l List
 	index := map[string]int{}
-	for i, raw := range strings.Split(text, "\n") {
+	for i, raw := range strings.Split(strings.TrimPrefix(text, "\ufeff"), "\n") {
 		s := strings.TrimSpace(strings.ReplaceAll(raw, " ", " "))
 		if s == "" || strings.HasPrefix(s, "#") || strings.HasPrefix(s, "//") {
 			continue
