@@ -36,7 +36,12 @@ func (l List) Total() int {
 	return n
 }
 
-const maxCount = 99
+const (
+	// Longer numbers are years or phone prefixes ("0170 …"), not copies.
+	maxCountDigits = 3
+	// Sums stop here because the staging export writes them back as one line.
+	maxCount = 999
+)
 
 // Parse reads a list line by line. A line is a count, optionally followed by "x",
 // and the card's name: "4 Name", "4x Name" or "4 x Name". Lines without one are
@@ -67,11 +72,11 @@ func Parse(text string) List {
 
 func splitLine(s string) (count int, name string, ok bool) {
 	digits := strings.IndexFunc(s, func(r rune) bool { return r < '0' || r > '9' })
-	if digits <= 0 {
+	if digits <= 0 || digits > maxCountDigits {
 		return 0, "", false
 	}
 	count, err := strconv.Atoi(s[:digits])
-	if err != nil || count < 1 || count > maxCount {
+	if err != nil || count < 1 {
 		return 0, "", false
 	}
 	// The count is followed by a space or an "x": "4 Name", "4x Name", "4 x Name".

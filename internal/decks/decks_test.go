@@ -7,14 +7,14 @@ import (
 
 func TestParse(t *testing.T) {
 	l := Parse("Characters (8)\r\n4 Ariel - On Human Legs\n4x  Develop Your Brain\n\n# sideboard\n" +
-		"2 x Ursula’s Plan\n1 ariel -   on human legs\n0 Nothing\n100 Too Many\n4Ariel\n// note\n3 Xavier\n4\nGenie 3")
+		"2 x Ursula’s Plan\n1 ariel -   on human legs\n0 Nothing\n1000 Too Many\n4Ariel\n// note\n3 Xavier\n4\nGenie 3\n0170 1234567")
 	got := fmt.Sprint(l.Lines)
 	want := "[{5 Ariel - On Human Legs ariel - on human legs} {4 Develop Your Brain develop your brain} " +
 		"{2 Ursula’s Plan ursula's plan} {3 Xavier xavier}]"
 	if got != want {
 		t.Errorf("lines\n got %s\nwant %s", got, want)
 	}
-	if fmt.Sprint(l.Skipped) != "[{1 Characters (8)} {8 0 Nothing} {9 100 Too Many} {10 4Ariel} {13 4} {14 Genie 3}]" {
+	if fmt.Sprint(l.Skipped) != "[{1 Characters (8)} {8 0 Nothing} {9 1000 Too Many} {10 4Ariel} {13 4} {14 Genie 3} {15 0170 1234567}]" {
 		t.Errorf("skipped %v", l.Skipped)
 	}
 	if l.Total() != 14 {

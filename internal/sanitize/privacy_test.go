@@ -58,12 +58,12 @@ func TestSourceAPILogsAreWithheld(t *testing.T) {
 func TestDecklistKeepsOnlyCardLines(t *testing.T) {
 	t.Parallel()
 	in := "Gebaut von Erika Musterfrau\n# Telefon 1 01701234567\n// mit Max besprochen\nCharacters:\n" +
-		"4x Stitch - Rock Star\n2  Be Prepared\n\nNotiz: nicht ändern\n1 Stitch - Rock Star"
+		"4x Stitch - Rock Star\n2  Be Prepared\n\nNotiz: nicht ändern\n1 Stitch - Rock Star\n600 Microbots\n600 Microbots"
 	got, err := canonicalDecklist(in)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "5 Stitch - Rock Star\n2 Be Prepared"; got != want {
+	if want := "5 Stitch - Rock Star\n2 Be Prepared\n999 Microbots"; got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
 	before, after := decks.Parse(in), decks.Parse(got.(string))

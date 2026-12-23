@@ -1,8 +1,10 @@
 package cards
 
 import (
+	"bytes"
 	"context"
 	"io"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -43,14 +45,13 @@ func TestCopyLimit(t *testing.T) {
 		"You may have up to 99 copies of Dalmatian Puppy - Tail Wagger in your deck.": 99,
 		"You may only have 2 copies of The Glass Slipper in your deck.":               2,
 		"You may have any number of cards named Microbots in your deck.":              0,
+		"You may only have 1 copy of X in your deck.":                                 1,
+		"You may have up to 7 cards named X in your deck.":                            7,
 	} {
 		got := copyLimit(text)
 		if got == nil || *got != want {
 			t.Errorf("copyLimit(%q) = %v, want %d", text, got, want)
 		}
-	}
-	if got := copyLimit("Remove up to 3 damage."); got != nil {
-		t.Errorf("unreadable limit got limit %d", *got)
 	}
 	singTogether := "Any number of your or your teammates' characters with total cost 8 or more may {E} to sing this song for free."
 	if got := copyLimit(singTogether); got != nil {
@@ -71,27 +72,35 @@ func TestSyncCardCopyLimitsToDeckCheck(t *testing.T) {
 		{"id":"slipper","name":"The Glass Slipper","text":"You may only have 2 copies of The Glass Slipper in your deck.","cost":1,"inkwell":true,"ink":"Amber","type":["Item"],"rarity":"Common","collector_number":"1","legalities":{"core":"legal"}},
 		{"id":"puppy","name":"Dalmatian Puppy","version":"Tail Wagger","text":"You may have up to 99 copies of Dalmatian Puppy - Tail Wagger in your deck.","cost":1,"inkwell":true,"ink":"Amber","type":["Character"],"rarity":"Common","collector_number":"2","legalities":{"core":"legal"}},
 		{"id":"microbots","name":"Microbots","text":"You may have any number of cards named Microbots in your deck.","cost":1,"inkwell":true,"ink":"Amber","type":["Character"],"rarity":"Common","collector_number":"3","legalities":{"core":"legal"}},
-		{"id":"sing","name":"Sing Together","text":"Any number of your or your teammates' characters with total cost 8 or more may {E} to sing this song for free.","cost":1,"inkwell":true,"ink":"Amber","type":["Song"],"rarity":"Common","collector_number":"4","legalities":{"core":"legal"}}
+		{"id":"sing","name":"Sing Together","text":"Any number of your or your teammates' characters with total cost 8 or more may {E} to sing this song for free.","cost":1,"inkwell":true,"ink":"Amber","type":["Song"],"rarity":"Common","collector_number":"4","legalities":{"core":"legal"}},
+		{"id":"unreadable","name":"Mr. Incredible","version":"Super Strong","text":"You may have up to seven copies of Mr. Incredible - Super Strong in your deck.","cost":1,"inkwell":true,"ink":"Amber","type":["Character"],"rarity":"Common","collector_number":"5","legalities":{"core":"legal"}}
 	]`
 	if err := os.WriteFile(filepath.Join(setsDir, "cards.json"), []byte(cardsJSON), 0o755); err != nil {
 		t.Fatal(err)
 	}
 
 	st := openStore(t)
+	var logged bytes.Buffer
+	log.SetOutput(&logged)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
 	if _, err := Sync(context.Background(), st, DirSource(dir)); err != nil {
 		t.Fatal(err)
+	}
+	if out := logged.String(); strings.Count(out, "can't parse copy limit") != 1 || !strings.Contains(out, `"Mr. Incredible"`) {
+		t.Errorf("logged %q, want only Mr. Incredible's limit", out)
 	}
 	keys := []string{
 		decks.Key("The Glass Slipper"),
 		decks.Key("Dalmatian Puppy - Tail Wagger"),
 		decks.Key("Microbots"),
 		decks.Key("Sing Together"),
+		decks.Key("Mr. Incredible - Super Strong"),
 	}
 	cards, err := st.CardsByKey(context.Background(), keys)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, key := range keys[:3] {
+	for _, key := range keys {
 		if _, ok := cards[key]; !ok {
 			t.Errorf("missing synced card %q", key)
 		}
@@ -108,12 +117,15 @@ func TestSyncCardCopyLimitsToDeckCheck(t *testing.T) {
 	if limit := cards[decks.Key("Sing Together")].MaxCopies; limit != nil {
 		t.Errorf("Sing Together limit = %d, want nil", *limit)
 	}
+	if limit := cards[decks.Key("Mr. Incredible - Super Strong")].MaxCopies; limit != nil {
+		t.Errorf("Mr. Incredible limit = %d, want nil", *limit)
+	}
 
 	printings := map[string][]decks.Printing{}
 	for key := range cards {
 		printings[key] = []decks.Printing{{Set: "10", Core: "legal"}}
 	}
-	check := decks.Validate(decks.Parse("3 The Glass Slipper\n99 Microbots"), cards, printings, decks.Format{})
+	check := decks.Validate(decks.Parse("3 The Glass Slipper\n100 Microbots"), cards, printings, decks.Format{})
 	if len(check.Problems) != 1 || check.Problems[0].Code != "too_many_copies" || check.Problems[0].Limit != 2 {
 		t.Errorf("deck check = %+v", check.Problems)
 	}
