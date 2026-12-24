@@ -458,6 +458,17 @@ type deckCheckJSON struct {
 	Inks     []string          `json:"inks"`
 	Problems []decks.Problem   `json:"problems"`
 	Cards    []decks.CardCheck `json:"cards"`
+	Ignored  []decks.Skipped   `json:"ignored"`
+}
+
+func (a *API) writeDeckCheck(w http.ResponseWriter, r *http.Request, f decks.Format, list string) error {
+	lists, _, checks, err := a.checkLists(r.Context(), f, list)
+	if err != nil {
+		return err
+	}
+	c := checks[0]
+	writeJSON(w, deckCheckJSON{c.Valid, c.Total, c.Ink, league.Inks(c.Ink), c.Problems, c.Cards, lists[0].Ignored()})
+	return nil
 }
 
 func (a *API) managerCheckDeck(w http.ResponseWriter, r *http.Request) error {
@@ -475,13 +486,7 @@ func (a *API) managerCheckDeck(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	_, _, checks, err := a.checkLists(r.Context(), md.Format, req.List)
-	if err != nil {
-		return err
-	}
-	c := checks[0]
-	writeJSON(w, deckCheckJSON{c.Valid, c.Total, c.Ink, league.Inks(c.Ink), c.Problems, c.Cards})
-	return nil
+	return a.writeDeckCheck(w, r, md.Format, req.List)
 }
 
 func pathSlot(r *http.Request, m store.MatchRef) (int, error) {

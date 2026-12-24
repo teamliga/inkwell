@@ -71,6 +71,9 @@ export const managerDecks = {
     list: "Deckliste",
     checking: "Wird geprüft …",
     checkCards: (n: number) => `${n} Karten`,
+    ignored: (n: number) => (n === 1 ? "1 Zeile wurde nicht mitgezählt:" : `${n} Zeilen wurden nicht mitgezählt:`),
+    ignoredLine: (line: number, text: string) => `Zeile ${line}: ${text}`,
+    ignoredHint: "Jede Karte braucht eine eigene Zeile mit Anzahl und Name, zum Beispiel „4 Ariel - On Human Legs“.",
     problems: {
       unknown_card: (card: string) => `Unbekannte Karte: ${card}`,
       too_few: (n: number) => `${n} Karten, es müssen mindestens 60 sein`,

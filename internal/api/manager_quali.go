@@ -475,13 +475,7 @@ func (a *API) managerQualiCheckDeck(w http.ResponseWriter, r *http.Request) erro
 	if err != nil {
 		return err
 	}
-	_, _, checks, err := a.checkLists(r.Context(), format, req.List)
-	if err != nil {
-		return err
-	}
-	c := checks[0]
-	writeJSON(w, deckCheckJSON{c.Valid, c.Total, c.Ink, league.Inks(c.Ink), c.Problems, c.Cards})
-	return nil
+	return a.writeDeckCheck(w, r, format, req.List)
 }
 
 func pathQualiSlot(r *http.Request) (int, error) {

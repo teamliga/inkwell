@@ -36,7 +36,7 @@ import { de } from "../../i18n/de";
 import { formatDateTime } from "../../lib/format";
 import { Badge, Button, Card, CardBody, DialogCancel, DialogContent, DropdownMenuItem, DropdownMenuSeparator, EmptyState, Field, FormError, Query, Select, Skeleton, useToast } from "../../ui";
 import { useManagerContext } from "./context";
-import { Problems } from "./deckParts";
+import { IgnoredLines, Problems } from "./deckParts";
 
 const t = de.manager.quali;
 
@@ -431,6 +431,7 @@ function CheckResult({ slug, list }: { slug: string; list: string }) {
             <InkPair combo={c.ink} />
           </div>
           <Problems problems={c.problems} />
+          <IgnoredLines lines={c.ignored} />
         </>
       )}
     </div>

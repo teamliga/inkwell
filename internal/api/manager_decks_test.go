@@ -5,12 +5,14 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"inkwell/internal/cards"
+	"inkwell/internal/decks"
 	"inkwell/internal/store"
 )
 
@@ -230,8 +232,14 @@ func TestManagerDeckCheck(t *testing.T) {
 		t.Fatalf("check %+v", got)
 	}
 	rec = post(t, a, crowsDecks+"/check", `{"list":`+jsonString(legalDeck)+`}`, c...)
-	if got := decode[deckCheckJSON](t, rec.Body.Bytes()); !got.Valid || got.Inks[0] != "Amber" || len(got.Problems) != 0 {
+	if got := decode[deckCheckJSON](t, rec.Body.Bytes()); !got.Valid || got.Inks[0] != "Amber" || len(got.Problems) != 0 ||
+		got.Ignored == nil || len(got.Ignored) != 0 {
 		t.Fatalf("legal deck %+v", got)
+	}
+	rec = post(t, a, crowsDecks+"/check", `{"list":`+jsonString("Ariel - On Human Legs\n"+legalDeck)+`}`, c...)
+	if got := decode[deckCheckJSON](t, rec.Body.Bytes()); !got.Valid || got.Total != 60 ||
+		!slices.Equal(got.Ignored, []decks.Skipped{{LineNo: 1, Text: "Ariel - On Human Legs"}}) {
+		t.Fatalf("a card without a count %+v", got)
 	}
 }
 

@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"inkwell/internal/decks"
 	"inkwell/internal/store"
 )
 
@@ -305,6 +306,16 @@ func TestQualiRoundDualReportAndConflict(t *testing.T) {
 	}
 	wantStatus(t, post(t, a, "/api/manager/team/federkiel-freiburg/quali/report", fmt.Sprintf(`{"pairing":%d,"gamesFor":2,"gamesAgainst":4}`, p.ID), ses.quali2...),
 		http.StatusConflict, "conflict")
+}
+
+func TestQualiDeckCheckNamesIgnoredLines(t *testing.T) {
+	a, _, ses := qualiAPI(t)
+	rec := post(t, a, "/api/manager/team/wolkenschmiede-wuerzburg/quali/decks/check",
+		`{"list":"Characters (4)\n4 Goofy - Ghost Hunter\nAriel - On Human Legs"}`, ses.quali...)
+	wantStatus(t, rec, http.StatusOK, "")
+	if got := decode[deckCheckJSON](t, rec.Body.Bytes()).Ignored; !slices.Equal(got, []decks.Skipped{{LineNo: 3, Text: "Ariel - On Human Legs"}}) {
+		t.Errorf("ignored = %+v", got)
+	}
 }
 
 func TestQualiDecksPublicOnlyAfterTheFinish(t *testing.T) {

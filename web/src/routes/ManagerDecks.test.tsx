@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import App from "../App";
@@ -67,8 +67,8 @@ const decks = (over: Partial<ManagerDecks> = {}): ManagerDecks => ({
   ...over,
 });
 
-const valid: DeckCheck = { valid: true, total: 60, ink: "emerald_ruby", inks: ["Emerald", "Ruby"], problems: [], cards: [] };
-const tooFew: DeckCheck = { valid: false, total: 59, ink: "emerald_ruby", inks: ["Emerald", "Ruby"], problems: [{ code: "too_few", count: 59 }], cards: [] };
+const valid: DeckCheck = { valid: true, total: 60, ink: "emerald_ruby", inks: ["Emerald", "Ruby"], problems: [], cards: [], ignored: [] };
+const tooFew: DeckCheck = { valid: false, total: 59, ink: "emerald_ruby", inks: ["Emerald", "Ruby"], problems: [{ code: "too_few", count: 59 }], cards: [], ignored: [] };
 
 function fakeManager(state: ManagerDecks) {
   const calls: Call[] = [];
@@ -92,6 +92,7 @@ function fakeManager(state: ManagerDecks) {
         case `GET ${base}/matches/12/decks`:
           return json(state);
         case `POST ${base}/matches/12/decks/check`:
+          if (sent.list.startsWith("Ariel")) return json({ ...valid, ignored: [{ line: 1, text: "Ariel - On Human Legs" }] });
           return json(sent.list.startsWith("3") ? tooFew : valid);
         case `POST ${base}/matches/12/decks/2`: {
           const player = state.roster.find((p) => p.id === sent.player)!;
@@ -136,6 +137,23 @@ test("a late deck cites the old penalties only up to Season 3", async () => {
   };
   expect(await warning(3)).toContain("Strafenkatalog 4.3.1");
   expect(await warning(4)).toBe("Die Abgabefrist ist vorbei; das Deck gilt als verspätet.");
+});
+
+test("the check names the lines it didn't count, even in a valid deck", async () => {
+  fakeManager(decks({ own: [] }));
+  const user = userEvent.setup();
+  render("/manager/decks/12");
+  const own = within(await screen.findByRole("region", { name: "Eure Decks" }));
+  await user.click(own.getAllByRole("button", { name: "Deck abgeben" })[0]);
+  const dialog = within(await screen.findByRole("dialog", { name: "Deck 1 abgeben" }));
+  await user.click(dialog.getByLabelText("Deckliste"));
+  await user.paste("Ariel - On Human Legs");
+  expect(await dialog.findByText("Gültig")).toBeInTheDocument();
+  expect(dialog.getByText("1 Zeile wurde nicht mitgezählt:")).toBeInTheDocument();
+  expect(dialog.getByText("Zeile 1: Ariel - On Human Legs")).toBeInTheDocument();
+  await user.clear(dialog.getByLabelText("Deckliste"));
+  await user.paste("4 Mad Hatter - Unruly Eccentric");
+  await waitFor(() => expect(dialog.queryByText(/nicht mitgezählt/)).not.toBeInTheDocument());
 });
 
 test("a manager pastes a list, sees it checked, and hands it in", async () => {

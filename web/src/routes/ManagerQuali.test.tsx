@@ -109,6 +109,8 @@ function fake(start: ManagerQuali | { tournament: null }) {
         state = { ...s, participant: { ...s.participant!, checkedInAt: sent.checkedIn ? "2026-11-08T10:00:00Z" : null } };
         return json(state);
       }
+      if (url === `${base}/decks/check`)
+        return json({ valid: false, total: 4, ink: "amber", inks: ["Amber"], problems: [], cards: [], ignored: [{ line: 2, text: "Ariel - On Human Legs" }] });
       if (url === `${base}/candidates?q=evi`) return json([{ id: 9, slug: "eva-ernst", name: "Eva Ernst", nickname: "Evi", lastTeam: { slug: "funkenflug", name: "Funkenflug Hamburg" } }]);
       if (url === `${base}/candidates?q=kaputt`) return json({ error: { code: "bad_request", message: "Fehler" } }, 400);
       if (url.startsWith(`${base}/candidates`)) return json([]);
@@ -160,6 +162,17 @@ test("the Quali section shows only for a team in a tournament, with check-in, ro
   await user.click(screen.getByRole("button", { name: "Jetzt einchecken" }));
   expect(await screen.findByText("Eingecheckt am 08.11.2026, 11:00.")).toBeInTheDocument();
   expect(posts(calls)).toEqual([{ method: "POST", url: "/api/manager/team/wolkenschmiede-wuerzburg/quali/checkin", body: { checkedIn: true } }]);
+});
+
+test("the deck check names the lines it didn't count", async () => {
+  fake(quali());
+  const user = userEvent.setup();
+  render("/manager/quali");
+  await user.click(await screen.findByRole("button", { name: "Deck abgeben" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  await user.click(dialog.getByLabelText("Deckliste"));
+  await user.paste("4 Goofy - Ghost Hunter\nAriel - On Human Legs");
+  expect(await dialog.findByText("Zeile 2: Ariel - On Human Legs")).toBeInTheDocument();
 });
 
 test("a manager adds a player the site knows through the search", async () => {
