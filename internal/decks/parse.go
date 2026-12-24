@@ -36,12 +36,8 @@ func (l List) Total() int {
 	return n
 }
 
-const (
-	// Longer numbers are years or phone prefixes ("0170 …"), not copies.
-	maxCountDigits = 3
-	// Sums stop here because the staging export writes them back as one line.
-	maxCount = 999
-)
+// Longer numbers are years or phone prefixes ("0170 …"), not copies.
+const maxCountDigits = 3
 
 // Parse reads a list line by line. A line is a count, optionally followed by "x",
 // and the card's name: "4 Name", "4x Name" or "4 x Name". Lines without one are
@@ -61,7 +57,7 @@ func Parse(text string) List {
 		}
 		key := Key(name)
 		if j, seen := index[key]; seen {
-			l.Lines[j].Count = min(l.Lines[j].Count+count, maxCount)
+			l.Lines[j].Count += count
 			continue
 		}
 		index[key] = len(l.Lines)

@@ -103,7 +103,6 @@ Optional areas (sponsors, raffles, Set Champs, community, the streamer team, the
 - [docs/season-4.md](docs/season-4.md): the rules for Season 4 as built, on top of the [league's concept](docs/ligakonzept-2027.md).
 - [docs/DESIGN.md](docs/DESIGN.md): the design language.
 - [docs/deployment.md](docs/deployment.md): running it, our stacks and the repository's rules.
-- [docs/staging-export.md](docs/staging-export.md) and [docs/staging-privacy.md](docs/staging-privacy.md): making a copy of real data without real people.
 
 What is planned or broken is in the [issues](https://github.com/teamliga/inkwell/issues), not in these files.
 
