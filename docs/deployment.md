@@ -35,7 +35,7 @@ The maintainer's Gitea holds a read-only mirror of the GitHub repository that ne
 
 **Production** will move to its own server. Until then `.doco-cd.yml` has no block for it: the stack on the apps VM keeps running the version it got last, and merges to `main` deploy nothing. When the server is ready, give production its own block (or its own doco-cd target) again, with `SSO: "true"` until go-live.
 
-**To staging:** merge the feature PR into `staging`, look at what came in since the last sync, sync the mirror and check the site. The sync takes the tip of `staging`, so only organization owners can merge there. Everyone else, auto-merge included, is refused. A sync without new commits sends no webhook. **To `main`:** open a PR `staging` → `main` and merge it. One promotion can carry several features.
+**To staging:** merge the feature PR into `staging`, look at what came in since the last sync, sync the mirror and check the site. The sync takes the tip of `staging`, so only organization owners can merge there. Everyone else, auto-merge included, is refused. A sync without new commits sends no webhook. **To `main`:** open a PR `staging` → `main` and merge it. One promotion can carry several features. A fix that can't wait for one takes the route under [Urgent fixes](#urgent-fixes).
 
 **To change a setting** (hostname, login in front, data path), edit the stack's block in `.doco-cd.yml` on the branch it deploys from. A new domain is `PUBLIC_HOST` and `PUBLIC_URL`. Secrets go into the VM's env file (mode 600), never into git. Staging never shares production's.
 
@@ -70,6 +70,29 @@ A demo site offers these accounts for switching with one click, on the login pag
 - **Start over:** as the demo admin on `/demo`. If the site doesn't come up: `docker compose -p inkwell-staging stop`, `sudo rm /opt/apps/inkwell/staging/inkwell.db*`, `docker compose -p inkwell-staging start`.
 - **Test a migration on real data:** stop the staging stack, `sudo rsync -a --delete /opt/apps/inkwell/data/ /opt/apps/inkwell/staging/`, and start it.
 - **Remove it:** `docker compose -p inkwell-staging down`.
+
+### Urgent fixes
+
+A security update or a serious bug may not be able to wait until everything else on `staging` is ready. Such a fix, and nothing else, goes to `main` on its own:
+
+1. **Into `staging` first**, through a pull request as usual, from Renovate or by hand. If it contains a migration, read the rule below before merging it.
+2. **Then into `main`:** put the same commits on a branch from `main` and open a pull request against `main`. CI has to be green there too.
+   ```bash
+   git fetch origin
+   git switch -c hotfix/short-name origin/main
+   git cherry-pick -x <commit>...
+   git push -u origin hotfix/short-name
+   gh pr create --base main
+   ```
+3. **Once it has shipped, merge `main` back into `staging`**, so that the next promotion doesn't trip over the same change: `gh pr create --base staging --head main`. Use a merge commit, not a squash, or Git won't know that the two match. If it conflicts, merge `origin/main` into a branch from `staging`, resolve it there and open the pull request from that branch.
+
+**With a migration**, this only works while `staging` has no other migration that `main` lacks. The database records how many migrations ran, not which ones. If `main` got 049 while 047 and 048 were still waiting on `staging`, the next promotion would skip 047 and run 049 a second time. Before step 1, this must print nothing:
+
+```bash
+git fetch origin && git diff --name-only origin/main origin/staging -- internal/store/migrations
+```
+
+If it lists files, fix the problem without a migration or promote `staging` as a whole. If it lists none, the fix takes the next number, with the same file on both branches, and no other migration is merged into `staging` until the fix is.
 
 ### Rollback
 

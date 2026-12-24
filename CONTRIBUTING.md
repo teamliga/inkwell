@@ -4,7 +4,7 @@ Inkwell is built for the Luminari Teamliga, and the maintainer usually works thr
 
 If you'd like to write code, please ask in the issue first and wait for an answer, because someone may already be working on it. If there is no issue yet, open one.
 
-1. Branch off `staging` and open the pull request against `staging`, both GitHub's default here. Without write access, fork the repository first. Write `Closes #12` in the pull request if it finishes an issue. The maintainer merges it, because `staging` deploys to their own server; `main` only takes promotions from `staging`.
+1. Branch off `staging` and open the pull request against `staging`, both GitHub's default here. Without write access, fork the repository first. Write `Closes #12` in the pull request if it finishes an issue. The maintainer merges it, because `staging` deploys to their own server; `main` only takes promotions from `staging`, and [urgent fixes](docs/deployment.md#urgent-fixes) that are in `staging` already.
 2. Run the checks: `go vet ./... && go test ./...`, and in `web/`: `npm run lint && npm test && npm run build`. CI also runs the browser tests; locally that is `npx playwright install chromium` once, then `npm run e2e`.
 3. The interface is German, and every string lives in `web/src/i18n/de.ts` and its parts. Code, comments and commits are English.
 4. A new table or column needs a new migration. Never edit an existing one.

@@ -5,7 +5,7 @@ For coding agents of any kind, and useful for people too. [README.md](README.md)
 ## Branches and pull requests
 
 - The code lives at [github.com/teamliga/inkwell](https://github.com/teamliga/inkwell). Start every branch from its default branch `staging` and open the pull request against it.
-- `main` only takes promotions: a pull request from `staging`, merged with a merge commit.
+- `main` only takes promotions: a pull request from `staging`, merged with a merge commit. The one exception is a fix that can't wait for the next promotion. It goes into `staging` first, then on a branch from `main` into `main`, and `main` is merged back ([docs/deployment.md](docs/deployment.md#urgent-fixes)).
 - Nobody can push to `main` or `staging` directly, and nothing merges before CI is green. Only organization owners can merge into `staging`. Don't loosen these rules to get something in.
 - A pull request that changes only docs skips the slow CI jobs.
 
