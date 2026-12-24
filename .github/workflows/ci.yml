@@ -135,6 +135,8 @@ jobs:
         with:
           persist-credentials: false
       - run: docker build --tag inkwell:ci .
+      # Copied from another image, for the nightly copy off the host.
+      - run: docker run --rm --network none --entrypoint restic inkwell:ci version
 
   secrets:
     runs-on: ubuntu-latest

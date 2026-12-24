@@ -5,6 +5,7 @@ export const adminJobs = {
     empty: "Auf diesem Server laufen keine Hintergrundjobs.",
     names: {
       backup: "Datensicherung",
+      offsite: "Externe Sicherung",
       sweep: "Ungenutzte Dateien",
       prune: "Aufbewahrungsfristen",
       cleanup: "Sitzungen und Links",
@@ -16,6 +17,7 @@ export const adminJobs = {
     } as Record<string, string>,
     descriptions: {
       backup: "Kopiert die Datenbank in den Sicherungsordner und behält die letzten 14 Kopien.",
+      offsite: "Kopiert Datenbank, Logos und Fotos verschlüsselt auf einen anderen Speicher und behält dort 14 Tage.",
       sweep: "Löscht hochgeladene Bilder, die nichts mehr verwendet.",
       prune: "Löscht Seitenaufrufe, Nachrichten, Match-Chats und Job-Läufe nach Ablauf ihrer Frist.",
       cleanup: "Löscht abgelaufene Anmeldungen, benutzte oder abgelaufene Links und Judge-Tests: nie beantwortete 30 Tage nach Ablauf, beantwortete nach 365 Tagen.",

@@ -71,6 +71,8 @@ const systemItem = (issue: SystemIssue, i: number): Item => {
       return { key: issue.kind, label: s.mail, to: "/admin/integrationen" };
     case "backup":
       return { key: issue.kind, label: when ? s.backupSince(when) : s.backupNever, to: "/admin/jobs" };
+    case "offsite":
+      return { key: issue.kind, label: when ? s.offsiteSince(when) : s.offsiteNever, to: "/admin/jobs" };
     case "job":
       return { key: `job-${issue.job ?? i}`, label: s.job(de.admin.jobs.names[issue.job ?? ""] ?? issue.job ?? ""), to: "/admin/jobs", detail: when };
   }

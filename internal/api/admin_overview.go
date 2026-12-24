@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"inkwell/internal/jobs"
 	"inkwell/internal/store"
 )
 
@@ -54,8 +55,8 @@ type pendingRegistrationJSON struct {
 }
 
 // A system issue: kind is imprint or privacy (the page has no text), mail
-// (no mail server), backup (none succeeded in backupMaxAge; at is the last
-// one, if any) or job (its latest run failed; job names it).
+// (no mail server), backup or offsite (none succeeded in backupMaxAge; at is
+// the last one, if any) or job (its latest run failed; job names it).
 type systemIssueJSON struct {
 	Kind string  `json:"kind"`
 	Job  string  `json:"job,omitempty"`
@@ -84,22 +85,29 @@ func (a *API) systemIssues(ctx context.Context) ([]systemIssueJSON, error) {
 	if a.jobs == nil {
 		return out, nil
 	}
-	last, err := a.store.LastJobSuccess(ctx, "backup")
-	if err != nil {
-		return nil, err
-	}
-	if last == nil {
-		out = append(out, systemIssueJSON{Kind: "backup"})
-	} else if at, err := time.Parse(time.RFC3339, *last); err != nil || a.now().Sub(at) > backupMaxAge {
-		out = append(out, systemIssueJSON{Kind: "backup", At: last})
+	stale := map[string]bool{}
+	for _, name := range []string{"backup", jobs.OffsiteJobName} {
+		if name == jobs.OffsiteJobName && !a.offsiteOn() {
+			continue
+		}
+		last, err := a.store.LastJobSuccess(ctx, name)
+		if err != nil {
+			return nil, err
+		}
+		if last != nil {
+			if at, err := time.Parse(time.RFC3339, *last); err == nil && a.now().Sub(at) <= backupMaxAge {
+				continue
+			}
+		}
+		stale[name] = true
+		out = append(out, systemIssueJSON{Kind: name, At: last})
 	}
 	runs, err := a.store.LastJobRuns(ctx)
 	if err != nil {
 		return nil, err
 	}
-	staleBackup := len(out) > 0 && out[len(out)-1].Kind == "backup"
 	for _, j := range a.jobs.Jobs() {
-		if j.Name == "backup" && staleBackup {
+		if stale[j.Name] {
 			continue
 		}
 		if r, ok := runs[j.Name]; ok && r.Status == "error" {

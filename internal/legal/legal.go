@@ -23,6 +23,8 @@ var templates = template.Must(template.ParseFS(files, "*.md"))
 type Site struct {
 	SessionCookie         string
 	Mail, Discord, Twitch bool
+	// Whether an encrypted copy of the backups goes to another place.
+	Offsite bool
 }
 
 type facts struct {

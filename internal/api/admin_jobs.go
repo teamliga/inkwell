@@ -3,6 +3,7 @@ package api
 import (
 	"errors"
 	"net/http"
+	"slices"
 
 	"inkwell/internal/jobs"
 )
@@ -23,6 +24,11 @@ const NotifyJob = "notify"
 func (a *API) WithJobs(s *jobs.Scheduler) *API {
 	a.jobs = s
 	return a
+}
+
+// offsiteOn reports whether the nightly copy off the host is set up.
+func (a *API) offsiteOn() bool {
+	return a.jobs != nil && slices.ContainsFunc(a.jobs.Jobs(), func(j jobs.Job) bool { return j.Name == jobs.OffsiteJobName })
 }
 
 func (a *API) kickNotify() { a.jobs.Kick(NotifyJob) }

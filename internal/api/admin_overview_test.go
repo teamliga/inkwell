@@ -136,4 +136,14 @@ func TestAdminOverviewGoLiveIssues(t *testing.T) {
 	if g := mustJSON(t, overview().System); g != `[{"kind":"privacy"}]` {
 		t.Fatalf("fresh backup: %s", g)
 	}
+
+	sched.Add(jobs.Job{Name: jobs.OffsiteJobName, Nightly: true})
+	if g := mustJSON(t, overview().System); g != `[{"kind":"privacy"},{"kind":"offsite"}]` {
+		t.Fatalf("no copy off the host yet: %s", g)
+	}
+	run(jobs.OffsiteJobName, "ok", now.Add(-time.Hour))
+	run(jobs.OffsiteJobName, "error", now)
+	if g := mustJSON(t, overview().System); g != `[{"kind":"privacy"},{"kind":"job","job":"offsite","at":"2026-11-10T12:00:00Z"}]` {
+		t.Fatalf("failed after a fresh copy: %s", g)
+	}
 }

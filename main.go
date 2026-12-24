@@ -57,6 +57,8 @@ type config struct {
 	server *http.Server
 	// Where the nightly backups go (BACKUP_DIR, default DATA_DIR/backups).
 	backupDir string
+	// Whether RESTIC_REPOSITORY names a place for the nightly copy off the host.
+	offsite bool
 	// From DISCORD_WEBHOOK_URL; nil turns the Discord posts off.
 	discord *notify.Discord
 	// The integrations stored in /admin/integrationen over the env file's
@@ -99,6 +101,7 @@ func main() {
 		discord:        notify.NewDiscord(os.Getenv("DISCORD_WEBHOOK_URL")),
 	}
 	cfg.backupDir = envOr("BACKUP_DIR", filepath.Join(cfg.dataDir, "backups"))
+	cfg.offsite = os.Getenv("RESTIC_REPOSITORY") != ""
 	mailer, err := mail.FromEnv(os.Getenv)
 	if err != nil {
 		log.Fatal(err)

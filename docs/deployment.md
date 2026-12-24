@@ -75,6 +75,51 @@ A demo site offers these accounts for switching with one click, on the login pag
 
 Migrations only go forward, and the server refuses a database newer than itself. Reverting a commit without a migration is enough on its own. Otherwise stop the stack, replace `inkwell.db` with a backup from before the deploy, delete `inkwell.db-wal` and `-shm`, and deploy the older commit.
 
+### Backups and restore
+
+Every night at 3:00 the server writes a copy of the database to `backups/` in the data directory and keeps the newest 14. They help against a bad migration, a failed import or a mistake, but they are on the same machine and hold no logos or photos.
+
+**The copy off the machine** is a second nightly job, "Externe Sicherung" in `/admin/jobs`. It stores the database, `uploads/` and `private/` in an encrypted [restic](https://restic.net) repository and keeps the last 14 nights. The card images aren't in it, since the server fetches them again. The maintainer sets it up in the stack's env file:
+
+```bash
+RESTIC_REPOSITORY=s3:https://s3.example.org/bucket
+RESTIC_PASSWORD=...
+AWS_ACCESS_KEY_ID=...
+AWS_SECRET_ACCESS_KEY=...
+```
+
+- **The password** is any long random string (`openssl rand -hex 32`). Write these lines without quotes or trailing comments: `docker run --env-file`, which the restore uses, takes them literally.
+- **Storage:** anything restic reaches over HTTPS, such as S3-compatible storage, Backblaze B2 or its own REST server ([all variables](https://restic.readthedocs.io/en/stable/040_backup.html#environment-variables)). SFTP doesn't work: the image has no SSH client. A REST server's login goes into `RESTIC_REST_USERNAME` and `RESTIC_REST_PASSWORD`; the job refuses one in the address, because error messages would show it.
+- **At another provider or at least another site** than the server, with a repository and a key of its own for each stack. The key has to be allowed to delete, and the bucket must not keep old versions, or erased data stays there.
+- **Keep `RESTIC_PASSWORD`, the storage's keys and `INKWELL_SECRET_KEY` somewhere other than the server.** Without the first nobody can read the copies, and without the last the restored addresses, SMTP password, webhooks and Twitch tokens stay unreadable. None of them is in the backup.
+- **Privacy policy:** the draft in `/admin/seiten` names the copy once the job is on. The published page has to name the provider, and the provider needs a data processing agreement.
+
+The job creates the repository on its first run, right after the start. If it fails or hasn't succeeded for 26 hours, the admin overview says so under "Betrieb". When a deploy cuts a run short, its lock can block the repository for 30 minutes ("already locked"); the next run after that removes it.
+
+**After a failed import or a mistake**, the maintainer goes back to a copy on the machine. Before an import, run "Datensicherung" in `/admin/jobs` by hand, so that nothing entered since the night is lost.
+
+1. Stop the stack: `docker compose -p <project> stop`.
+2. In the data directory, move `inkwell.db`, `inkwell.db-wal` and `inkwell.db-shm` aside, and copy `uploads/` and `private/` aside too (`cp -a`). Once the server runs on the older database, it deletes pictures that database doesn't know, often within seconds. Without the copy, there is no way back to the newer state.
+3. Copy the backup to `inkwell.db`.
+4. Pictures replaced or deleted since the backup are missing on the disk. If they matter, put them back from that night's copy off the machine.
+5. Everything put back has to belong to the user 65532 (`chown`), or the server can't read it. Then start the stack, and delete what was put aside once the site looks right.
+
+**If the machine is lost**, the maintainer restores onto a new one. The env file comes from wherever its copy is kept, and `DATA` is the new, empty data directory:
+
+```bash
+docker build -t inkwell .
+sudo install -d -o 65532 -g 65532 "$DATA"
+restic() { docker run --rm --env-file "$ENV_FILE" -v "$DATA:/data" --entrypoint restic inkwell "$@"; }
+restic snapshots
+restic restore latest --target /data        # or a snapshot's ID instead of latest
+sudo mv "$DATA/offsite/inkwell.db" "$DATA/inkwell.db"
+sudo rmdir "$DATA/offsite"
+```
+
+Then start the stack as usual. The same commands with a scratch directory as `DATA` try a restore without touching the site; `restic check --read-data` also reads every stored byte. Start such a trial without the mail, Discord and `RESTIC_` settings, or it sends notifications and writes into the real repository. Settings from `/admin/integrationen` are in the database and need `INKWELL_SECRET_KEY`, so leave that out too.
+
+After any restore, erase again whoever was erased since the backup was made.
+
 ## The repository
 
 It lives at [teamliga/inkwell](https://github.com/teamliga/inkwell) since 22 December 2026, in an organization on GitHub's free plan, which can pass to an association without moving the repository. The history was rewritten for the move, so clones of the old Gitea repository don't fit it.

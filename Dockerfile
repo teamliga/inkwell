@@ -17,6 +17,8 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /server .
 FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
 COPY --from=build /server /server
 COPY --from=web /web/dist /web
+# For the nightly copy off the host (internal/jobs/offsite.go).
+COPY --from=restic/restic:0.20.0@sha256:93999df80d4ac6cb148e82d2ef1fe6a81996f17ff535e772723538211b31555a /usr/bin/restic /usr/bin/restic
 # The fixture league and cards, for SEED and `/server seed`.
 COPY testdata/demo /testdata/demo
 COPY testdata/lorcast /testdata/lorcast

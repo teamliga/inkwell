@@ -494,11 +494,12 @@ export type AdminOverview = {
   // Qualifier registrations waiting for a decision.
   pendingRegistrations: { id: number; teamName: string; tournament: string }[];
   // What the site needs to run and go public: an empty imprint or privacy
-  // page, no mail server, no backup in the last 26 hours, a failed job.
+  // page, no mail server, no backup (or copy of it off the host, if
+  // that is set up) in the last 26 hours, a failed job.
   system: SystemIssue[];
 };
 
-export type SystemIssue = { kind: "imprint" | "privacy" | "mail" | "backup" | "job"; job?: string; at?: string };
+export type SystemIssue = { kind: "imprint" | "privacy" | "mail" | "backup" | "offsite" | "job"; job?: string; at?: string };
 
 // matchday is 0 for a knockout or relegation match.
 export type OpenMatch = { id: number; teamA: string; teamB: string; matchday: number; stage: Stage };
