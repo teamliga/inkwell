@@ -103,6 +103,29 @@ func TestImportMergesOnceTheAliasExists(t *testing.T) {
 	}
 }
 
+func TestImportVerifiesAroundAnEditedDuplicate(t *testing.T) {
+	ctx := context.Background()
+	db := newTestDB(t)
+	var log strings.Builder
+	opt := fixtureOptions(t, t.TempDir(), &log)
+	opt.NoFiles, opt.Force = true, true
+	run(t, db, opt)
+	nova := db.id(t, "SELECT id FROM players WHERE slug = 'nova'")
+	p, err := db.st.PlayerAdmin(ctx, nova, 0)
+	must(t, err)
+	p.Nickname = ptr("Supernova")
+	must(t, db.st.UpdatePlayer(ctx, nova, p.PlayerSettings, nil))
+	must(t, db.st.AddAlias(ctx, "nova", "owl-nova", ""))
+	opt.Force = false
+	res := run(t, db, opt)
+	if res.Report.Failed() || !res.Applied {
+		t.Errorf("import with an edited duplicate:\n%s%s", res.Diff, res.Report)
+	}
+	if got := db.query(t, "SELECT nickname FROM players WHERE slug = 'nova'"); got != "Supernova" {
+		t.Errorf("nova's nickname = %q", got)
+	}
+}
+
 func TestDryRunLeavesTheDatabaseAlone(t *testing.T) {
 	db := newTestDB(t)
 	apply(t, db, testPlan())

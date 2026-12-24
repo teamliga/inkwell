@@ -21,9 +21,10 @@ var errNoChange = errors.New("import changes nothing")
 // Apply writes plan into st in one transaction and reports what changed. Rows
 // are found again by source_id; an imported match's pairings and games, an
 // imported season's rosters and an imported tournament's participants and
-// pairings are replaced; a player imported under a slug that
-// is now an alias is merged into the canonical player. Nothing else is
-// deleted. Rows an admin has changed (edited_at), and a team's roster in a
+// pairings are replaced; a player imported under a slug that is now an alias is
+// merged into the canonical player (mergeAliases). Nothing else is deleted. A
+// team an admin took out of a season stays out, unless the source has matches
+// for it there. Rows an admin has changed (edited_at), and a team's roster in a
 // season an admin has changed (season_teams.roster_edited_at), are kept as
 // they are and reported as kept; results still refer to them. An edited match
 // keeps its id, tables, games, decks and stream, and a match the source numbers with
@@ -60,7 +61,7 @@ func Apply(ctx context.Context, st *store.Store, plan *Plan, sink FileSink, dry 
 		w := &writer{ctx: ctx, tx: tx, plan: plan, paths: paths, diff: diff,
 			teams: map[string]int64{}, players: map[string]int64{}, matchdays: map[string]int64{}, matches: map[string]int64{},
 			streamers: map[string]int64{}, editedMatches: map[string]bool{}, teamKeys: map[string]string{},
-			kept: map[string]map[string]string{}, now: time.Now().UTC().Format(time.RFC3339)}
+			kept: map[string]map[string]string{}, removed: map[seasonTeam]bool{}, now: time.Now().UTC().Format(time.RFC3339)}
 		demo, err := store.DemoSeeded(ctx, tx)
 		if err != nil {
 			return err
@@ -230,10 +231,17 @@ type writer struct {
 	teamKeys map[string]string
 	// Table → the diff key of a row not written → why.
 	kept map[string]map[string]string
-	now  string
+	// The plan's teams an admin took out of a season.
+	removed map[seasonTeam]bool
+	now     string
 }
 
-const keptByAdmin = "admin edit"
+const (
+	keptByAdmin    = "admin edit"
+	removedByAdmin = "taken out by an admin"
+)
+
+type seasonTeam struct{ season, team int64 }
 
 func (w *writer) keep(table, key, reason string) {
 	if w.kept[table] == nil {
@@ -442,6 +450,13 @@ func (w *writer) adoptTeam(t TeamRow) (string, error) {
 		if err := w.exec("UPDATE teams SET source_id = ? WHERE id = ?", t.SourceID, id); err != nil {
 			return "", err
 		}
+		// A removal already under the new source_id is from a team deleted since.
+		if err := w.exec("DELETE FROM removed_season_teams WHERE team_source_id = ?", t.SourceID); err != nil {
+			return "", err
+		}
+		if err := w.exec("UPDATE removed_season_teams SET team_source_id = ? WHERE team_source_id = ?", t.SourceID, have.String); err != nil {
+			return "", err
+		}
 		w.diff.Warnings = append(w.diff.Warnings, fmt.Sprintf("%s is %s now", have.String, t.SourceID))
 	}
 	return t.SourceID, nil
@@ -472,10 +487,43 @@ func (w *writer) optionalPlayer(sourceID *string) (*int64, error) {
 }
 
 func (w *writer) writeSeasonTeams() error {
+	kept := map[string]bool{}
+	if err := eachRow(w.ctx, w.tx, "SELECT source_id FROM matches WHERE edited_at IS NOT NULL AND source_id IS NOT NULL",
+		func(v []string) { kept[v[0]] = true }); err != nil {
+		return err
+	}
+	plays := map[string]bool{}
+	for _, m := range w.plan.Matches {
+		if kept[m.SourceID] {
+			continue
+		}
+		for _, t := range []string{m.TeamASourceID, m.TeamBSourceID} {
+			plays[fmt.Sprintf("%d %s", m.SeasonID, w.teamKey(t))] = true
+		}
+	}
 	for _, st := range w.plan.SeasonTeams {
 		team, err := w.team(st.TeamSourceID)
 		if err != nil {
 			return err
+		}
+		key := fmt.Sprintf("%d %s", st.SeasonID, w.teamKey(st.TeamSourceID))
+		var removed bool
+		if err := w.tx.QueryRowContext(w.ctx, "SELECT EXISTS (SELECT 1 FROM removed_season_teams WHERE season_id = ? AND team_source_id = ?)",
+			st.SeasonID, w.teamKey(st.TeamSourceID)).Scan(&removed); err != nil {
+			return err
+		}
+		switch {
+		case removed && plays[key]:
+			w.diff.Warnings = append(w.diff.Warnings,
+				fmt.Sprintf("%s: an admin took this team out of the season, but the source has matches for it: entered again", key))
+			if err := w.exec("DELETE FROM removed_season_teams WHERE season_id = ? AND team_source_id = ?", st.SeasonID, w.teamKey(st.TeamSourceID)); err != nil {
+				return err
+			}
+		case removed:
+			w.removed[seasonTeam{st.SeasonID, team}] = true
+			w.keep("season_teams", key, removedByAdmin)
+			w.keep("rosters", key, removedByAdmin)
+			continue
 		}
 		var edited bool
 		err = w.tx.QueryRowContext(w.ctx, "SELECT edited_at IS NOT NULL FROM season_teams WHERE season_id = ? AND team_id = ?",
@@ -484,7 +532,7 @@ func (w *writer) writeSeasonTeams() error {
 			return err
 		}
 		if edited {
-			w.keep("season_teams", fmt.Sprintf("%d %s", st.SeasonID, w.teamKey(st.TeamSourceID)), keptByAdmin)
+			w.keep("season_teams", key, keptByAdmin)
 			continue
 		}
 		err = w.exec(`INSERT INTO season_teams (season_id, team_id, division, is_qualifier) VALUES (?, ?, ?, ?)
@@ -561,9 +609,8 @@ func (w *writer) keepPhoto(sourceID, path string) (bool, error) {
 }
 
 // writeRosters replaces the plan seasons' rosters, except those of teams whose
-// roster an admin changed. A player an admin put on such a roster stays there.
+// roster an admin changed or that an admin took out of the season. A player an admin put on such a roster stays there.
 func (w *writer) writeRosters() error {
-	type seasonTeam struct{ season, team int64 }
 	kept := map[seasonTeam]bool{}
 	for _, s := range w.plan.Seasons {
 		err := eachRow(w.ctx, w.tx, fmt.Sprintf(`SELECT st.team_id, coalesce(t.source_id, 'teams#' || t.id)
@@ -590,7 +637,7 @@ func (w *writer) writeRosters() error {
 		if err != nil {
 			return err
 		}
-		if kept[seasonTeam{r.SeasonID, team}] {
+		if key := (seasonTeam{r.SeasonID, team}); kept[key] || w.removed[key] {
 			continue
 		}
 		if err := w.exec(`INSERT INTO rosters (season_id, player_id, team_id, role) VALUES (?, ?, ?, ?)
@@ -1037,9 +1084,11 @@ func (w *writer) freeTournamentSlug(slug string) (string, error) {
 }
 
 // mergeAliases folds every imported player whose slug is now an alias into the
-// canonical player, then deletes it.
+// canonical player, then deletes it. A duplicate with data of its own, which
+// would be lost with it, stays without its results for an admin to look at.
 func (w *writer) mergeAliases() error {
-	rows, err := w.tx.QueryContext(w.ctx, `SELECT p.id, p.source_id, a.slug, (SELECT id FROM players WHERE slug = a.slug)
+	rows, err := w.tx.QueryContext(w.ctx, `SELECT p.id, p.source_id, a.slug, (SELECT id FROM players WHERE slug = a.slug),
+			p.edited_at IS NOT NULL OR p.image_set_at IS NOT NULL
 		FROM players p JOIN player_aliases a ON a.alias = p.slug
 		WHERE p.source_id = 'player:' || p.slug ORDER BY p.slug`)
 	if err != nil {
@@ -1050,11 +1099,12 @@ func (w *writer) mergeAliases() error {
 		sourceID  string
 		slug      string
 		canonical sql.NullInt64
+		edited    bool
 	}
 	var merges []merge
 	for rows.Next() {
 		var m merge
-		if err := rows.Scan(&m.alias, &m.sourceID, &m.slug, &m.canonical); err != nil {
+		if err := rows.Scan(&m.alias, &m.sourceID, &m.slug, &m.canonical, &m.edited); err != nil {
 			rows.Close()
 			return err
 		}
@@ -1092,11 +1142,46 @@ func (w *writer) mergeAliases() error {
 		if left != 0 {
 			return fmt.Errorf("merge %s into %s: %d references left", m.sourceID, m.slug, left)
 		}
+		own, err := w.ownData(a)
+		if err != nil {
+			return err
+		}
+		if m.edited {
+			own = append([]string{keptByAdmin}, own...)
+		}
+		if len(own) > 0 {
+			reason := strings.Join(own, ", ")
+			w.keep("players", m.sourceID, reason)
+			w.diff.Warnings = append(w.diff.Warnings, fmt.Sprintf(
+				"%s is an alias of %s: its results moved over, but it stays because of data entered here (%s)", m.sourceID, m.slug, reason))
+			continue
+		}
 		if err := w.exec("DELETE FROM players WHERE id = ?", a); err != nil {
 			return fmt.Errorf("merge %s into %s: %w", m.sourceID, m.slug, err)
 		}
 	}
 	return nil
+}
+
+// ownData names the tables that still refer to a player whose results have moved.
+// It asks the schema, so a new table can't be forgotten here.
+func (w *writer) ownData(player int64) ([]string, error) {
+	var refs [][]string
+	if err := eachRow(w.ctx, w.tx, `SELECT m.name, f."from" FROM sqlite_schema m JOIN pragma_foreign_key_list(m.name) f
+		WHERE m.type = 'table' AND f."table" = 'players' ORDER BY m.name`, func(v []string) { refs = append(refs, v) }); err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, r := range refs {
+		var found bool
+		if err := w.tx.QueryRowContext(w.ctx, fmt.Sprintf("SELECT EXISTS (SELECT 1 FROM %s WHERE %s = ?)", r[0], r[1]), player).Scan(&found); err != nil {
+			return nil, err
+		}
+		if found && !slices.Contains(out, r[0]) {
+			out = append(out, r[0])
+		}
+	}
+	return out, nil
 }
 
 type tableSpec struct {

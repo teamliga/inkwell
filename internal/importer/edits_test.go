@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"inkwell/internal/store"
 )
@@ -211,6 +212,203 @@ func TestApplyKeepsAnEntryAndTheCurrentSeasonAnAdminChose(t *testing.T) {
 	}
 	if want := "  kept season:5  Saison Fünf (admin edit; not made current: an admin chose Saison 1)\n"; !strings.Contains(diff.String(), want) {
 		t.Errorf("diff lacks %q:\n%s", want, diff)
+	}
+}
+
+func TestApplyLeavesOutATeamAnAdminTookOutOfTheSeason(t *testing.T) {
+	ctx := context.Background()
+	db := newTestDB(t)
+	withOtters := func() *Plan {
+		p := testPlan()
+		p.Teams = append(p.Teams, TeamRow{SourceID: "team:3", Slug: "jade-otters", Name: "Jade Otters", LogoScale: 1, Active: true})
+		p.SeasonTeams = append(p.SeasonTeams, SeasonTeamRow{SeasonID: 1, TeamSourceID: "team:3", Division: 2})
+		p.Players = append(p.Players, PlayerRow{SourceID: "player:otto", Slug: "otto", Name: "Otto"})
+		p.Rosters = append(p.Rosters, RosterRow{SeasonID: 1, PlayerSourceID: "player:otto", TeamSourceID: "team:3", Role: "player"})
+		return p
+	}
+	apply(t, db, withOtters())
+	otters := db.id(t, "SELECT id FROM teams WHERE source_id = 'team:3'")
+	otto := db.id(t, "SELECT id FROM players WHERE slug = 'otto'")
+	must(t, db.st.RemoveRoster(ctx, otto, 1, nil))
+	must(t, db.st.RemoveTeamEntry(ctx, otters, 1, nil))
+
+	const entries = `SELECT (SELECT count(*) FROM season_teams WHERE team_id = ?1) || ' ' || (SELECT count(*) FROM rosters WHERE team_id = ?1)`
+	diff := apply(t, db, withOtters())
+	if got := db.query(t, entries, otters); got != "0 0" {
+		t.Errorf("entries and roster after the import = %s", got)
+	}
+	if !diff.Empty() {
+		t.Errorf("the import changed something:\n%s", diff)
+	}
+	if out := diff.String(); strings.Count(out, "  kept 1 team:3  not here (taken out by an admin)\n") != 2 {
+		t.Errorf("diff:\n%s", out)
+	}
+	if e, err := db.st.AdminEdits(ctx); err != nil || !slices.Equal(e.Removed[1], []string{"team:3"}) {
+		t.Errorf("the check doesn't know of the removal: %+v, %v", e, err)
+	}
+
+	// Entered again by an admin, the team keeps the roster the admin emptied.
+	must(t, db.st.SetTeamEntry(ctx, otters, 1, store.TeamEntry{Division: 1}, nil))
+	apply(t, db, withOtters())
+	if got := db.query(t, entries, otters); got != "1 0" {
+		t.Errorf("entries and roster once entered again = %s", got)
+	}
+
+	// A match in the source brings the team back as the source has it.
+	must(t, db.st.RemoveTeamEntry(ctx, otters, 1, nil))
+	plan := withOtters()
+	plan.Matches = append(plan.Matches, MatchRow{ID: 6, SourceID: "match:6", SeasonID: 1, MatchdaySourceID: ptr("matchday:1:1"),
+		Stage: "regular", TeamASourceID: "team:1", TeamBSourceID: "team:3"})
+	diff = apply(t, db, plan)
+	if got := db.query(t, entries, otters); got != "1 1" {
+		t.Errorf("entries and roster with a match = %s", got)
+	}
+	if want := "1 team:3: an admin took this team out of the season, but the source has matches for it: entered again"; !slices.Contains(diff.Warnings, want) {
+		t.Errorf("warnings = %q", diff.Warnings)
+	}
+	if got := db.query(t, "SELECT count(*) FROM removed_season_teams"); got != "0" {
+		t.Errorf("%s removals left", got)
+	}
+
+	// A match an admin gave to other teams doesn't.
+	db.adminWrite(t, fmt.Sprintf("UPDATE matches SET team_b = 2, edited_at = '2026-11-01T00:00:00Z' WHERE team_b = %d", otters))
+	must(t, db.st.RemoveRoster(ctx, otto, 1, nil))
+	must(t, db.st.RemoveTeamEntry(ctx, otters, 1, nil))
+	apply(t, db, plan)
+	if got := db.query(t, entries, otters); got != "0 0" {
+		t.Errorf("entries and roster with an edited match = %s", got)
+	}
+
+	// Deleted here, the team comes back, but not into the season.
+	must(t, db.st.DeleteTeam(ctx, otters, nil))
+	apply(t, db, plan)
+	otters = db.id(t, "SELECT id FROM teams WHERE source_id = 'team:3'")
+	if got := db.query(t, entries, otters); got != "0 0" {
+		t.Errorf("entries and roster of the deleted team = %s", got)
+	}
+}
+
+func TestApplyRekeysATeamPastARemovalOfItsDeletedNamesake(t *testing.T) {
+	ctx := context.Background()
+	for _, again := range []bool{false, true} {
+		db := newTestDB(t)
+		plan := func(source string) *Plan {
+			p := testPlan()
+			p.Teams = append(p.Teams, TeamRow{SourceID: source, Slug: "jade-otters", Name: "Jade Otters", LogoScale: 1, Active: true})
+			p.SeasonTeams = append(p.SeasonTeams, SeasonTeamRow{SeasonID: 1, TeamSourceID: source, Division: 2})
+			return p
+		}
+		otters := func() int64 { return db.id(t, "SELECT id FROM teams WHERE slug = 'jade-otters'") }
+		apply(t, db, plan("team:3"))
+		must(t, db.st.RemoveTeamEntry(ctx, otters(), 1, nil))
+		must(t, db.st.DeleteTeam(ctx, otters(), nil))
+		apply(t, db, plan("team:name:Jade Otters"))
+		want := "1"
+		if again {
+			must(t, db.st.RemoveTeamEntry(ctx, otters(), 1, nil))
+			want = "0"
+		}
+		apply(t, db, plan("team:3"))
+		if got := db.query(t, "SELECT count(*) FROM season_teams WHERE team_id = ?", otters()); got != want {
+			t.Errorf("removed again %v: %s entries, want %s", again, got, want)
+		}
+		if !again {
+			must(t, db.st.RemoveTeamEntry(ctx, otters(), 1, nil))
+		}
+	}
+}
+
+func TestRemovingATeamTheSourceNeverHadLeavesNoTrace(t *testing.T) {
+	ctx := context.Background()
+	db := newTestDB(t)
+	apply(t, db, testPlan())
+	id, err := db.st.CreateTeam(ctx, store.TeamSettings{Slug: "own", Name: "Own", LogoScale: 1}, nil)
+	must(t, err)
+	must(t, db.st.SetTeamEntry(ctx, id, 1, store.TeamEntry{Division: 1}, nil))
+	must(t, db.st.RemoveTeamEntry(ctx, id, 1, nil))
+	if got := db.query(t, "SELECT count(*) FROM removed_season_teams"); got != "0" {
+		t.Errorf("%s removals", got)
+	}
+}
+
+func TestRunLeavesOutARemovedTeam(t *testing.T) {
+	ctx := context.Background()
+	db := newTestDB(t)
+	must(t, db.st.AddAlias(ctx, "nova", "owl-nova", ""))
+	var log strings.Builder
+	opt := fixtureOptions(t, t.TempDir(), &log)
+	opt.NoFiles = true
+	run(t, db, opt)
+	quokkas := db.id(t, "SELECT id FROM teams WHERE name = 'Quill Quokkas'")
+	db.adminWrite(t, fmt.Sprintf(`UPDATE matches SET edited_at = '2026-11-01T00:00:00Z',
+		team_a = iif(team_a = %[1]d, (SELECT id FROM teams WHERE name = 'Tide Turtles'), team_a),
+		team_b = iif(team_b = %[1]d, (SELECT id FROM teams WHERE name = 'Tide Turtles'), team_b) WHERE %[1]d IN (team_a, team_b)`, quokkas))
+	must(t, db.st.RemoveTeamEntry(ctx, quokkas, 1, nil))
+	if res := run(t, db, opt); res.Report.Failed() {
+		t.Errorf("import with a removed team:\n%s%s", res.Diff, res.Report)
+	}
+	if got := db.query(t, "SELECT count(*) FROM season_teams WHERE team_id = ?", quokkas); got != "0" {
+		t.Errorf("the removed team is back")
+	}
+}
+
+func TestApplyKeepsADuplicateAnAdminWorkedOn(t *testing.T) {
+	ctx := context.Background()
+	type edit func(*store.Store, int64) error
+	sql := func(q string) edit {
+		return func(st *store.Store, id int64) error {
+			return st.Write(ctx, func(tx *sql.Tx) error { _, err := tx.Exec(q, id); return err })
+		}
+	}
+	for reason, edit := range map[string]edit{
+		"admin edit": func(st *store.Store, id int64) error {
+			p, err := st.PlayerAdmin(ctx, id, 0)
+			if err != nil {
+				return err
+			}
+			p.Nickname = ptr("Supernova")
+			return st.UpdatePlayer(ctx, id, p.PlayerSettings, nil)
+		},
+		"admin edit (photo)": func(st *store.Store, id int64) error {
+			_, err := st.SetPlayerPhoto(ctx, id, ptr("private/players/own.png"), nil)
+			return err
+		},
+		"player_photo_consents": func(st *store.Store, id int64) error {
+			return st.SetPlayerPhotoConsent(ctx, id, true, nil, time.Now())
+		},
+		"player_attestations": sql("INSERT INTO player_attestations (player_id, kind, attested_at) VALUES (?, 'min_age_13', '2026-11-01T00:00:00Z')"),
+		"roster_memberships": sql(`INSERT INTO roster_memberships (season_id, team_id, player_id, kind, joined_at)
+			VALUES (1, 1, ?, 'initial', '2026-11-01T00:00:00Z')`),
+		"community_players": sql("INSERT INTO community_players (name, name_key, player_id, created_at) VALUES ('Nova', 'nova', ?, '2026-11-01T00:00:00Z')"),
+	} {
+		t.Run(reason, func(t *testing.T) {
+			db := newTestDB(t)
+			apply(t, db, testPlan())
+			nova := db.id(t, "SELECT id FROM players WHERE slug = 'nova'")
+			must(t, edit(db.st, nova))
+			db.adminWrite(t, "UPDATE matches SET edited_at = '2026-11-01T00:00:00Z' WHERE source_id = 'match:4'")
+			must(t, db.st.AddAlias(ctx, "nova", "owl-nova", ""))
+			plan := testPlan()
+			plan.Players = append(plan.Players, PlayerRow{SourceID: "player:owl-nova", Slug: "owl-nova", Name: "Owl Nova"})
+			plan.Players = plan.Players[1:]
+			plan.Rosters[0].PlayerSourceID = "player:owl-nova"
+			plan.Decks[0].PlayerSourceID = "player:owl-nova"
+			plan.Matches[0].Tables[0].PlayerASourceID = ptr("player:owl-nova")
+			diff := apply(t, db, plan)
+			if got := db.query(t, "SELECT id FROM players WHERE slug = 'nova'"); got != strconv.FormatInt(nova, 10) {
+				t.Errorf("nova = %q, want the edited duplicate kept", got)
+			}
+			name, _, _ := strings.Cut(reason, " (")
+			if want := "player:nova is an alias of owl-nova: its results moved over, but it stays because of data entered here (" + name + ")"; !slices.Contains(diff.Warnings, want) {
+				t.Errorf("warnings = %q", diff.Warnings)
+			}
+			if got := db.query(t, `SELECT (SELECT count(*) FROM rosters WHERE player_id = ?1) + (SELECT count(*) FROM pairings WHERE ?1 IN (player_a, player_b))`, nova); got != "0" {
+				t.Errorf("%s places left with nova", got)
+			}
+			if diff := apply(t, db, plan); !diff.Empty() {
+				t.Errorf("the second import changed something:\n%s", diff)
+			}
+		})
 	}
 }
 
@@ -419,6 +617,7 @@ func TestVerifyDowngradesOnlyWhatAnAdminEdit(t *testing.T) {
 	must(t, err)
 	se.KFactor = 20
 	must(t, db.st.UpdateSeason(ctx, 2, se.SeasonSettings, nil))
+	db.adminWrite(t, "INSERT INTO removed_season_teams (season_id, team_source_id, removed_at) VALUES (1, 'team:99', '2026-11-01T00:00:00Z')")
 
 	opt.Source = wrongTable{opt.Source}
 	res := run(t, db, opt)

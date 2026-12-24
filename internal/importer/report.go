@@ -205,6 +205,11 @@ func Verify(ctx context.Context, st *store.Store, snap *Snapshot, plan *Plan) (*
 			v.playerSlugs[p.Slug] = slug
 		}
 	}
+	for _, st := range plan.SeasonTeams {
+		if slices.Contains(edits.Removed[st.SeasonID], v.written[st.TeamSourceID]) {
+			edits.Entries[st.SeasonID] = true
+		}
+	}
 	for _, season := range snap.Seasons {
 		s := int64(season)
 		v.seasonWide = edits.Entries[s]
