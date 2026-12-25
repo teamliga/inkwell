@@ -152,7 +152,7 @@ test("/admin opens the overview, with what needs doing linked to its section", a
       ],
       feeDueOn: "2026-11-30",
       pendingRegistrations: [{ id: 4, teamName: "Neue Tinte", tournament: "Quali Saison 3" }],
-      system: [{ kind: "imprint" }, { kind: "backup", at: "2026-11-08T02:00:00Z" }, { kind: "job", job: "notify", at: "2026-11-09T10:00:00Z" }],
+      system: [{ kind: "imprint" }, { kind: "backup", at: "2026-11-08T02:00:00Z" }, { kind: "offsite" }, { kind: "job", job: "notify", at: "2026-11-09T10:00:00Z" }],
     },
   });
   render("/admin");
@@ -193,6 +193,7 @@ test("/admin opens the overview, with what needs doing linked to its section", a
   const system = within(screen.getByRole("heading", { name: "Betrieb" }).closest("div.frame")! as HTMLElement);
   expect(system.getByRole("link", { name: "Impressum hat noch keinen Text" })).toHaveAttribute("href", "/admin/seiten");
   expect(system.getByRole("link", { name: "Keine Datensicherung seit 08.11.2026, 03:00" })).toHaveAttribute("href", "/admin/jobs");
+  expect(system.getByRole("link", { name: "Noch keine externe Sicherung" })).toHaveAttribute("href", "/admin/jobs");
   expect(system.getByRole("link", { name: "Fehlgeschlagen: Benachrichtigungen" })).toHaveAttribute("href", "/admin/jobs");
   const quali = within(screen.getByRole("heading", { name: "Quali-Anmeldungen" }).closest("div.frame")! as HTMLElement);
   expect(quali.getByText("Neue Tinte")).toBeInTheDocument();

@@ -31,6 +31,9 @@ func backgroundJobs(st *store.Store, cfg config, images *cards.Images) *jobs.Sch
 	if cfg.now != nil {
 		s.Now = cfg.now
 	}
+	if cfg.offsite {
+		s.Add(jobs.OffsiteJob(st, cfg.dataDir))
+	}
 	if cfg.cardSync {
 		src := cards.NewSource(cfg.lorcast, cfg.userAgent())
 		s.Add(jobs.Job{Name: "cards", Every: time.Hour, Run: func(ctx context.Context, _ time.Time) (string, error) {

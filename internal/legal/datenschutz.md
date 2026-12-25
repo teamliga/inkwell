@@ -94,7 +94,7 @@ Links zu anderen Seiten übertragen Daten erst, wenn du sie anklickst. Es gilt d
 
 ## Datensicherungen
 
-Wir sichern die Datenbank jede Nacht und bewahren die letzten {{.Backups}} Sicherungen auf. Gelöschte Daten verschwinden deshalb erst danach auch aus den Sicherungen. [[Falls Sicherungen zusätzlich an einem anderen Ort liegen: Ort und Aufbewahrungsdauer nennen. Sonst diesen Satz löschen.]]
+Wir sichern die Datenbank jede Nacht und bewahren die letzten {{.Backups}} Sicherungen auf. Gelöschte Daten verschwinden deshalb erst danach auch aus den Sicherungen. {{if .Offsite}}Zusätzlich legen wir jede Nacht eine verschlüsselte Kopie der Datenbank und der hochgeladenen Bilder bei [[Anbieter und Ort des Speichers für die externe Sicherung]] ab. Dort behalten wir die Kopien der letzten {{.Backups}} Nächte.{{else}}[[Falls Sicherungen zusätzlich an einem anderen Ort liegen: Ort und Aufbewahrungsdauer nennen. Sonst diesen Satz löschen.]]{{end}}
 
 ## Deine Rechte
 

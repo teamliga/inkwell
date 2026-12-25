@@ -73,6 +73,8 @@ export const admin = {
       mail: "Kein Mailserver eingerichtet",
       backupNever: "Noch keine Datensicherung",
       backupSince: (when: string) => `Keine Datensicherung seit ${when}`,
+      offsiteNever: "Noch keine externe Sicherung",
+      offsiteSince: (when: string) => `Keine externe Sicherung seit ${when}`,
       job: (name: string) => `Fehlgeschlagen: ${name}`,
     },
     toIntegrations: "Zu den Integrationen",
