@@ -6,7 +6,7 @@ A reimplementation of the [Luminari Teamliga](https://luminariteamliga.de) site 
 
 An unofficial fan project, not affiliated with Disney or Ravensburger.
 
-Feature branches go to `staging`, the default branch, which the maintainer deploys to a test site, and `staging` is promoted to `main`. Production has no automatic deployment yet. How that works, and how to run your own copy, is in [docs/deployment.md](docs/deployment.md). Open work is in the [issues](https://github.com/teamliga/inkwell/issues).
+Feature branches go to `staging`, the default branch, which the maintainer deploys to a test site, and `staging` is promoted to `main`. Only an [urgent fix](docs/deployment.md#urgent-fixes) may reach `main` ahead of the rest. Production has no automatic deployment yet. How that works, and how to run your own copy, is in [docs/deployment.md](docs/deployment.md). Open work is in the [issues](https://github.com/teamliga/inkwell/issues).
 
 ## League format
 
