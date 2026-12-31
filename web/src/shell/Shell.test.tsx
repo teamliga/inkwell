@@ -7,7 +7,7 @@ import { matchesPollInterval, type MatchesResponse, type MatchListItem } from ".
 import type { PlayersResponse } from "../api/players";
 import type { TeamListItem } from "../api/teams";
 import App from "../App";
-import { stubAPI } from "../test/stubAPI";
+import { fullSite, stubAPI } from "../test/stubAPI";
 import { renderWithProviders } from "../test/render";
 
 afterEach(() => {
@@ -135,7 +135,6 @@ test("optional areas and empty pages stay out of the menus and the footer until 
   const user = userEvent.setup();
   renderApp();
   const nav = screen.getByRole("navigation", { name: "Hauptnavigation" });
-  expect(within(nav).queryByRole("button", { name: "Community" })).not.toBeInTheDocument();
   expect(within(nav).queryByRole("button", { name: "Turniere" })).not.toBeInTheDocument();
   await user.click(within(nav).getByRole("button", { name: "Liga" }));
   expect(await within(nav).findByRole("link", { name: /^Mitmachen/ })).toBeInTheDocument();
@@ -159,6 +158,20 @@ test("an area with content gets its links", async () => {
   expect(await within(nav).findByRole("link", { name: /^Regelwerk/ })).toHaveAttribute("href", "/regelwerk");
   expect(within(nav).getByRole("link", { name: /^Gewinnspiel/ })).toHaveAttribute("href", "/gewinnspiel");
   expect(within(nav).getByRole("button", { name: "Turniere" })).toBeInTheDocument();
+});
+
+test("the Community area is gone: no menu for it, and its old addresses are the 404 page", async () => {
+  stubAPI({ "/api/public/site": { ...fullSite, areas: { ...fullSite.areas, community: true } } });
+  const user = userEvent.setup();
+  renderApp("/community/stores");
+  expect(screen.getByRole("heading", { level: 1, name: "Seite nicht gefunden" })).toBeInTheDocument();
+  const nav = screen.getByRole("navigation", { name: "Hauptnavigation" });
+  expect(await within(nav).findByRole("button", { name: "Turniere" })).toBeInTheDocument();
+  expect(within(nav).queryByRole("button", { name: "Community" })).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Mehr" }));
+  const sheet = within(await screen.findByRole("dialog", { name: "Mehr" }));
+  expect(sheet.getByRole("link", { name: "Streamer-Team" })).toHaveAttribute("href", "/streamer-team");
+  expect(sheet.queryByText(/Community|Läden/)).not.toBeInTheDocument();
 });
 
 test("a detail page marks its section as current", () => {

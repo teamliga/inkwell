@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { de } from "../src/i18n/de";
-import { adminPages, adminState, communityPages, demoOverlays, extrasPages, judgePages, judgeState, managerPages, managerState, openOverlay, qualiPages, streamerPages, streamerState, streamerTeamPages } from "./admin";
+import { adminPages, adminState, demoOverlays, extrasPages, judgePages, judgeState, managerPages, managerState, openOverlay, qualiPages, streamerPages, streamerState, streamerTeamPages } from "./admin";
 import { seriousViolations } from "./axe";
 import { followSystemTheme } from "./theme";
 
@@ -20,7 +20,6 @@ const areas = [
   { name: "streamer", state: streamerState, pages: streamerPages },
   { name: "streamer team", state: undefined, pages: streamerTeamPages },
   { name: "extras", state: undefined, pages: extrasPages },
-  { name: "community", state: undefined, pages: communityPages },
   { name: "qualifier", state: undefined, pages: qualiPages },
 ];
 

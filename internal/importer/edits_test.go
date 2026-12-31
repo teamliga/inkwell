@@ -379,7 +379,6 @@ func TestApplyKeepsADuplicateAnAdminWorkedOn(t *testing.T) {
 		"player_attestations": sql("INSERT INTO player_attestations (player_id, kind, attested_at) VALUES (?, 'min_age_13', '2026-11-01T00:00:00Z')"),
 		"roster_memberships": sql(`INSERT INTO roster_memberships (season_id, team_id, player_id, kind, joined_at)
 			VALUES (1, 1, ?, 'initial', '2026-11-01T00:00:00Z')`),
-		"community_players": sql("INSERT INTO community_players (name, name_key, player_id, created_at) VALUES ('Nova', 'nova', ?, '2026-11-01T00:00:00Z')"),
 	} {
 		t.Run(reason, func(t *testing.T) {
 			db := newTestDB(t)

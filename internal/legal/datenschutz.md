@@ -44,8 +44,6 @@ Die Daten kommen vom Teammanagement, von der Ligaleitung und aus dem Spielbetrie
 
 Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO, soweit die Teilnahme an der Liga betroffen ist, sonst Art. 6 Abs. 1 lit. f DSGVO. Unser berechtigtes Interesse ist ein nachvollziehbarer Wettbewerb. Ergebnisse bleiben als Teil der Ligageschichte dauerhaft gespeichert. Auf Wunsch entfernen wir deinen Namen: Die Ergebnisse stehen dann unter „{{.ErasedPlayer}}“.
 
-Bei Turnieren in Läden, deren Ergebnisse wir zeigen, verarbeiten wir Namen und Platzierungen auf derselben Grundlage.
-
 ## Fotos, Profile und Links
 
 - **Spielerfotos** zeigen wir nur, wenn die abgebildete Person mindestens 16 Jahre alt ist und zugestimmt hat. Die Zustimmung trägt das Teammanagement oder die Ligaleitung ein.
@@ -79,7 +77,6 @@ Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO, bei allgemeinen Anfragen lit. f,
 Wir verkaufen keine Daten und geben sie nur weiter, soweit es hier steht.
 
 - **Kartendaten:** Kartentexte und Bilder ruft unser Server bei Lorcast ab. Dabei werden keine Daten von dir übertragen.
-- **Karte der Läden:** Erst wenn du die Karte lädst, holt dein Browser die Kartenbilder von OpenStreetMap (OpenStreetMap Foundation, Vereinigtes Königreich) und übermittelt dabei deine IP-Adresse. Rechtsgrundlage ist deine Einwilligung durch den Klick. Für das Vereinigte Königreich besteht ein Angemessenheitsbeschluss der EU-Kommission.
 {{- if .Mail}}
 - **E-Mails** (Einladungen, Links zum Zurücksetzen, Benachrichtigungen) verschicken wir über [[Mailanbieter mit Anschrift und Land]].
 {{- end}}

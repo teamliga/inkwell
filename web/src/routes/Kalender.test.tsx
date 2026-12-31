@@ -172,7 +172,7 @@ test("lists the other entries that haven't ended, linking inside the site", asyn
       events: [
         { date: "2026-09-07", endDate: "2026-09-20", type: "matchday", season: 2, spieltag: 1, title: "Spieltag 1", id: null, location: null, url: null },
         { date: "2020-01-01", endDate: null, type: "external", season: null, spieltag: null, title: "Längst vorbei", id: 1, location: null, url: null },
-        { date: "2099-03-06", endDate: "2099-03-07", type: "community", season: null, spieltag: null, title: "Frühjahrs-Challenge", id: 2, location: "Drachenhort, Leipzig", url: "/community/events/10" },
+        { date: "2099-03-06", endDate: "2099-03-07", type: "community", season: null, spieltag: null, title: "Frühjahrs-Challenge", id: 2, location: "Drachenhort, Leipzig", url: "/news" },
       ],
     },
   });
@@ -181,7 +181,7 @@ test("lists the other entries that haven't ended, linking inside the site", asyn
   const item = entries.getByText("Frühjahrs-Challenge").closest("li")!;
   expect(item).toHaveTextContent("Drachenhort, Leipzig");
   expect(item).toHaveTextContent("Community");
-  expect(within(item).getByRole("link", { name: "Mehr dazu" })).toHaveAttribute("href", "/community/events/10");
+  expect(within(item).getByRole("link", { name: "Mehr dazu" })).toHaveAttribute("href", "/news");
   expect(entries.queryByText("Längst vorbei")).not.toBeInTheDocument();
   expect(entries.queryByText("Spieltag 1")).not.toBeInTheDocument();
 });

@@ -76,7 +76,7 @@ Logins, failed logins (unknown emails too), invites, resets, password changes, r
 
 ## Privacy
 
-- **No cookie banner, on purpose.** A visitor gets no cookie, no stored data and no request to a third party. The only cookie is the session of someone who logs in; the only local storage is a theme or a team the visitor picked; the store map loads OpenStreetMap tiles after a click. `web/e2e/privacy.spec.ts` keeps it that way.
+- **No cookie banner, on purpose.** A visitor gets no cookie, no stored data and no request to a third party. The only cookie is the session of someone who logs in; the only local storage is a theme or a team the visitor picked. `web/e2e/privacy.spec.ts` keeps it that way.
 - **Imprint and privacy policy** are pages in `/admin/seiten`. For both, the editor offers a draft (`internal/legal/*.md`) with the retention periods taken from the code and only the integrations that are set up. What only the operator knows is a `[[placeholder]]`, and a page with an open one can't be saved. Change what is stored or for how long, and change the draft with it; the published text has to be updated by hand.
 - **Access (Art. 15):** everyone with an account downloads their data on `/konto` (`GET /api/auth/export`); managers also get their team's on `/manager/versand`.
 - **Erasure (Art. 17):** players are anonymised in `/admin/spieler`, accounts in `/admin/konten` (*Löschen*). An erased account stays as an empty row, so its id is never given to someone else; its streamer profile is emptied, and matches still to come need a new judge or streamer. Hashes of a streamer's former names and links stay behind, so an import doesn't bring them back. Backups still hold it until they rotate out (14 nights).
@@ -93,7 +93,7 @@ The server runs its background work in-process (`internal/jobs`). Every run is a
 
 Twitch: an admin enters the Twitch app (client ID and secret, redirect URL `PUBLIC_URL/api/twitch/callback`) in `/admin/integrationen`, or the env file sets `TWITCH_CLIENT_ID`/`TWITCH_CLIENT_SECRET`; both need `INKWELL_SECRET_KEY`. Streamers then connect their own channel on `/streamer/profil`; the league's channels ltd1/ltd2 are optional (`/admin/streamer`).
 
-Optional areas (sponsors, raffles, Set Champs, community, the streamer team, the qualifier) and the info pages (rules, imprint, privacy, …) are linked in the menus, footer and sitemap only once they have content (`/api/public/site`); their URLs work either way.
+Optional areas (sponsors, raffles, Set Champs, the streamer team, the qualifier) and the info pages (rules, imprint, privacy, …) are linked in the menus, footer and sitemap only once they have content (`/api/public/site`); their URLs work either way.
 
 `/robots.txt` keeps crawlers out of the dashboards, token pages and the API, and points to `/sitemap.xml`, which lists the public pages on `$PUBLIC_URL`.
 

@@ -15,5 +15,5 @@ export function stubAPI(routes: Record<string, unknown>) {
 // for tests that look at the whole navigation.
 export const fullSite = {
   pages: ["regelwerk", "mitmachen", "ueber-uns", "partner", "mediakit", "impressum", "datenschutz", "sponsoren"],
-  areas: { sponsors: true, contests: true, setChamps: true, community: true, streamerTeam: true, qualifier: true },
+  areas: { sponsors: true, contests: true, setChamps: true, streamerTeam: true, qualifier: true },
 };

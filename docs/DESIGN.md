@@ -92,14 +92,13 @@ Not used: gradient washes across cards, coloured left-border cards, emoji.
 
 ## Navigation
 
-**Five sections in the header**, each with a mega-menu (Radix Navigation Menu: Tab, arrows, Esc, `aria-current` on the active section):
+**Four sections in the header**, each with a mega-menu (Radix Navigation Menu: Tab, arrows, Esc, `aria-current` on the active section):
 
 | Section | Contents |
 |---|---|
-| Liga | Tabelle, Spieltage & Ergebnisse, Kalender, Playoffs, Teams, Spieler, Rückblick; also Regelwerk and Mitmachen |
+| Liga | Tabelle, Spieltage & Ergebnisse, Kalender, Playoffs, Teams, Spieler, Streamer-Team, Rückblick; also Regelwerk, Mitmachen and Gewinnspiele |
 | Decks & Statistik | Decklisten, Tinten-Meta, Overtime, ELO-Ranking |
 | Turniere | Qualifikation, Quali-Turnier, Set Champs |
-| Community | Termine, Stores, Rangliste, Streamer-Team, Gewinnspiele |
 | News | direct link (matchday recaps and posts) |
 
 Über uns, Partner, Sponsoren, Mediakit, Impressum and Datenschutz stay in the footer. New phases go into a section; the bar doesn't grow. The Liga mega-menu has three columns (Wettbewerb, Planen, Menschen) with a one-line description per link, plus a "Als Nächstes für dich" card for the next match.

@@ -74,3 +74,16 @@ func TestAreaViewsSumUpEveryPath(t *testing.T) {
 		t.Fatalf("areas = %v, want %v", areas, want)
 	}
 }
+
+func TestViewsOfRemovedPagesCountAsOther(t *testing.T) {
+	for _, path := range []string{"/community", "/community/stores/1", "/community/spieler/4"} {
+		if area := ViewArea(path); area != "other" {
+			t.Errorf("ViewArea(%q) = %q", path, area)
+		}
+	}
+	areas := areaViews([]store.PathViews{{Path: "/community/stores", Count: 3}, {Path: "/community", Count: 2}, {Path: "/tabelle", Count: 5}}, 10)
+	want := []areaViewsJSON{{"other", 2, 5, 0.5}, {"table", 1, 5, 0.5}}
+	if !slices.Equal(areas, want) {
+		t.Fatalf("areas = %v, want %v", areas, want)
+	}
+}

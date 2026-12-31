@@ -123,6 +123,17 @@ func TestSecurityHeadersOnEveryResponse(t *testing.T) {
 	}
 }
 
+func TestImagesLoadFromThisOriginOnly(t *testing.T) {
+	h, _ := newTestHandler(t)
+	for _, p := range []string{"/", "/api/public/table"} {
+		csp := get(t, h, p).Header().Get("Content-Security-Policy")
+		if !strings.Contains(csp, "img-src 'self' data: blob:;") || !strings.Contains(csp, "script-src 'self';") ||
+			!strings.Contains(csp, "connect-src 'self';") || strings.Contains(csp, "https:") {
+			t.Errorf("GET %s CSP = %s", p, csp)
+		}
+	}
+}
+
 func TestIndexHeadPerRoute(t *testing.T) {
 	h, _ := newTestHandler(t)
 	rec := get(t, h, "/tabelle")
@@ -411,6 +422,35 @@ func TestDeckPages(t *testing.T) {
 		"/media/streamers/no-such-streamer", "/media/sponsors/no-such-sponsor"} {
 		if rec := get(t, h, p); rec.Code != http.StatusNotFound {
 			t.Errorf("GET %s = %d", p, rec.Code)
+		}
+	}
+}
+
+func TestSponsorAndContestTitles(t *testing.T) {
+	h := seededHandler(t)
+	for path, want := range map[string]string{
+		"/sponsoren/spielwiese-tintenhafen": "<title>Spielwiese Tintenhafen · Inkwell</title>",
+		"/sponsoren/gibt-es-nicht":          "<title>Inkwell · Lorcana Teamliga</title>",
+		"/gewinnspiel/winterlos":            `<meta name="description" content="Zum Jahresende verlosen wir zwei Spielmatten im Liga-Design unter allen, die die Frage richtig beantworten." />`,
+		"/gewinnspiel/versand":              "<title>",
+	} {
+		rec := get(t, h, path)
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), want) {
+			t.Errorf("GET %s = %d, lacks %q", path, rec.Code, want)
+		}
+	}
+	if body := get(t, h, "/gewinnspiel/winterlos").Body.String(); !strings.Contains(body, "<title>Winterlos · Inkwell</title>") {
+		t.Errorf("contest title missing:\n%s", body)
+	}
+}
+
+func TestCommunityPagesAreUnknown(t *testing.T) {
+	h := seededHandler(t)
+	for _, path := range []string{"/community", "/community/termine", "/community/statistik", "/community/stores", "/community/stores/1",
+		"/community/events/3", "/community/spieler/4"} {
+		body := get(t, h, path).Body.String()
+		if !strings.Contains(body, "<title>Inkwell · Lorcana Teamliga</title>") || strings.Contains(body, "canonical") {
+			t.Errorf("GET %s has a head of its own:\n%s", path, body)
 		}
 	}
 }

@@ -91,7 +91,7 @@ func TestSitemap(t *testing.T) {
 	const base = "https://liga.example"
 	for _, want := range []string{"/", "/tabelle", "/kalender", "/teamuebersicht", "/players", "/decklisten", "/statistik",
 		"/ranking", "/news", "/rueckblick", "/streamer-team", "/regelwerk", "/team/kartenkobolde", "/match/105",
-		"/sponsoren", "/sponsoren/spielwiese-tintenhafen", "/gewinnspiel/winterlos", "/community/stores/1", "/community/events/3",
+		"/sponsoren", "/sponsoren/spielwiese-tintenhafen", "/gewinnspiel/winterlos",
 		"/qualifikation", "/set-champs"} {
 		if _, ok := locs[base+want]; !ok {
 			t.Errorf("sitemap lacks %s", want)
@@ -116,6 +116,9 @@ func TestSitemap(t *testing.T) {
 		if strings.HasPrefix(loc, base+"/player/") {
 			players++
 		}
+		if strings.HasPrefix(loc, base+"/community") {
+			t.Errorf("sitemap lists %s", loc)
+		}
 	}
 	if players == 0 || slices.Contains(order, base+"/player/") {
 		t.Errorf("%d players", players)
@@ -131,7 +134,7 @@ func TestSitemapLeavesOutEmptyAreas(t *testing.T) {
 	cfg := config{dataDir: t.TempDir(), webDir: t.TempDir(), publicURL: "https://liga.example"}
 	writeFile(t, filepath.Join(cfg.webDir, "index.html"), testIndex)
 	body := get(t, routes(st, cfg, cfg.images(st)), "/sitemap.xml").Body.String()
-	for _, hidden := range []string{"/sponsoren", "/gewinnspiel", "/set-champs", "/community", "/streamer-team", "/qualifikation",
+	for _, hidden := range []string{"/sponsoren", "/gewinnspiel", "/set-champs", "/streamer-team", "/qualifikation",
 		"/quali-turnier", "/regelwerk"} {
 		if strings.Contains(body, "https://liga.example"+hidden+"<") || strings.Contains(body, "https://liga.example"+hidden+"/") {
 			t.Errorf("an empty site lists %s", hidden)

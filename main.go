@@ -294,9 +294,7 @@ func routes(st *store.Store, cfg config, images *cards.Images) http.Handler {
 }
 
 // Only 'self': third-party content (card images) must be proxied through our
-// origin rather than allowed here. The one exception is the OpenStreetMap
-// tiles of /community/stores, as images only, which the map requests only
-// after the visitor asks for it. The style nonce is for the <style> elements
+// origin rather than allowed here. The style nonce is for the <style> elements
 // Radix injects at runtime (scroll lock); see spa.go.
 func contentSecurityPolicy(styleNonce string) string {
 	style := "style-src 'self'"
@@ -304,7 +302,7 @@ func contentSecurityPolicy(styleNonce string) string {
 		style += " 'nonce-" + styleNonce + "'"
 	}
 	return "default-src 'self'; script-src 'self'; " + style + "; " +
-		"img-src 'self' data: blob: https://tile.openstreetmap.org; font-src 'self'; connect-src 'self'; object-src 'none'; " +
+		"img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; " +
 		"base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
 }
 

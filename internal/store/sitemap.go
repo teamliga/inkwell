@@ -71,11 +71,3 @@ func (s *Store) SitemapSponsors(ctx context.Context) ([]string, error) {
 func (s *Store) SitemapContests(ctx context.Context) ([]string, error) {
 	return column[string](ctx, s.db, "SELECT slug FROM contests WHERE published ORDER BY slug")
 }
-
-func (s *Store) SitemapCommunityStores(ctx context.Context) ([]int64, error) {
-	return column[int64](ctx, s.db, "SELECT id FROM stores ORDER BY id")
-}
-
-func (s *Store) SitemapCommunityEvents(ctx context.Context) ([]int64, error) {
-	return column[int64](ctx, s.db, "SELECT id FROM community_events ORDER BY id")
-}

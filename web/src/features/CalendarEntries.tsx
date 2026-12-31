@@ -1,10 +1,10 @@
 import { Link } from "react-router";
-import { useCalendarEvents, type CalendarEvent } from "../../api/community";
-import { de } from "../../i18n/de";
-import { dayInBerlin, formatDayRange } from "../../lib/format";
-import { Badge } from "../../ui";
+import { useCalendarEvents, type CalendarEvent } from "../api/calendar";
+import { de } from "../i18n/de";
+import { dayInBerlin, formatDayRange } from "../lib/format";
+import { Badge } from "../ui";
 
-const t = de.community.calendar;
+const t = de.calendar.entries;
 
 function EntryLink({ url }: { url: string }) {
   if (url.startsWith("/") && !url.startsWith("//")) return <Link to={url}>{t.more}</Link>;

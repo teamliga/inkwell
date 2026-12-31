@@ -427,8 +427,8 @@ func TestApproveMatchesKnownPlayers(t *testing.T) {
 			created = append(created, p.ID)
 		}
 	}
-	if _, err := s.db.ExecContext(ctx, "INSERT INTO community_players (name, name_key, player_id, created_at) VALUES ('Kim', 'kim', ?, ?)",
-		created[1], stamp(tq)); err != nil {
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO rosters (season_id, team_id, player_id, role)
+		SELECT season_id, team_id, ?, 'player' FROM rosters LIMIT 1`, created[1]); err != nil {
 		t.Fatal(err)
 	}
 	for id, stays := range map[int64]bool{created[0]: false, created[1]: true, *unused: true} {

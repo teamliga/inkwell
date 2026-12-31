@@ -175,8 +175,8 @@ func later(a, b time.Time) time.Time {
 func stamp(t time.Time) string { return t.UTC().Format(time.RFC3339) }
 
 // Tables whose dates belong to today rather than to the seasons played.
-var currentTables = []string{"calendar_events", "community_events", "community_players", "contest_entries", "contests",
-	"judge_questions", "judge_tests", "recruit_applications", "recruit_links", "set_champs_events", "sponsors", "stores"}
+var currentTables = []string{"calendar_events", "contest_entries", "contests", "judge_questions", "judge_tests",
+	"recruit_applications", "recruit_links", "set_champs_events", "sponsors"}
 
 // moveDates shifts every date in the fixture league: its seasons to before
 // Season 4, what runs beside them to around now.

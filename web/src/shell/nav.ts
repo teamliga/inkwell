@@ -1,11 +1,10 @@
 import { de } from "../i18n/de";
 
 const t = de.nav;
-const c = de.community.menu;
 
 // An item with an area shows only once that area has content (the API's
 // /api/public/site), an item with a page once that page has a text.
-export type Area = "sponsors" | "contests" | "setChamps" | "community" | "streamerTeam" | "qualifier" | "demo";
+export type Area = "sponsors" | "contests" | "setChamps" | "streamerTeam" | "qualifier" | "demo";
 export type NavItem = { to: string; label: string; description: string; area?: Area; page?: PageSlug };
 export type NavColumn = { label?: string; items: NavItem[] };
 
@@ -81,20 +80,6 @@ export const sections: NavSection[] = [
         items: [
           { to: "/qualifikation", label: t.qualifier, description: t.descriptions.qualifier, area: "qualifier" },
           { to: "/quali-turnier", label: t.qualifierLive, description: t.descriptions.qualifierLive, area: "qualifier" },
-        ],
-      },
-    ],
-  },
-  {
-    id: "community",
-    label: c.section,
-    columns: [
-      {
-        items: [
-          { to: "/community", label: c.hub, description: c.descriptions.hub, area: "community" },
-          { to: "/community/termine", label: c.events, description: c.descriptions.events, area: "community" },
-          { to: "/community/statistik", label: c.stats, description: c.descriptions.stats, area: "community" },
-          { to: "/community/stores", label: c.stores, description: c.descriptions.stores, area: "community" },
         ],
       },
     ],
