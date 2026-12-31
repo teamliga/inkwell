@@ -1,10 +1,11 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes, useLocation } from "react-router";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import App from "../App";
 import { safeNext, type Account } from "../api/auth";
 import type { SiteContent } from "../shell/nav";
+import { named } from "../test/names";
 import { renderWithProviders } from "../test/render";
 import Konto from "./Konto";
 import Login from "./Login";
@@ -12,6 +13,7 @@ import ManagerSignup from "./ManagerSignup";
 import PasswordReset from "./PasswordReset";
 import Signup from "./Signup";
 
+beforeEach(() => localStorage.clear());
 afterEach(() => vi.unstubAllGlobals());
 
 const kim: Account = { id: 1, email: "kim@example.org", name: "Kim", roles: ["admin", "judge"] };
@@ -136,22 +138,35 @@ test("a demo account isn't sent to an area it has no role for", async () => {
   await vi.waitFor(() => expect(location.assign).toHaveBeenCalledWith("/judge"));
 });
 
-test("the account menu of a demo site switches: an area makes way, any other page stays", async () => {
+test("the bar of a demo site switches: an area makes way, any other page stays", async () => {
   const user = userEvent.setup();
   for (const [pathname, stays] of [
     ["/judge/kit", false],
     ["/match/126", true],
   ] as const) {
-    fakeAuth({ account: { ...kim, email: "judge@example.org" }, site: demoSite });
+    const calls = fakeAuth({ account: { ...kim, email: "judge@example.org" }, site: demoSite });
     const location = fakeLocation(pathname);
     const { unmount } = renderWithProviders(<App />, { route: "/konto" });
-    await user.click(await screen.findByRole("button", { name: "Konto: Kim" }));
+    await user.click(await screen.findByRole("button", { name: named("Demo-Konto wechseln, angemeldet als", "Demo-Judge") }));
     expect(await screen.findByRole("menuitem", { name: "Demo-Judge" })).toHaveAttribute("aria-disabled", "true");
     await user.click(screen.getByRole("menuitem", { name: "Demo-Admin" }));
     await vi.waitFor(() => expect(stays ? location.reload : location.assign).toHaveBeenCalledOnce());
     if (!stays) expect(location.assign).toHaveBeenCalledWith("/judge");
+    expect(calls.some((c) => c.url === "/api/public/demo")).toBe(false);
     unmount();
   }
+  expect(localStorage.getItem("inkwell-demo-previous")).toBe("judge@example.org");
+});
+
+test("the bar names an account of one's own, and doesn't offer the way back to it", async () => {
+  fakeAuth({ account: kim, site: demoSite });
+  const location = fakeLocation("/match/126");
+  const user = userEvent.setup();
+  renderWithProviders(<App />, { route: "/konto" });
+  await user.click(await screen.findByRole("button", { name: named("Demo-Konto wechseln, angemeldet als", "Kim") }));
+  await user.click(await screen.findByRole("menuitem", { name: "Demo-Admin" }));
+  await vi.waitFor(() => expect(location.reload).toHaveBeenCalledOnce());
+  expect(localStorage.getItem("inkwell-demo-previous")).toBeNull();
 });
 
 test("a site without demo data offers no accounts", async () => {
@@ -160,7 +175,7 @@ test("a site without demo data offers no accounts", async () => {
   renderWithProviders(<App />, { route: "/konto" });
   await user.click(await screen.findByRole("button", { name: "Konto: Kim" }));
   expect(await screen.findByRole("menuitem", { name: "Abmelden" })).toBeInTheDocument();
-  expect(screen.queryByText("Demo-Konten")).not.toBeInTheDocument();
+  expect(screen.queryByRole("complementary", { name: "Testseite mit erfundenen Daten" })).not.toBeInTheDocument();
 });
 
 test("next only ever leads to a path on this site", () => {

@@ -18,6 +18,7 @@ type demoLoginJSON struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`
 	Group    string `json:"group,omitempty"`
+	Team     string `json:"team,omitempty"`
 }
 
 // WithDemoLogins makes the site offer the demo seed's logins, as long as the

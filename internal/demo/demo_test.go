@@ -80,6 +80,10 @@ func checkLogins(t *testing.T, w *world, guide Guide) {
 	known := map[string]string{}
 	for _, l := range logins {
 		known[l.Email] = l.Group
+		role := strings.SplitN(strings.SplitN(l.Email, "@", 2)[0], ".", 2)
+		if inTeam := len(role) == 2 && (strings.HasPrefix(role[1], "manager") || role[1] == "vertretung"); inTeam != (l.Team != "") {
+			t.Errorf("%s: team %q", l.Email, l.Team)
+		}
 	}
 	if len(guide.Groups) != groupCount+1 {
 		t.Errorf("%d groups", len(guide.Groups))

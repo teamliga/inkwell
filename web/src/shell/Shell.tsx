@@ -1,10 +1,8 @@
-import { ArrowRightLeft, CircleUser, LayoutDashboard, ListChecks, LogIn, LogOut, Star, UserRound } from "lucide-react";
+import { CircleUser, LayoutDashboard, LogIn, LogOut, Star, UserRound } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router";
 import { dashboards, isDashboard, useLogout, useMe } from "../api/auth";
-import { useDemoReload } from "../api/demo";
 import { useTeams } from "../api/teams";
-import { demoAccountName, demoGroup, useDemoLogins } from "../features/demoLogins";
 import { de } from "../i18n/de";
 import { cn } from "../lib/cn";
 import { useMyTeam } from "../lib/myTeam";
@@ -20,6 +18,7 @@ import {
 } from "../ui";
 import { BottomTabs } from "./BottomTabs";
 import { CommandPalette } from "./CommandPalette";
+import { DemoBar } from "./DemoBar";
 import { LiveBanner } from "./LiveBanner";
 import { MegaMenu } from "./MegaMenu";
 import { type PageSlug } from "./nav";
@@ -86,15 +85,9 @@ function AccountMenu() {
   const logout = useLogout();
   const navigate = useNavigate();
   const toast = useToast();
-  const demo = useDemoLogins();
   if (isPending) return null;
   if (!account) return <HeaderLogin />;
   const mine = dashboards.filter((d) => account.roles.includes(d.role) || account.roles.includes("admin"));
-  // Of a demo's test groups only one, its own or the one picked last.
-  const groups = demo.logins.flatMap((l) => (l.group ? [l.group] : []));
-  const picked = demo.logins.find((l) => l.email === account.email)?.group ?? demoGroup.get();
-  const group = groups.find((g) => g === picked) ?? groups[0];
-  const offered = demo.logins.filter((l) => !l.group || l.group === group);
   const doLogout = () =>
     logout.mutate(
       {},
@@ -138,48 +131,8 @@ function AccountMenu() {
         <DropdownMenuItem disabled={logout.isPending} onSelect={doLogout}>
           <LogOut /> {de.auth.logout}
         </DropdownMenuItem>
-        {demo.logins.length > 0 && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuLabel>
-              {de.auth.demoLogins}
-              {group && ` · ${group}`}
-            </DropdownMenuLabel>
-            {group && (
-              <DropdownMenuItem asChild>
-                <Link to="/demo" className="text-text no-underline">
-                  <ListChecks /> {de.demo.title}
-                </Link>
-              </DropdownMenuItem>
-            )}
-            {offered.map((l) => (
-              <DropdownMenuItem
-                key={l.email}
-                disabled={demo.isPending || l.email === account.email}
-                onSelect={() => demo.login(l, { onError: (e) => toast({ title: de.auth.demoFailed(l.name), description: e.message, tone: "danger" }) })}
-              >
-                <ArrowRightLeft /> {demoAccountName(l)}
-              </DropdownMenuItem>
-            ))}
-          </>
-        )}
       </DropdownMenuContent>
     </DropdownMenu>
-  );
-}
-
-// DemoBar leads the testers of a Season 4 demo to their plan.
-function DemoBar({ className }: { className: string }) {
-  useDemoReload();
-  return (
-    <aside aria-label={de.demo.title} className="border-b border-border bg-surface-2 text-sm">
-      <p className={cn(container, className, "flex flex-wrap items-center gap-x-3 py-1.5")}>
-        <span className="text-muted">{de.demo.bar}</span>
-        <Link to="/demo" className="font-semibold">
-          {de.demo.title}
-        </Link>
-      </p>
-    </aside>
   );
 }
 
@@ -294,7 +247,7 @@ export function Shell({ children }: { children: ReactNode }) {
       >
         {de.site.skipToContent}
       </a>
-      {nav.site?.areas?.demo && <DemoBar className={width} />}
+      {!!nav.site?.demoLogins?.length && <DemoBar className={cn(container, width)} testPlan={!!nav.site.areas?.demo} />}
       {!dashboard && <LiveBanner className={width} />}
       <header className="sticky top-0 z-30 border-b border-border bg-bg/85 backdrop-blur-md">
         <div className={cn(container, width, "relative flex h-16 items-center gap-2 md:gap-4")}>

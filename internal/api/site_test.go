@@ -77,11 +77,44 @@ func TestDemoLoginsOnlyOnADemoDatabase(t *testing.T) {
 	if len(logins) != 7 {
 		t.Fatalf("logins = %+v", logins)
 	}
+	teams := map[string]string{}
+	for _, l := range logins {
+		teams[l.Email] = l.Team
+	}
+	if teams["manager@example.org"] != "Tintenfische Köln" || teams["manager2@example.org"] == "" || teams["judge@example.org"] != "" || teams["admin@example.org"] != "" {
+		t.Errorf("teams of the logins = %v", teams)
+	}
 	for _, l := range logins {
 		rec := post(t, a, "/api/auth/login", fmt.Sprintf(`{"email":%q,"password":%q}`, l.Email, l.Password))
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), l.Name) {
 			t.Errorf("%s: %d %s", l.Email, rec.Code, rec.Body)
 		}
+	}
+
+	teamOf := func(email string) string {
+		t.Helper()
+		for _, l := range siteOf(t, a).DemoLogins {
+			if l.Email == email {
+				return l.Team
+			}
+		}
+		t.Fatalf("no login %s", email)
+		return ""
+	}
+	exec(t, s, `INSERT INTO team_managers (team_id, account_id, added_at) SELECT t.id, a.id, '2026-11-01T00:00:00Z' FROM teams t, accounts a
+		WHERE t.name = 'Bernsteinbande' AND a.email = 'manager@example.org'`)
+	exec(t, s, `INSERT INTO team_deputies (season_id, team_id, account_id, player_id, permissions, granted_at, revoked_at)
+		SELECT st.season_id, st.team_id, a.id, (SELECT min(id) FROM players), '[]', '2026-11-01T00:00:00Z', '2026-11-02T00:00:00Z'
+		FROM season_teams st, accounts a WHERE a.email = 'judge@example.org' LIMIT 1`)
+	if got := teamOf("manager@example.org"); got != "Bernsteinbande, Tintenfische Köln" {
+		t.Errorf("two teams = %q", got)
+	}
+	if got := teamOf("judge@example.org"); got != "" {
+		t.Errorf("revoked deputy's team = %q", got)
+	}
+	exec(t, s, "DELETE FROM account_roles WHERE role = 'manager' AND account_id = (SELECT id FROM accounts WHERE email = 'manager@example.org')")
+	if got := teamOf("manager@example.org"); got != "" {
+		t.Errorf("team without the manager role = %q", got)
 	}
 
 	exec(t, s, "UPDATE accounts SET disabled_at = '2026-12-01T00:00:00Z' WHERE email = 'judge@example.org'")

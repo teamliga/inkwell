@@ -29,7 +29,7 @@ SEED=demo go run .                     # API on :8080, data in ./data; an empty 
 cd web && npm ci && npm run dev        # the site on http://localhost:5173, proxies the API to :8080
 ```
 
-The login page then offers the demo accounts (admin, managers, judge, streamer) with one click. To start over, stop the server and delete `./data`. Without `SEED` the server keeps whatever is in `./data`; after `npm run build` it also serves the site itself on :8080.
+The login page and a bar at the top of every page then offer the demo accounts (admin, managers, judge, streamer) with one click. To start over, stop the server and delete `./data`. Without `SEED` the server keeps whatever is in `./data`; after `npm run build` it also serves the site itself on :8080.
 
 ```bash
 go run . seed                     # load the fixture league (testdata/demo/) into an empty ./data, or add new demo files
