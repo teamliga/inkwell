@@ -207,7 +207,7 @@ test("a season under the 2027 concept has its own first steps", async () => {
   const list = within(await screen.findByRole("region", { name: "Erste Schritte" }));
   expect(list.getByText("Land des Teams angeben")).toBeInTheDocument();
   expect(list.getByText(/jede mindestens 13 Jahre alt/)).toBeInTheDocument();
-  expect(list.getByRole("checkbox", { name: "Stellvertretung und Beobachter geklärt" })).not.toBeChecked();
+  expect(list.getByRole("checkbox", { name: "Stellvertretung geklärt" })).not.toBeChecked();
   expect(list.getAllByRole("link", { name: "Zum Kader" }).map((a) => a.getAttribute("href"))).toEqual(Array(3).fill("/manager/kader"));
   expect(list.getByRole("link", { name: "Zum Regelwerk" })).toHaveAttribute("href", "/regelwerk");
 });

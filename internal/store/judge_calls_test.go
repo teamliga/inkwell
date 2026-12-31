@@ -10,16 +10,16 @@ import (
 	"inkwell/internal/draft"
 )
 
-// Judges on call: 20 is neutral, 21 plays for team 1, 22 is staff of team 2.
-func callLeague(t *testing.T) (s *Store, neutral, player, staff DuelWho) {
+// Judges on call: 20 is neutral, 21 plays for team 1, 22 manages team 2.
+func callLeague(t *testing.T) (s *Store, neutral, player, manager DuelWho) {
 	t.Helper()
 	s = duelLeague(t)
 	mustExec(t, s, `
 		INSERT INTO accounts (id, email, name, password_hash) VALUES
 			(20, 'j1@example.org', 'Jo', 'x'), (21, 'j2@example.org', 'Kai', 'x'), (22, 'j3@example.org', '', 'x');
-		INSERT INTO account_roles (account_id, role) VALUES (20, 'judge'), (21, 'judge'), (22, 'judge');
+		INSERT INTO account_roles (account_id, role) VALUES (20, 'judge'), (21, 'judge'), (22, 'judge'), (22, 'manager');
 		INSERT INTO player_accounts (player_id, account_id, reason, verified_at) VALUES (3, 21, 'Test', '2027-01-01T00:00:00Z');
-		INSERT INTO team_staff (season_id, team_id, account_id, role, display_name, designated_at) VALUES (4, 2, 22, 'staff', 'Coach', '2027-02-01T00:00:00Z')`)
+		INSERT INTO team_managers (team_id, account_id, added_at) VALUES (2, 22, '2027-01-01T00:00:00Z')`)
 	judge := func(id int64) DuelWho { return DuelWho{Account: &id, Judge: true} }
 	return s, judge(20), judge(21), judge(22)
 }
@@ -34,7 +34,7 @@ func judgeCalls(t *testing.T, s *Store, account int64) []JudgeCall {
 }
 
 func TestJudgeCalls(t *testing.T) {
-	s, neutral, player, staff := callLeague(t)
+	s, neutral, player, manager := callLeague(t)
 	duelToReview(t, s)
 	take := func(seq int64) draft.DuelCommand {
 		return draft.DuelCommand{Type: draft.ActTakeEscalation, Escalation: seq}
@@ -70,7 +70,7 @@ func TestJudgeCalls(t *testing.T) {
 	}
 
 	duelRefused(t, s, player, duelAfter, take(first.Seq), draft.ErrForbidden)
-	duelRefused(t, s, staff, duelAfter, take(first.Seq), draft.ErrForbidden)
+	duelRefused(t, s, manager, duelAfter, take(first.Seq), draft.ErrForbidden)
 	duelRefused(t, s, who(20), duelAfter, take(first.Seq), draft.ErrForbidden)
 
 	duelDo(t, s, neutral, duelAfter, take(first.Seq))

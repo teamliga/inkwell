@@ -118,12 +118,6 @@ function SideInfo({ view, table, side }: { view: DuelView; table: DuelTable; sid
       </span>
       <span className="max-w-full truncate text-xs text-muted">{view.teams[side].name}</span>
       {s.ink && <InkPair combo={s.ink.toLowerCase()} reverse={right} wrap />}
-      {s.observer !== undefined && (
-        <span className="max-w-full text-xs break-words text-muted">
-          {t.observer}: {s.observer?.name ?? t.noObserver}
-          {s.observer?.lapsed && ` (${t.observerLapsed})`}
-        </span>
-      )}
       {s.list && <DeckText list={s.list} className="bg-surface-2" />}
     </div>
   );
@@ -157,10 +151,7 @@ function TableCard({ view, table, now, dialog }: { view: DuelView; table: DuelTa
   const overtime = running && (table.overtime || (table.timeAt !== null && Date.parse(table.timeAt) <= now));
   const next = table.games.length + 1;
   const admin = view.viewer.role === "admin";
-  const participant = view.viewer.role !== "spectator";
   const earlierRoundOpen = table.round === 2 && view.tables.some((tb) => tb.round === 1 && !tb.done);
-  const missingObserver = participant && table.no <= 4 && sides.some((s) => !table[s].observer);
-  const lapsedObserver = participant && !table.startedAt && sides.some((s) => table[s].observer?.lapsed);
   const chooserActs = table.chooser !== null && can(view, "choose") && (admin || view.viewer.side === table.chooser);
   const deciderChoice = running && table.nextOnPlay === null && table.chooser === null;
   const timed = running && table.extraTurnsTotal > 0;
@@ -297,8 +288,6 @@ function TableCard({ view, table, now, dialog }: { view: DuelView; table: DuelTa
         )}
         {!table.startedAt && can(view, "start") && table.a.player && table.b.player && (
           <div className="flex flex-col gap-2">
-            {missingObserver && <p className="text-sm text-muted">{t.needsObservers}</p>}
-            {lapsedObserver && <p className="text-sm text-muted">{t.lapsedObserver}</p>}
             {earlierRoundOpen && <p className="text-sm text-muted">{t.waitsForRound}</p>}
             <Button size="sm" className="self-start" disabled={send.isPending || earlierRoundOpen} onClick={() => send.mutate({ type: "start", table: table.no })}>
               <Play />

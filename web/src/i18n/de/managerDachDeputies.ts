@@ -4,7 +4,7 @@ export const managerDachDeputies = {
   title: "Stellvertretungen",
   intro:
     "Eine Stellvertretung übernimmt für euer Team die Aufgaben, die ihr ihr gebt (Ligakonzept §9). Sie muss im Kader stehen, und die Ligaleitung muss ihr eigenes Konto bestätigt haben.",
-  scope: "Eine Stellvertretung bekommt nur die gewählten Rechte für dieses Team, keinen Zugang zum übrigen Teambereich. Wer nur beobachten soll, wird unten als Beobachter benannt.",
+  scope: "Eine Stellvertretung bekommt nur die gewählten Rechte für dieses Team, keinen Zugang zum übrigen Teambereich.",
   empty: "Noch keine Stellvertretung.",
   readOnly: "Stellvertretungen ernennen nur die Manager des Teams und die Ligaleitung.",
   mine: (perms: string) => `Du vertrittst das Team mit diesen Rechten: ${perms}.`,
@@ -22,7 +22,7 @@ export const managerDachDeputies = {
   } satisfies Record<DachPermission, string>,
   permissionHints: {
     schedule: "Spieltermine vorschlagen und zusagen",
-    lineup: "Aufstellung, Sitzplätze und Beobachter melden",
+    lineup: "Aufstellung und Sitzplätze melden",
     result: "Ergebnisse melden und bestätigen",
     roster: "Personen aufnehmen und austragen",
   } satisfies Record<DachPermission, string>,

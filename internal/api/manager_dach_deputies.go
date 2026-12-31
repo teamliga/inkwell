@@ -15,7 +15,7 @@ import (
 // roster player, through the account an admin verified as theirs, some of
 // the team's duties. As with the roster, the season is the current one and
 // the actor the session's account. Deputies see the list; only the manager
-// and admins change it. Observing alone is a staff designation instead.
+// and admins change it.
 
 type dachDeputyJSON struct {
 	AccountID   int64    `json:"accountId"`
@@ -159,7 +159,7 @@ func (a *API) managerDACHGrantDeputy(w http.ResponseWriter, r *http.Request) err
 		return dachDeputyError(err)
 	}
 	if len(perms) == 0 {
-		return BadRequest("Wähle mindestens ein Recht. Wer nur beobachten soll, benennt ihr unter den Beobachtern.").On("permissions")
+		return BadRequest("Wähle mindestens ein Recht.").On("permissions")
 	}
 	ctx := r.Context()
 	// The actor and the roster come first, so that only someone who may

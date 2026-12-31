@@ -13,11 +13,10 @@ import (
 	"inkwell/internal/roster"
 )
 
-// Operational authority over a dach2027 team (manager, roster deputy) and the
-// off-roster observers of team_staff must not span two teams of one season,
-// or one account could act or watch for both sides of a duel. A deputy grant
-// counts only for the account an admin verified as its player's own
-// (player_accounts, migration 031).
+// Operational authority over a dach2027 team (manager, roster deputy) must
+// not span two teams of one season, or one account could act for both sides
+// of a duel. A deputy grant counts only for the account an admin verified as
+// its player's own (player_accounts, migration 031).
 
 var (
 	ErrPlayerAccountUnverified = errors.New("account isn't verified as the player's own")
@@ -198,7 +197,7 @@ func (s *Store) PlayerAccountOf(ctx context.Context, playerID int64) (*PlayerAcc
 }
 
 // otherTeamAuthority says whether the account serves a team of the season
-// other than teamID at now, as manager, deputy or staff.
+// other than teamID at now, as manager or deputy.
 func otherTeamAuthority(ctx context.Context, q querier, seasonID, teamID, accountID int64, now time.Time) (bool, error) {
 	serves, err := stakeholderTeams(ctx, q, seasonID, accountID, now)
 	if err != nil {

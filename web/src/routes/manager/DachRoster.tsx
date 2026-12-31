@@ -27,7 +27,6 @@ import { de } from "../../i18n/de";
 import { formatDay } from "../../lib/format";
 import { Badge, Button, Card, CardBody, Combobox, DialogCancel, DialogContent, DropdownMenuItem, DropdownMenuSeparator, EmptyState, Field, FormError, Query, Select, Skeleton, TD, TH, TR, useToast, type BadgeTone } from "../../ui";
 import { DachDeputies } from "./DachDeputies";
-import { DachStaff } from "./DachStaff";
 
 const t = de.manager.dachRoster;
 
@@ -65,7 +64,6 @@ export function DachRoster({ slug }: { slug: string }) {
           {data.active.length === 0 ? <EmptyState title={t.empty} /> : <Members data={data} dialog={dialog} />}
           {data.former.length > 0 && <Former data={data} />}
           <DachDeputies slug={slug} />
-          <DachStaff slug={slug} />
           <DialogSwitch
             dialog={dialog}
             views={{

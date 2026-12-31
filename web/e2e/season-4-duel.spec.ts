@@ -187,18 +187,6 @@ test("a Season 4 duel from the lineups to the published result, both managers an
   const seated = (await view(spectator)).tables;
   expect(new Set(seated.flatMap((tb) => [tb.a.player!.name, tb.b.player!.name]))).toEqual(new Set(everyone));
 
-  await expect(table(bySide.a, 1).getByText(t.tables.needsObservers)).toBeVisible();
-  for (const side of ["a", "b"] as const) {
-    // Who plays in one round watches in the other.
-    for (const [no, from] of [[1, 3], [2, 4], [3, 1], [4, 2]]) {
-      const observer = seated.find((tb) => tb.no === from)![side].player!.name;
-      await choose(bySide[side], t.tables.setObserver(teams[side].name, t.tables.table(no)), observer);
-      for (const page of [bySide.a, bySide.b, admin]) await expect(table(page, no).getByText(`${t.tables.observer}: ${observer}`, { exact: true })).toBeVisible();
-    }
-  }
-  expect(JSON.stringify(await view(spectator))).not.toContain('"observer"');
-  await expect(spectator.getByText(t.tables.observer)).toHaveCount(0);
-
   const player = (no: number, side: DuelSide) => seated.find((tb) => tb.no === no)![side].player!.name;
   for (const round of [[1, 2], [3, 4]]) {
     for (const no of [3, 4].filter((n) => !round.includes(n))) {

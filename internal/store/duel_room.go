@@ -135,7 +135,7 @@ func duelRoom(ctx context.Context, q querier, id int64, now time.Time, legal dec
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return r, err
 	}
-	return r, duelRoomObservers(ctx, q, &r, now)
+	return r, nil
 }
 
 type duelMember struct {

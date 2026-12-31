@@ -27,7 +27,7 @@ export const manager = {
       rules: "Regelwerk gelesen",
       country: "Land des Teams angeben",
       dach_roster: "Kader gemeldet",
-      helpers: "Stellvertretung und Beobachter geklärt",
+      helpers: "Stellvertretung geklärt",
       dach_rules: "Neue Regeln für 2027 gelesen",
       discord: "Dem Liga-Discord beigetreten",
     },
@@ -40,7 +40,7 @@ export const manager = {
       dach_roster:
         "6 bis 12 Personen (Ligakonzept §9), jede mindestens 13 Jahre alt (§2). Das Alter bestätigt ihr vorläufig selbst, wenn ihr jemanden aufnehmt.",
       helpers:
-        "Wer aus dem Kader den Manager vertritt (§9) und wer von außerhalb an euren Tischen beobachten darf (vorläufige Regelung). Beides ist freiwillig.",
+        "Wer aus dem Kader den Manager vertritt (§9). Das ist freiwillig.",
       dach_rules:
         "Vier Matches im Best of 3 an einem Abend, Aufsicht durch beide Teams statt Table-Judges, Aufstellung und Decks spätestens 60 Minuten vorher. Einzelne Punkte hat der Ligarat noch nicht beschlossen.",
       discord: "Dort laufen Absprachen mit den Gegnern und Ankündigungen der Ligaleitung.",

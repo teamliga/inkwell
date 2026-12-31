@@ -22,7 +22,6 @@ func (a *API) routeManager() {
 	a.mux.Handle("POST /api/manager/team/{slug}/onboarding/{step}", manager(a.mutation(a.managerOnboarding)))
 	a.routeManagerRoster(manager)
 	a.routeManagerDACHRoster()
-	a.routeManagerDACHStaff()
 	a.routeManagerDACHDeputies()
 	a.routeManagerDecks()
 	a.routeManagerSchedule(manager)

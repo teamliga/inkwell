@@ -116,7 +116,6 @@ test("an account without the manager role opens its team's roster as a deputy", 
     "/api/deputy/teams": [{ slug: "crows", name: "Soot Crows", logoUrl: null, permissions: ["roster", "schedule"] }],
     "/api/manager/team/crows/dach-roster": roster,
     [base]: { ...empty, deputies: [anton], candidates: [], mine: ["roster", "schedule"], canEdit: false },
-    "/api/manager/team/crows/dach-staff": { season, staff: [], canEdit: false },
   });
   renderWithProviders(<App />, { route: "/stellvertretung" });
   expect(await screen.findByRole("heading", { name: "Soot Crows" })).toBeInTheDocument();
@@ -187,7 +186,6 @@ function deputyRoutes(perms: DachPermission[]) {
     "/api/deputy/teams": [{ slug: "crows", name: "Soot Crows", logoUrl: null, permissions: perms }],
     "/api/manager/team/crows/dach-roster": roster,
     [base]: { ...empty, deputies: [{ ...anton, permissions: perms }], candidates: [], mine: perms, canEdit: false },
-    "/api/manager/team/crows/dach-staff": { season, staff: [], canEdit: false },
     "/api/manager/team/crows/decks": deckMatches,
     "/api/manager/team/crows/matches/51/decks": matchDecks,
   };

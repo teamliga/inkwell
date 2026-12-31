@@ -307,19 +307,6 @@ func (w *world) play(m match, do store.DuelDo, lineups map[*team]draft.DuelComma
 			return err
 		}
 	}
-	seats := st.Tables
-	for side, t := range teams {
-		// Who plays in one round watches in the other; round 1 is watched from the bench.
-		watch := []int64{t.players[4], t.players[5], seats[0].PlayerA, seats[1].PlayerA}
-		if side == draft.SideB {
-			watch[2], watch[3] = seats[0].PlayerB, seats[1].PlayerB
-		}
-		for i, p := range watch {
-			if err := act(side, before, draft.DuelCommand{Type: draft.ActObserver, Table: i + 1, Player: p}); err != nil {
-				return err
-			}
-		}
-	}
 	table := func(no int, begin time.Time, games string) error {
 		if err := act(draft.SideA, begin, draft.DuelCommand{Type: draft.ActStart, Table: no}); err != nil {
 			return err

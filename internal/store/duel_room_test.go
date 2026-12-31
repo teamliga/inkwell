@@ -142,16 +142,11 @@ func duelToReview(t *testing.T, s *Store) {
 	duelDo(t, s, duelMgrA, duelRolling, draft.DuelCommand{Type: draft.ActRoll, Value: 15})
 	duelDo(t, s, duelMgrB, duelRolling, draft.DuelCommand{Type: draft.ActRoll, Value: 3})
 	seat := func(p int64) draft.DuelCommand { return draft.DuelCommand{Type: draft.ActSeat, Player: p} }
-	observe := func(table int, p int64) draft.DuelCommand {
-		return draft.DuelCommand{Type: draft.ActObserver, Table: table, Player: p}
-	}
 	duelDo(t, s, duelMgrA, duelRolling, seat(1))
 	duelDo(t, s, duelMgrB, duelRolling, seat(11), seat(12))
 	duelDo(t, s, duelMgrA, duelRolling, seat(2))
 	duelDo(t, s, duelMgrB, duelRolling, seat(13))
 	duelDo(t, s, duelMgrA, duelRolling, seat(3))
-	duelDo(t, s, duelMgrA, duelRolling, observe(1, 5), observe(2, 6), observe(3, 1), observe(4, 2))
-	duelDo(t, s, duelMgrB, duelRolling, observe(1, 15), observe(2, 16), observe(3, 11), observe(4, 12))
 	sweep := func(now time.Time, table int) {
 		duelDo(t, s, duelMgrA, now, draft.DuelCommand{Type: draft.ActGame, Table: table, Game: 1, Winner: draft.SideA})
 		duelDo(t, s, duelMgrB, now, draft.DuelCommand{Type: draft.ActChoose, Table: table, Game: 2, OnPlay: draft.SideB})

@@ -42,9 +42,6 @@ func duelRoom(stage string) *DuelRoom {
 	}
 	r.Roster = append(r.Roster, Member{10, 7, "Neu", "neu", false, false})
 	r.Decks = append(r.Decks, DuelDeck{107, 10, 7, "ruby", "4 SECRET-7", true}, DuelDeck{199, 10, 1, "ruby", "59 cards", false})
-	for _, m := range r.Roster {
-		r.Observers = append(r.Observers, DuelObserver{Key: PlayerObserver(m.PlayerID), TeamID: m.TeamID, Name: m.Name})
-	}
 	return r
 }
 
@@ -123,12 +120,7 @@ func toSeating(t *testing.T, r *DuelRoom) {
 
 func seat(p int64) DuelCommand { return DuelCommand{Type: ActSeat, Player: p} }
 
-func observe(table int, p int64) DuelCommand {
-	return DuelCommand{Type: ActObserver, Table: table, Player: p}
-}
-
-// toDuelPlaying seats 1:11, 2:12, 3:13, 4:14 with 5/15 and 6/16 watching
-// round 1 and 1/11, 2/12 watching round 2, and starts round 1.
+// toDuelPlaying seats 1:11, 2:12, 3:13, 4:14 and starts round 1.
 func toDuelPlaying(t *testing.T, r *DuelRoom) {
 	t.Helper()
 	toSeating(t, r)
@@ -137,8 +129,6 @@ func toDuelPlaying(t *testing.T, r *DuelRoom) {
 	duelMust(t, r, mgrA, rolling, seat(2))
 	duelMust(t, r, mgrB, rolling, seat(13))
 	duelMust(t, r, mgrA, rolling, seat(3))
-	duelMust(t, r, mgrA, rolling, observe(1, 5), observe(2, 6), observe(3, 1), observe(4, 2))
-	duelMust(t, r, mgrB, rolling, observe(1, 15), observe(2, 16), observe(3, 11), observe(4, 12))
 	duelMust(t, r, mgrA, kickoff, DuelCommand{Type: ActStart, Table: 1}, DuelCommand{Type: ActStart, Table: 2})
 }
 
@@ -336,36 +326,21 @@ func TestDuelSeating(t *testing.T) {
 	}
 }
 
-func TestDuelObservers(t *testing.T) {
+// Rooms from when teams named observers still hold those events, whatever
+// they name. The player named for table 1 may sit there now.
+func TestDuelSkipsOldObserverEvents(t *testing.T) {
 	r := duelRoom("regular")
-	duelMust(t, r, mgrA, early, lineup(1, 2, 3, 4))
-	duelMust(t, r, mgrB, early, lineup(11, 12, 13, 14))
-	duelIs(t, duelDo(r, mgrA, before(20*time.Minute), observe(1, 5)), ErrPhase)
-	duelMust(t, r, mgrA, checkIn, observe(1, 5))
-	duelIs(t, duelDo(r, mgrA, checkIn, observe(1, 5)), ErrUnchanged)
-	duelIs(t, duelDo(r, mgrA, checkIn, observe(2, 5)), ErrObserver)
-	duelIs(t, duelDo(r, mgrA, checkIn, observe(1, 11)), ErrObserver)
-	duelIs(t, duelDo(r, memberA, checkIn, observe(3, 6)), ErrForbidden)
-	duelMust(t, r, mgrA, checkIn, observe(3, 5), observe(2, 1))
-	// 1 watches a table in round 1; watching round 2 too, 1 couldn't play.
-	duelIs(t, duelDo(r, mgrA, checkIn, observe(4, 1)), ErrObserver)
-	duelMust(t, r, mgrA, checkIn, observe(1, 2))
-
-	toCheckedIn := func(r *DuelRoom) {
-		duelMust(t, r, mgrA, checkIn, DuelCommand{Type: ActCheckIn})
-		duelMust(t, r, mgrB, checkIn, DuelCommand{Type: ActCheckIn})
-		duelMust(t, r, mgrA, rolling, DuelCommand{Type: ActRoll, Value: 15})
-		duelMust(t, r, mgrB, rolling, DuelCommand{Type: ActRoll, Value: 3})
+	toSeating(t, r)
+	r.Events = append(r.Events, Event{Seq: r.Events[len(r.Events)-1].Seq + 1, Type: EvObserver, Team: ptr(int64(10)), At: rolling,
+		Payload: []byte(`{"team":"a","table":1,"observer":"player:1","player":1}`)})
+	r.Events = append(r.Events, Event{Seq: r.Events[len(r.Events)-1].Seq + 1, Type: EvObserver, Team: ptr(int64(10)), At: rolling,
+		Payload: []byte(`{"team":"a","table":9,"observer":"account:7"}`)})
+	duelMust(t, r, mgrA, rolling, seat(1))
+	for _, e := range ProjectDuel(*r, duelState(t, r, rolling), mgrA, rolling).Log {
+		if e.Type == EvObserver {
+			t.Errorf("observer event in the log: %+v", e)
+		}
 	}
-	toCheckedIn(r)
-	duelIs(t, duelDo(r, mgrA, rolling, seat(1)), ErrPlayer)
-	duelIs(t, duelDo(r, mgrA, rolling, seat(2)), ErrPlayer)
-	duelMust(t, r, mgrA, rolling, seat(3))
-	duelMust(t, r, mgrB, rolling, seat(11), seat(12))
-	duelMust(t, r, mgrA, rolling, seat(4))
-	duelMust(t, r, mgrB, rolling, seat(13))
-	duelIs(t, duelDo(r, mgrA, rolling, observe(3, 1)), ErrObserver)
-	duelIs(t, duelDo(r, mgrA, rolling, observe(1, 3)), ErrObserver)
 }
 
 func TestDuelTableStartAndClock(t *testing.T) {
@@ -376,17 +351,11 @@ func TestDuelTableStartAndClock(t *testing.T) {
 	duelMust(t, r, mgrA, rolling, seat(2))
 	duelMust(t, r, mgrB, rolling, seat(13))
 	duelMust(t, r, mgrA, rolling, seat(3))
-	duelIs(t, duelDo(r, mgrA, kickoff, DuelCommand{Type: ActStart, Table: 1}), ErrNotReady)
-	duelMust(t, r, mgrA, rolling, observe(1, 5))
-	duelMust(t, r, mgrB, rolling, observe(1, 15))
 	duelIs(t, duelDo(r, mgrA, kickoff.Add(-time.Second), DuelCommand{Type: ActStart, Table: 1}), ErrNotReady)
 	duelIs(t, duelDo(r, memberA, kickoff, DuelCommand{Type: ActStart, Table: 1}), ErrForbidden)
 	duelMust(t, r, reporterB, kickoff, DuelCommand{Type: ActStart, Table: 1})
 	duelIs(t, duelDo(r, mgrA, kickoff, DuelCommand{Type: ActStart, Table: 1}), ErrStarted)
-	duelMust(t, r, mgrA, rolling, observe(3, 1))
-	duelMust(t, r, mgrB, rolling, observe(3, 11))
 	duelIs(t, duelDo(r, mgrA, kickoff, DuelCommand{Type: ActStart, Table: 3}), ErrNotReady)
-	duelIs(t, duelDo(r, mgrA, kickoff, observe(1, 6)), ErrStarted)
 
 	s := duelState(t, r, kickoff.Add(time.Minute))
 	if next := s.NextChange(); next == nil || !next.Equal(kickoff.Add(DuelTableTime)) {

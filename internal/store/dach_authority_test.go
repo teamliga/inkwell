@@ -82,7 +82,7 @@ func TestPlayerAccountVerification(t *testing.T) {
 func TestDACHAuthorityStaysWithOneTeam(t *testing.T) {
 	s := dachAuthorityLeague(t)
 	ctx := context.Background()
-	admin, manager1, manager2 := ptr[int64](1), ptr[int64](2), ptr[int64](3)
+	admin, manager1 := ptr[int64](1), ptr[int64](2)
 
 	if _, err := s.VerifyPlayerAccount(ctx, 3, 3, "the rival manager plays for us", admin, preseason); !errors.Is(err, ErrStakeholderConflict) {
 		t.Fatalf("other team's manager verified as our player: %v", err)
@@ -97,35 +97,22 @@ func TestDACHAuthorityStaysWithOneTeam(t *testing.T) {
 		t.Fatalf("refused join stripped the rival manager: %v", err)
 	}
 
-	if _, err := s.DesignateStaff(ctx, 4, 2, 6, StaffRoleStaff, "Watcher", manager2, preseason); err != nil {
-		t.Fatal(err)
+	if _, _, err := s.AddManager(ctx, 2, "p2@example.org", admin, preseason); !errors.Is(err, ErrStakeholderConflict) {
+		t.Fatalf("verified player made the other team's manager: %v", err)
 	}
-	if _, err := s.VerifyPlayerAccount(ctx, 6, 4, "confirmed on Discord", admin, preseason); !errors.Is(err, ErrStakeholderConflict) {
-		t.Fatalf("other team's staff verified as our player: %v", err)
-	}
-	if err := s.RevokeStaff(ctx, 4, 2, 6, manager2, preseason); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.VerifyPlayerAccount(ctx, 6, 4, "confirmed on Discord", admin, preseason); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.DesignateStaff(ctx, 4, 2, 6, StaffRoleStaff, "Watcher", manager2, preseason); !errors.Is(err, ErrStakeholderConflict) {
-		t.Fatalf("our verified player as the other team's staff: %v", err)
-	}
-
 	if _, err := s.GrantDeputy(ctx, 4, 1, 4, 2, []roster.Permission{roster.PermResult}, manager1, preseason); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := s.AddManager(ctx, 2, "p2@example.org", admin, preseason); !errors.Is(err, ErrStakeholderConflict) {
 		t.Fatalf("deputy made the other team's manager: %v", err)
 	}
-	if _, err := s.DesignateStaff(ctx, 4, 2, 4, StaffRoleDeputy, "Deputy", manager2, preseason); !errors.Is(err, ErrStakeholderConflict) {
-		t.Fatalf("deputy made the other team's staff: %v", err)
-	}
 
 	// A manager link from before these checks, which no write path makes now.
 	mustExec(t, s, "INSERT INTO team_managers (team_id, account_id, added_at) VALUES (2, 4, '2027-01-01T00:00:00Z')")
 	mustExec(t, s, "INSERT INTO account_roles (account_id, role) VALUES (4, 'manager')")
+	if _, err := s.GrantDeputy(ctx, 4, 1, 4, 2, []roster.Permission{roster.PermLineup}, manager1, inMD1); !errors.Is(err, ErrStakeholderConflict) {
+		t.Fatalf("the other team's manager granted as deputy: %v", err)
+	}
 	for _, team := range []int64{1, 2} {
 		if err := s.AuthorizeDACH(ctx, 4, 4, team, roster.PermResult, inMD1); !errors.Is(err, roster.ErrForbidden) {
 			t.Fatalf("account serving both teams acts for team %d: %v", team, err)

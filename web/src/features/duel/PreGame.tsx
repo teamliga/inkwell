@@ -1,16 +1,14 @@
 import { Armchair, Dices, Video } from "lucide-react";
 import {
   useDuelCommand,
-  useDuelObserverOptions,
   useDuelOptions,
   type DuelLineupPlayer,
-  type DuelObserverOption,
   type DuelSide,
   type DuelView,
 } from "../../api/duel";
 import { de } from "../../i18n/de";
 import { cn } from "../../lib/cn";
-import { Badge, Button, FormError, Select } from "../../ui";
+import { Badge, Button, FormError } from "../../ui";
 import { DialogSwitch, useDialog } from "../admin/useDialog";
 import { RoomPanel } from "../draft/parts";
 import { InkPair } from "../InkPair";
@@ -60,57 +58,6 @@ export function CheckIn({ view }: { view: DuelView }) {
 }
 
 const tableLabel = (no: number) => t.tables.table(no);
-
-// Observers watch one table per round and never one of a round they play
-// in; the server checks every conflict, this only leaves those out.
-export function Observers({ view }: { view: DuelView }) {
-  const editors = actingSides(view);
-  const options = useDuelObserverOptions(view.matchId, editors.length > 0);
-  const send = useDuelCommand(view.matchId);
-  return (
-    <RoomPanel title={t.tables.observer}>
-      <p className="text-sm text-muted">{t.tables.observerHint}</p>
-      <ul className="grid gap-3 sm:grid-cols-2">
-        {[1, 2, 3, 4].map((no) => {
-          const table = view.tables.find((tb) => tb.no === no);
-          const round = no <= 2 ? 1 : 2;
-          const started = table?.startedAt != null;
-          return (
-            <li key={no} className="flex flex-col gap-2 rounded-xl border border-border bg-surface-2 p-3">
-              <span className="label-caps text-muted">{tableLabel(no)}</span>
-              {editors.map((side) => {
-                const current = table?.[side].observer;
-                const sameRound = view.tables.filter((tb) => tb.round === round);
-                const playing = new Set(sameRound.flatMap((tb) => sides.map((s) => tb[s].player?.slug)).filter(Boolean));
-                const watching = new Set(sameRound.filter((tb) => tb.no !== no).map((tb) => tb[side].observer?.key));
-                const choices = (options.data?.[side] ?? []).filter((o) => !(o.slug && playing.has(o.slug)) && !watching.has(o.key));
-                const placeholder = current ? (current.lapsed ? `${current.name} (${t.tables.observerLapsed})` : current.name) : t.tables.pickObserver;
-                return (
-                  <Select
-                    key={side}
-                    label={t.tables.setObserver(view.teams[side].name, tableLabel(no))}
-                    placeholder={placeholder}
-                    value={current && !current.lapsed && current.key ? current.key : ""}
-                    disabled={started || send.isPending || !options.data}
-                    onValueChange={(v) => send.mutate({ type: "observer", ...teamField(view, side), table: no, observer: v })}
-                    options={choices.map((o) => ({ value: o.key, label: observerLabel(o) }))}
-                  />
-                );
-              })}
-            </li>
-          );
-        })}
-      </ul>
-      <FormError>{send.error?.message}</FormError>
-    </RoomPanel>
-  );
-}
-
-// Off-roster people are named with why they may watch.
-function observerLabel(o: DuelObserverOption) {
-  if (o.slug) return o.name;
-  return `${o.name} · ${o.kinds.map((k) => t.tables.observerKind[k]).join(", ")}`;
-}
 
 function needsRoll(view: DuelView, side: DuelSide) {
   if (view.roll.winner) return false;

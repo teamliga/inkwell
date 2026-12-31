@@ -106,8 +106,6 @@ func (s *Store) EraseAccount(ctx context.Context, id int64, by *int64, now time.
 			{`UPDATE player_accounts SET revoked_at = coalesce(revoked_at, max(?, verified_at)), account_id = NULL, reason = ?
 				WHERE account_id = ?`, []any{at, ErasedAccountName, id}},
 			{"UPDATE team_deputies SET revoked_at = coalesce(revoked_at, max(?, granted_at)), account_id = NULL WHERE account_id = ?", []any{at, id}},
-			{`UPDATE team_staff SET revoked_at = coalesce(revoked_at, max(?, designated_at)), account_id = NULL, display_name = ?
-				WHERE account_id = ?`, []any{at, ErasedAccountName, id}},
 			{`UPDATE audit_log SET detail = json_remove(detail, '$.account', '$.name', '$.reason')
 				WHERE json_extract(detail, '$.account') = ?`, []any{id}},
 			{"UPDATE audit_log SET detail = NULL WHERE action = 'account.login_failed' AND (account_id = ? OR target = ?)", []any{id, a.Email}},
@@ -530,10 +528,6 @@ func (s *Store) ExportAccountData(ctx context.Context, id int64) (*AccountExport
 			exportSection{"deputyGrants", `SELECT t.name AS team, se.name AS season, td.permissions, td.granted_at AS grantedAt, td.revoked_at AS revokedAt
 				FROM team_deputies td JOIN teams t ON t.id = td.team_id JOIN seasons se ON se.id = td.season_id
 				WHERE td.account_id = ? ORDER BY td.id`, []any{id}},
-			exportSection{"staffRoles", `SELECT t.name AS team, se.name AS season, ts.role, ts.display_name AS displayName,
-				ts.designated_at AS designatedAt, ts.revoked_at AS revokedAt
-				FROM team_staff ts JOIN teams t ON t.id = ts.team_id JOIN seasons se ON se.id = ts.season_id
-				WHERE ts.account_id = ? ORDER BY ts.id`, []any{id}},
 			exportSection{"chatMessages", `SELECT match_id AS matchId, created_at AS createdAt, body FROM match_chat WHERE account_id = ? ORDER BY id`, []any{id}},
 			exportSection{"judgeAvailability", `SELECT starts_at AS startsAt, ends_at AS endsAt, note, created_at AS createdAt
 				FROM judge_slots WHERE account_id = ? ORDER BY starts_at`, []any{id}},

@@ -432,7 +432,7 @@ func (w *world) stage(g int, c cast, crew crew, windows []calendar.Window) error
 	if err := w.duel(c.duel, evening, w.tables(c.duel), stageOpen); err != nil {
 		return err
 	}
-	w.step(g, "Duell komplett spielen", "Aufstellungen sind abgegeben, der Raum ist offen: einchecken, würfeln, Tische besetzen, Beobachter eintragen, spielen, bestätigen. "+
+	w.step(g, "Duell komplett spielen", "Aufstellungen sind abgegeben, der Raum ist offen: einchecken, würfeln, Tische besetzen, spielen, bestätigen. "+
 		"Am besten zu zweit oder in zwei Browsern. Danach kann die Liga den Raum zurücksetzen.", matchPath(c.duel), crew.a, crew.b)
 
 	start := now.Add(-roundTwo - firstGame - 5*time.Minute)
