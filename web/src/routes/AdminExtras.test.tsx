@@ -8,6 +8,7 @@ import type { AdminSetChamps, SetChampsEvent } from "../api/setChamps";
 import type { AdminSponsor } from "../api/sponsors";
 import { de } from "../i18n/de";
 import { renderWithProviders } from "../test/render";
+import { fullSite } from "../test/stubAPI";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -62,8 +63,24 @@ const scEvent: SetChampsEvent = {
 
 const setChamps = (): AdminSetChamps => ({ events: [scEvent], sets: [10], generatedAt: 0, points: [10, 7, 5, 5, 3, 3, 3, 3] });
 
+test("the admin has no Set Champs section while the server has the area off", async () => {
+  const calls = fakeAPI({ "GET /api/admin/set-champs": setChamps, "GET /api/public/site": () => ({ ...fullSite, features: { setChamps: false } }) });
+  for (const path of ["/admin/set-champs", "/admin/set-champs/", "/admin/Set-Champs"]) {
+    const { unmount } = render(path);
+    expect(await screen.findByRole("heading", { level: 1, name: "Seite nicht gefunden" })).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Verwaltung" })).not.toBeInTheDocument();
+    unmount();
+  }
+  render("/admin/sponsoren");
+  const nav = within(await screen.findByRole("navigation", { name: "Verwaltung" }));
+  expect(nav.getByRole("link", { name: "Sponsoren" })).toBeInTheDocument();
+  expect(nav.queryByText("Turniere")).not.toBeInTheDocument();
+  expect(nav.queryByRole("link", { name: "Set Champs" })).not.toBeInTheDocument();
+  expect(calls.some((c) => c.url.startsWith("/api/admin/set-champs"))).toBe(false);
+});
+
 test("/admin/set-champs lists the events under Turniere and creates one with only the filled places", async () => {
-  const calls = fakeAPI({ "GET /api/admin/set-champs": setChamps, "POST /api/admin/set-champs/events": setChamps });
+  const calls = fakeAPI({ "GET /api/public/site": () => fullSite, "GET /api/admin/set-champs": setChamps, "POST /api/admin/set-champs/events": setChamps });
   const user = userEvent.setup();
   render("/admin/set-champs");
   const row = (await screen.findByText("Spielwiese Set Champs")).closest("tr")!;
@@ -97,6 +114,7 @@ test("/admin/set-champs lists the events under Turniere and creates one with onl
 test("the import checks first, shows errors and the preview, and saves only on Importieren", async () => {
   const calls = fakeAPI({
     "GET /api/admin/set-champs": setChamps,
+    "GET /api/public/site": () => fullSite,
     "POST /api/admin/set-champs/import": (b) => ({
       items: [{ action: "update", id: 1, event: { ...scEvent, top8: [...scEvent.top8, { ...scEvent.top8[0], place: 2, playerName: "Bo" }] }, before: scEvent }],
       errors: [],
@@ -120,6 +138,7 @@ test("the import checks first, shows errors and the preview, and saves only on I
 test("import errors block the save", async () => {
   fakeAPI({
     "GET /api/admin/set-champs": setChamps,
+    "GET /api/public/site": () => fullSite,
     "POST /api/admin/set-champs/import": () => ({ items: [], errors: [{ line: 3, message: "Platz 9 gibt es nicht." }], saved: false }),
   });
   const user = userEvent.setup();

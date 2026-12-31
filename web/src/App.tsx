@@ -11,6 +11,7 @@ import Match from "./routes/Match";
 import News from "./routes/News";
 import NewsPost from "./routes/NewsPost";
 import NotFound from "./routes/NotFound";
+import { SetChampsOnly } from "./shell/SetChampsOnly";
 import OldLink from "./routes/OldLink";
 import PasswordReset from "./routes/PasswordReset";
 import Player from "./routes/Player";
@@ -159,9 +160,11 @@ export default function App() {
             <Route path="/rueckblick" element={<Rueckblick />} />
             <Route path="/streamer-team" element={<StreamerTeam />} />
             <Route path="/streamer-team/:slug" element={<StreamerProfile />} />
-            <Route path="/set-champs" element={<SetChampsOverview />} />
-            <Route path="/set-champs/ergebnisse" element={<SetChampsResults />} />
-            <Route path="/set-champs/rangliste" element={<SetChampsRanking />} />
+            <Route element={<SetChampsOnly />}>
+              <Route path="/set-champs" element={<SetChampsOverview />} />
+              <Route path="/set-champs/ergebnisse" element={<SetChampsResults />} />
+              <Route path="/set-champs/rangliste" element={<SetChampsRanking />} />
+            </Route>
             <Route path="/gewinnspiel" element={<Contests />} />
             <Route path="/gewinnspiel/versand" element={<ContestShipping />} />
             <Route path="/gewinnspiel/:slug" element={<Contest />} />

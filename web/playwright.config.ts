@@ -11,7 +11,7 @@ process.env.E2E_CLOCK_OFFSET_MS ??= String(Date.parse("2026-11-09T11:00:00Z") - 
 const demoURL = "http://localhost:4180";
 const season4URL = "http://localhost:4181";
 
-const server = (seed: string, url: string) => ({
+const server = (seed: string, url: string, env: Record<string, string> = {}) => ({
   // A fresh data directory per run, so the seed starts from an empty database.
   // testdata/demo is read relative to the working directory, the repository root.
   // The e2e build, with the clock above.
@@ -33,6 +33,7 @@ const server = (seed: string, url: string) => ({
     ORIGINAL_URL: "off",
     CGO_ENABLED: "0",
     E2E_CLOCK_OFFSET_MS: process.env.E2E_CLOCK_OFFSET_MS!,
+    ...env,
   },
 });
 
@@ -48,5 +49,7 @@ export default defineConfig({
     { name: "e2e", dependencies: ["setup"], testIgnore: season4 },
     { name: "season-4", testMatch: season4, use: { baseURL: season4URL } },
   ],
-  webServer: [server("demo", demoURL), server("season-4", season4URL)],
+  // The fixture league runs with Set Champs on, so its pages stay under test;
+  // the Season 4 demo runs as a deployment does, with the area off.
+  webServer: [server("demo", demoURL, { SET_CHAMPS: "on" }), server("season-4", season4URL)],
 });

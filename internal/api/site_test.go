@@ -40,6 +40,7 @@ func TestSiteContentStartsEmpty(t *testing.T) {
 
 func TestSiteContentFollowsTheData(t *testing.T) {
 	a, s := seeded(t)
+	a.WithSetChamps()
 	site := siteOf(t, a)
 	for _, area := range []string{"sponsors", "contests", "setChamps", "streamerTeam", "qualifier"} {
 		if !site.Areas[area] {

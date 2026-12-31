@@ -16,4 +16,5 @@ export function stubAPI(routes: Record<string, unknown>) {
 export const fullSite = {
   pages: ["regelwerk", "mitmachen", "ueber-uns", "partner", "mediakit", "impressum", "datenschutz", "sponsoren"],
   areas: { sponsors: true, contests: true, setChamps: true, streamerTeam: true, qualifier: true },
+  features: { setChamps: true },
 };

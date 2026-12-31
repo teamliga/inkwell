@@ -87,9 +87,9 @@ func (h *seo) sitemap(w http.ResponseWriter, r *http.Request) {
 }
 
 // sitemapSources are the league's pages; slices adding public areas append theirs.
-func sitemapSources(st *store.Store) []sitemapSource {
+func sitemapSources(st *store.Store, setChamps bool) []sitemapSource {
 	return []sitemapSource{
-		staticPages(st),
+		staticPages(st, setChamps),
 		slugPages("/team/", st.SitemapTeams),
 		slugPages("/player/", st.SitemapPlayers),
 		idPages("/match/", st.SitemapMatches),
@@ -134,7 +134,7 @@ var listPages = map[string]bool{"/sponsoren": true}
 
 // staticPages are the fixed routes, and the content pages with a text: an
 // empty one only says that its text follows.
-func staticPages(st *store.Store) sitemapSource {
+func staticPages(st *store.Store, setChamps bool) sitemapSource {
 	return func(ctx context.Context) ([]sitemapURL, error) {
 		pages, err := st.SitemapPages(ctx)
 		if err != nil {
@@ -144,6 +144,7 @@ func staticPages(st *store.Store) sitemapSource {
 		if err != nil {
 			return nil, err
 		}
+		site.SetChamps = site.SetChamps && setChamps
 		hidden := hiddenAreas(site)
 		content := map[string]store.SitemapPage{}
 		for _, p := range pages {

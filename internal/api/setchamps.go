@@ -22,17 +22,29 @@ import (
 // Admins enter events one by one or paste many as CSV or JSON.
 
 func (a *API) routeSetChamps() {
-	a.mux.Handle("GET /api/set-champs/events", a.cached(handlerFunc(a.setChampsEvents)))
-	a.mux.Handle("GET /api/set-champs/ranking", a.cached(handlerFunc(a.setChampsRanking)))
+	a.mux.Handle("GET /api/set-champs/events", a.setChampsOnly(a.cached(handlerFunc(a.setChampsEvents))))
+	a.mux.Handle("GET /api/set-champs/ranking", a.setChampsOnly(a.cached(handlerFunc(a.setChampsRanking))))
 }
 
 func (a *API) routeAdminSetChamps(admin func(handlerFunc) http.Handler) {
-	a.mux.Handle("GET /api/admin/set-champs", admin(a.adminSetChamps))
-	a.mux.Handle("POST /api/admin/set-champs/events", admin(a.mutation(a.adminCreateSetChampsEvent)))
-	a.mux.Handle("POST /api/admin/set-champs/events/{id}", admin(a.mutation(a.adminUpdateSetChampsEvent)))
-	a.mux.Handle("POST /api/admin/set-champs/events/{id}/delete", admin(a.mutation(a.adminDeleteSetChampsEvent)))
-	a.mux.Handle("POST /api/admin/set-champs/points", admin(a.mutation(a.adminSetChampsPoints)))
-	a.mux.Handle("POST /api/admin/set-champs/import", admin(a.mutationUpTo(setChampsImportLimit, a.adminImportSetChamps)))
+	a.mux.Handle("GET /api/admin/set-champs", a.setChampsOnly(admin(a.adminSetChamps)))
+	a.mux.Handle("POST /api/admin/set-champs/events", a.setChampsOnly(admin(a.mutation(a.adminCreateSetChampsEvent))))
+	a.mux.Handle("POST /api/admin/set-champs/events/{id}", a.setChampsOnly(admin(a.mutation(a.adminUpdateSetChampsEvent))))
+	a.mux.Handle("POST /api/admin/set-champs/events/{id}/delete", a.setChampsOnly(admin(a.mutation(a.adminDeleteSetChampsEvent))))
+	a.mux.Handle("POST /api/admin/set-champs/points", a.setChampsOnly(admin(a.mutation(a.adminSetChampsPoints))))
+	a.mux.Handle("POST /api/admin/set-champs/import", a.setChampsOnly(admin(a.mutationUpTo(setChampsImportLimit, a.adminImportSetChamps))))
+}
+
+// The check runs per request, not at registration: New registers the routes
+// before WithSetChamps can be called.
+func (a *API) setChampsOnly(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !a.setChamps {
+			handlerFunc(unknownPath).ServeHTTP(w, r)
+			return
+		}
+		h.ServeHTTP(w, r)
+	})
 }
 
 const (

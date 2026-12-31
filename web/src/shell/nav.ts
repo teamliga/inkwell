@@ -109,6 +109,8 @@ export type PageSlug = (typeof pageSlugs)[number];
 export type SiteContent = {
   pages: string[];
   areas: Partial<Record<Area, boolean>>;
+  // Areas the server has switched on, with or without content.
+  features?: { setChamps?: boolean };
   demoLogins?: DemoLogin[];
 };
 

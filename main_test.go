@@ -455,6 +455,27 @@ func TestCommunityPagesAreUnknown(t *testing.T) {
 	}
 }
 
+func TestSetChampsPagesNeedTheSwitch(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	cfg := config{dataDir: t.TempDir(), webDir: t.TempDir(), publicURL: "https://liga.example"}
+	writeFile(t, filepath.Join(cfg.webDir, "index.html"), testIndex)
+	off := routes(st, cfg, cfg.images(st))
+	cfg.setChamps = true
+	on := routes(st, cfg, cfg.images(st))
+	for _, path := range []string{"/set-champs", "/set-champs/ergebnisse", "/set-champs/rangliste"} {
+		if body := get(t, off, path).Body.String(); !strings.Contains(body, "<title>Inkwell · Lorcana Teamliga</title>") || strings.Contains(body, "canonical") {
+			t.Errorf("GET %s has a head of its own with the area off:\n%s", path, body)
+		}
+		if body := get(t, on, path).Body.String(); !strings.Contains(body, "<title>Set Champs") || !strings.Contains(body, "https://liga.example"+path) {
+			t.Errorf("GET %s lacks its head with the area on:\n%s", path, body)
+		}
+	}
+}
+
 func TestAliasAndImportCommands(t *testing.T) {
 	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {

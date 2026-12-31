@@ -1,14 +1,20 @@
-import { Navigate, useLocation } from "react-router";
+import { Navigate, useLocation, useMatch } from "react-router";
 import { useMe } from "../../api/auth";
+import { useSite } from "../../api/content";
 import { DashboardLayout, type Section, type SectionGroup } from "../../features/DashboardLayout";
 import { de } from "../../i18n/de";
 import { adminDuelConfirmations } from "../../i18n/de/adminDuelConfirmations";
 import { useTitle } from "../../lib/useTitle";
+import NotFound from "../NotFound";
 import { EmptyState, Skeleton } from "../../ui";
 
 const t = de.admin;
 
 const overview: Section = { to: "/admin", label: t.sections.overview };
+const setChampsGroup: SectionGroup = {
+  label: t.sectionGroups.tournaments,
+  sections: [{ to: "/admin/set-champs", label: t.sections.setChamps }],
+};
 const groups: SectionGroup[] = [
   {
     label: t.sectionGroups.league,
@@ -35,10 +41,7 @@ const groups: SectionGroup[] = [
       { to: "/admin/verwarnungen", label: t.sections.warnings },
     ],
   },
-  {
-    label: t.sectionGroups.tournaments,
-    sections: [{ to: "/admin/set-champs", label: t.sections.setChamps }],
-  },
+  setChampsGroup,
   {
     label: t.sectionGroups.staff,
     sections: [
@@ -76,8 +79,13 @@ export default function AdminLayout() {
   useTitle(t.title);
   const { account, isPending } = useMe();
   const { pathname } = useLocation();
-  if (isPending) return <Skeleton className="h-64" />;
+  const site = useSite();
+  const setChamps = site.data?.features?.setChamps;
+  const onSetChamps = !!useMatch("/admin/set-champs/*");
+  if (isPending || (onSetChamps && site.isPending)) return <Skeleton className="h-64" />;
+  // Before the account checks, like any address that doesn't exist.
+  if (onSetChamps && site.data && !setChamps) return <NotFound />;
   if (!account) return <Navigate to={`/login?next=${encodeURIComponent(pathname)}`} replace />;
   if (!account.roles.includes("admin")) return <EmptyState title={t.forbidden} titleAs="h1" />;
-  return <DashboardLayout title={t.title} overview={overview} groups={groups} />;
+  return <DashboardLayout title={t.title} overview={overview} groups={setChamps ? groups : groups.filter((g) => g !== setChampsGroup)} />;
 }

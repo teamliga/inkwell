@@ -20,6 +20,7 @@ var extrasNow = time.Date(2026, 11, 8, 12, 0, 0, 0, time.UTC)
 func extrasAPI(t *testing.T) (*API, *store.Store, []string) {
 	t.Helper()
 	a, s := newTestAPI(t)
+	a.WithSetChamps()
 	a.now = func() time.Time { return extrasNow }
 	_, session := loggedIn(t, s, "admin@example.org", "admin")
 	return a, s, cookieOf(session)
@@ -516,8 +517,41 @@ func TestRecruitAPI(t *testing.T) {
 	wantStatus(t, post(t, a, appPath+"/delete", `{}`, admin...), http.StatusOK, "")
 }
 
+func TestSetChampsNeedsTheSwitch(t *testing.T) {
+	a, s := seeded(t)
+	_, session := loggedIn(t, s, "switch@example.org", "admin")
+	admin := cookieOf(session)
+	for _, path := range []string{"/api/set-champs/events", "/api/set-champs/ranking"} {
+		if rec := get(t, a, path); rec.Code != http.StatusNotFound {
+			t.Errorf("GET %s = %d with the area off", path, rec.Code)
+		}
+	}
+	if rec := get(t, a, "/api/admin/set-champs", admin...); rec.Code != http.StatusNotFound {
+		t.Errorf("GET /api/admin/set-champs = %d with the area off", rec.Code)
+	}
+	for _, path := range []string{"/api/admin/set-champs/events", "/api/admin/set-champs/events/1", "/api/admin/set-champs/events/1/delete",
+		"/api/admin/set-champs/points", "/api/admin/set-champs/import"} {
+		if rec := post(t, a, path, `{}`, admin...); rec.Code != http.StatusNotFound {
+			t.Errorf("POST %s = %d with the area off", path, rec.Code)
+		}
+	}
+	site := siteOf(t, a)
+	if site.Areas["setChamps"] || site.Features["setChamps"] {
+		t.Errorf("the site offers Set Champs with the area off: %v %v", site.Areas, site.Features)
+	}
+
+	a.WithSetChamps()
+	if rec := get(t, a, "/api/admin/set-champs", admin...); rec.Code != http.StatusOK {
+		t.Errorf("GET /api/admin/set-champs = %d with the area on", rec.Code)
+	}
+	if site = siteOf(t, a); !site.Areas["setChamps"] || !site.Features["setChamps"] {
+		t.Errorf("the site hides Set Champs with the area on: %v %v", site.Areas, site.Features)
+	}
+}
+
 func TestExtrasDemoSeed(t *testing.T) {
 	a, _ := seeded(t)
+	a.WithSetChamps()
 	a.now = func() time.Time { return extrasNow }
 	if events := getJSON[setChampsEventsResp](t, a, "/api/set-champs/events"); len(events.Events) < 3 {
 		t.Fatalf("demo set champs = %+v", events)

@@ -34,6 +34,8 @@ type config struct {
 	// Where cards are synced from: the Lorcast API, or a directory like testdata/lorcast.
 	lorcast  string
 	cardSync bool
+	// SET_CHAMPS=on opens the Set Champs area (api.WithSetChamps).
+	setChamps bool
 	// Where /admin/spieltage reads the original site's calendar: its URL, a
 	// directory recorded with import --record, or "off".
 	original string
@@ -94,6 +96,7 @@ func main() {
 		lorcast:   envOr("LORCAST_URL", "https://api.lorcast.com/v0"),
 		original:  envOr("ORIGINAL_URL", originalSite),
 		cardSync:  os.Getenv("CARD_SYNC") != "off",
+		setChamps: os.Getenv("SET_CHAMPS") == "on",
 
 		bootstrapEmail: os.Getenv("ADMIN_BOOTSTRAP_EMAIL"),
 		seed:           os.Getenv("SEED"),
@@ -265,7 +268,10 @@ func routes(st *store.Store, cfg config, images *cards.Images) http.Handler {
 	if cfg.jobs != nil {
 		apiJobs(cfg.jobs, st, a)
 	}
-	pages := &spa{dir: cfg.webDir, publicURL: cfg.publicURL, lookup: a}
+	if cfg.setChamps {
+		a.WithSetChamps()
+	}
+	pages := &spa{dir: cfg.webDir, publicURL: cfg.publicURL, lookup: a, setChamps: cfg.setChamps}
 	if cfg.views != nil {
 		a.WithViews(cfg.views, pages.knownPage)
 	}
@@ -278,7 +284,7 @@ func routes(st *store.Store, cfg config, images *cards.Images) http.Handler {
 			return &api.OriginalCalendar{Season: c.Season, Seasons: c.Seasons, Matchdays: c.Matchdays}, nil
 		})
 	}
-	search := &seo{publicURL: cfg.publicURL, sources: sitemapSources(st)}
+	search := &seo{publicURL: cfg.publicURL, sources: sitemapSources(st, cfg.setChamps)}
 	mux.HandleFunc("GET /robots.txt", search.robots)
 	mux.HandleFunc("GET /sitemap.xml", search.sitemap)
 	mux.Handle("/api/", a)

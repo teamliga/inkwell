@@ -26,6 +26,7 @@ You need Go 1.26 or newer and Node 26 (CI uses Go 1.27 and Node 26). There is no
 
 ```bash
 SEED=demo go run .                     # API on :8080, data in ./data; an empty ./data gets the fixture league
+                                       # SET_CHAMPS=on in front adds the Set Champs area, which is off otherwise
 cd web && npm ci && npm run dev        # the site on http://localhost:5173, proxies the API to :8080
 ```
 
@@ -93,7 +94,7 @@ The server runs its background work in-process (`internal/jobs`). Every run is a
 
 Twitch: an admin enters the Twitch app (client ID and secret, redirect URL `PUBLIC_URL/api/twitch/callback`) in `/admin/integrationen`, or the env file sets `TWITCH_CLIENT_ID`/`TWITCH_CLIENT_SECRET`; both need `INKWELL_SECRET_KEY`. Streamers then connect their own channel on `/streamer/profil`; the league's channels ltd1/ltd2 are optional (`/admin/streamer`).
 
-Optional areas (sponsors, raffles, Set Champs, the streamer team, the qualifier) and the info pages (rules, imprint, privacy, …) are linked in the menus, footer and sitemap only once they have content (`/api/public/site`); their URLs work either way.
+Optional areas (sponsors, raffles, Set Champs, the streamer team, the qualifier) and the info pages (rules, imprint, privacy, …) are linked in the menus, footer and sitemap only once they have content (`/api/public/site`); their URLs work either way. Set Champs is the exception: it is off unless the server runs with `SET_CHAMPS=on`, and its URLs are then the 404 page.
 
 `/robots.txt` keeps crawlers out of the dashboards, token pages and the API, and points to `/sitemap.xml`, which lists the public pages on `$PUBLIC_URL`.
 

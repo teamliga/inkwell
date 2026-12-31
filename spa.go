@@ -156,6 +156,7 @@ type spa struct {
 	publicURL string
 	lookup    pageTitles
 	views     viewCounter
+	setChamps bool
 }
 
 // oldLinks are the original site's pages with a token in the path. Ours carry
@@ -248,6 +249,9 @@ func (s *spa) index(w http.ResponseWriter, r *http.Request, clean string) {
 func (s *spa) page(r *http.Request, clean string) (pageMeta, string, bool) {
 	if clean == "/" {
 		return defaultMeta, clean, true
+	}
+	if !s.setChamps && (clean == "/set-champs" || strings.HasPrefix(clean, "/set-champs/")) {
+		return pageMeta{}, "", false
 	}
 	if m, ok := pageMetas[clean]; ok {
 		return m, clean, true

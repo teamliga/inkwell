@@ -64,6 +64,10 @@ func TestSitemap(t *testing.T) {
 	})
 	cfg := config{dataDir: t.TempDir(), webDir: t.TempDir(), publicURL: "https://liga.example"}
 	writeFile(t, filepath.Join(cfg.webDir, "index.html"), testIndex)
+	if body := get(t, routes(st, cfg, cfg.images(st)), "/sitemap.xml").Body.String(); strings.Contains(body, "/set-champs") {
+		t.Error("the sitemap lists Set Champs with the area off")
+	}
+	cfg.setChamps = true
 	h := routes(st, cfg, cfg.images(st))
 
 	rec := get(t, h, "/sitemap.xml")

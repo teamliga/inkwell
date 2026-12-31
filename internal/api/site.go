@@ -8,8 +8,11 @@ import "net/http"
 // reachable by their URL either way.
 
 type siteResponse struct {
-	Pages      []string        `json:"pages"`
-	Areas      map[string]bool `json:"areas"`
+	Pages []string        `json:"pages"`
+	Areas map[string]bool `json:"areas"`
+	// Areas the server has switched on, with or without content: the admin
+	// pages of an area exist before its first entry.
+	Features   map[string]bool `json:"features"`
 	DemoLogins []demoLoginJSON `json:"demoLogins,omitempty"`
 }
 
@@ -48,13 +51,13 @@ func (a *API) site(w http.ResponseWriter, r *http.Request) error {
 	areas := map[string]bool{
 		"sponsors":     c.Sponsors,
 		"contests":     c.Contests,
-		"setChamps":    c.SetChamps,
+		"setChamps":    c.SetChamps && a.setChamps,
 		"streamerTeam": c.StreamerTeam,
 		"qualifier":    c.Qualifier,
 	}
 	if a.demo != nil && demo != nil {
 		areas["demo"] = true
 	}
-	writeJSON(w, siteResponse{Pages: c.Pages, DemoLogins: demo, Areas: areas})
+	writeJSON(w, siteResponse{Pages: c.Pages, DemoLogins: demo, Areas: areas, Features: map[string]bool{"setChamps": a.setChamps}})
 	return nil
 }
