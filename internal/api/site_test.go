@@ -33,7 +33,7 @@ func TestSiteContentStartsEmpty(t *testing.T) {
 			t.Errorf("%s shown without content", area)
 		}
 	}
-	if len(site.Areas) != 6 {
+	if _, has := site.Areas["community"]; has || len(site.Areas) != 5 {
 		t.Errorf("areas = %v", site.Areas)
 	}
 }
@@ -41,7 +41,7 @@ func TestSiteContentStartsEmpty(t *testing.T) {
 func TestSiteContentFollowsTheData(t *testing.T) {
 	a, s := seeded(t)
 	site := siteOf(t, a)
-	for _, area := range []string{"sponsors", "contests", "setChamps", "community", "streamerTeam", "qualifier"} {
+	for _, area := range []string{"sponsors", "contests", "setChamps", "streamerTeam", "qualifier"} {
 		if !site.Areas[area] {
 			t.Errorf("the demo's %s are hidden", area)
 		}

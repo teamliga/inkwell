@@ -17,8 +17,6 @@ type SiteContent struct {
 	Contests bool
 	// Set Champs events.
 	SetChamps bool
-	// Community stores or events.
-	Community bool
 	// Public streamer profiles.
 	StreamerTeam bool
 	// A public qualifier tournament.
@@ -31,10 +29,9 @@ func (s *Store) SiteContent(ctx context.Context, now time.Time) (SiteContent, er
 		EXISTS (SELECT 1 FROM sponsors WHERE active),
 		EXISTS (SELECT 1 FROM contests WHERE published AND starts_at <= ?),
 		EXISTS (SELECT 1 FROM set_champs_events),
-		EXISTS (SELECT 1 FROM stores) OR EXISTS (SELECT 1 FROM community_events),
 		EXISTS (SELECT 1 FROM streamers WHERE public),
 		EXISTS (SELECT 1 FROM tournaments WHERE public)`, stamp(now)).
-		Scan(&c.Sponsors, &c.Contests, &c.SetChamps, &c.Community, &c.StreamerTeam, &c.Qualifier)
+		Scan(&c.Sponsors, &c.Contests, &c.SetChamps, &c.StreamerTeam, &c.Qualifier)
 	if err != nil {
 		return c, err
 	}

@@ -118,6 +118,11 @@ export const league = {
     stream: "Stream",
     featured: "Topspiel",
     versus: "gegen",
+    entries: {
+      title: "Weitere Termine",
+      kinds: { league: "Liga", external: "Extern", community: "Community" } as Record<string, string>,
+      more: "Mehr dazu",
+    },
   },
   match: {
     title: (a: string, b: string) => `${a} – ${b}`,

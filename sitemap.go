@@ -104,8 +104,6 @@ func sitemapSources(st *store.Store) []sitemapSource {
 		slugPages("/streamer-team/", st.SitemapStreamers),
 		slugPages("/sponsoren/", st.SitemapSponsors),
 		slugPages("/gewinnspiel/", st.SitemapContests),
-		idPages("/community/stores/", st.SitemapCommunityStores),
-		idPages("/community/events/", st.SitemapCommunityEvents),
 	}
 }
 
@@ -190,7 +188,6 @@ func hiddenAreas(c store.SiteContent) []string {
 		{c.Sponsors, []string{"/sponsoren"}},
 		{c.Contests, []string{"/gewinnspiel"}},
 		{c.SetChamps, []string{"/set-champs"}},
-		{c.Community, []string{"/community"}},
 		{c.StreamerTeam, []string{"/streamer-team"}},
 		{c.Qualifier, []string{"/qualifikation", "/quali-turnier"}},
 	} {

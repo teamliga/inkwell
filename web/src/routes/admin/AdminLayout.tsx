@@ -15,6 +15,7 @@ const groups: SectionGroup[] = [
     sections: [
       { to: "/admin/saisons", label: t.sections.seasons },
       { to: "/admin/spieltage", label: t.sections.matchdays },
+      { to: "/admin/kalender", label: t.sections.calendarEntries },
       { to: "/admin/teams", label: t.sections.teams },
       { to: "/admin/spieler", label: t.sections.players },
       { to: "/admin/umfragen", label: t.sections.surveys },
@@ -54,7 +55,6 @@ const groups: SectionGroup[] = [
       { to: "/admin/news", label: t.sections.newsAdmin },
       { to: "/admin/gewinnspiele", label: t.sections.contests },
       { to: "/admin/sponsoren", label: t.sections.sponsors },
-      { to: "/admin/community", label: t.sections.community },
     ],
   },
   {

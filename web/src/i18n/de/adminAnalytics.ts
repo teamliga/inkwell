@@ -33,7 +33,6 @@ export const adminAnalytics = {
       quali: "Qualifikation",
       streams: "Streamer",
       setChamps: "Set Champs",
-      community: "Community",
       contests: "Gewinnspiele",
       partners: "Partner und Sponsoren",
       info: "Infoseiten",

@@ -43,8 +43,6 @@ type API struct {
 	settings *settings.Settings
 	// Runs the background jobs; nil in tests that don't need them.
 	jobs *jobs.Scheduler
-	// The community view of the latest data version (communityView).
-	community communityCache
 	// Offers a demo database's logins; false wherever SEED is unset.
 	demoLogins bool
 	// The Season 4 demo; nil wherever SEED isn't season-4.
@@ -89,7 +87,6 @@ func New(s *store.Store, publicURL string) *API {
 	a.routeContests()
 	a.routeSponsors()
 	a.routeRecruit()
-	a.routeCommunity()
 	a.routeQuali()
 	a.mux.Handle("GET /api/table/{division}", a.cached(handlerFunc(a.table)))
 	a.mux.Handle("GET /api/public/postseason", a.cached(handlerFunc(a.postseason)))
@@ -109,6 +106,7 @@ func New(s *store.Store, publicURL string) *API {
 	a.mux.Handle("GET /api/public/news/{slug}", handlerFunc(a.newsPostPage))
 	a.mux.Handle("GET /api/public/page/{slug}", a.cached(handlerFunc(a.page)))
 	a.mux.Handle("GET /api/public/recap", a.cached(handlerFunc(a.recap)))
+	a.mux.Handle("GET /api/public/calendar-events", a.cached(handlerFunc(a.calendarEvents)))
 	a.mux.Handle("GET /api/public/site", handlerFunc(a.site))
 	a.mux.Handle("GET /api/public/demo", handlerFunc(a.demoStatus))
 	a.mux.Handle("POST /api/admin/demo/reset", a.authed("admin", a.mutation(a.adminResetDemo)))

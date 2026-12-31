@@ -340,9 +340,6 @@ func (s *Store) ErasePlayer(ctx context.Context, id int64, by *int64) (photo *st
 		if p.Seasons == 0 && p.Games == 0 && p.Decks == 0 && !warned && !dach {
 			return ErrPlayerUnused
 		}
-		if err := eraseCommunityPlayers(ctx, tx, "player_id = ?", id); err != nil {
-			return err
-		}
 		slug := fmt.Sprintf("geloescht-%d", id)
 		if _, err := tx.ExecContext(ctx, `UPDATE players SET slug = ?, name = ?, nickname = NULL, discord = NULL, role = NULL,
 			image_path = NULL, image_set_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),

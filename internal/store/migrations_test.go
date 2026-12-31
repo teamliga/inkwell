@@ -55,3 +55,32 @@ func TestResyncMigrationMakesTheCardSyncDue(t *testing.T) {
 		t.Fatalf("last sync %v (%v), want none", last, err)
 	}
 }
+
+func TestCommunityMigrationDropsItsTablesAndKeepsTheCalendar(t *testing.T) {
+	s := openMigratedFrom(t, 47, `
+		INSERT INTO players (id, slug, name) VALUES (1, 'mira', 'Mira');
+		INSERT INTO stores (id, name, city, created_at) VALUES (1, 'Laden', 'Bonn', '2026-09-01T10:00:00Z');
+		INSERT INTO community_players (id, name, name_key, player_id, created_at) VALUES (1, 'Mira K.', 'mira k.', 1, '2026-10-01T20:00:00Z');
+		INSERT INTO community_events (id, store_id, name, starts_at, category, created_at)
+			VALUES (1, 1, 'Runde', '2026-10-01T17:00:00Z', 'locals', '2026-09-20T10:00:00Z');
+		INSERT INTO community_results (event_id, player_id, place) VALUES (1, 1, 1);
+		INSERT INTO calendar_events (id, title, starts_on, kind, url, created_at) VALUES
+			(7, 'Winterpause', '2026-12-21', 'community', NULL, '2026-11-01T10:00:00Z'),
+			(8, 'Runde', '2026-10-01', 'community', '/community/events/1', '2026-11-01T10:00:00Z'),
+			(9, 'Finale', '2027-06-01', 'league', '/tabelle', '2026-11-01T10:00:00Z'),
+			(10, 'Rangliste', '2027-06-02', 'community', '/community?category=locals', '2026-11-01T10:00:00Z')`)
+	if got := rows(t, s, `SELECT type, name FROM sqlite_master
+		WHERE tbl_name IN ('stores', 'community_players', 'community_events', 'community_results')
+			OR sql LIKE '%community\_%' ESCAPE '\' OR sql LIKE '%REFERENCES stores%'`); got != "" {
+		t.Errorf("left of the community area:\n%s", got)
+	}
+	if got := rows(t, s, "SELECT id, title, kind, url FROM calendar_events ORDER BY id"); got != "7 Winterpause community <nil>\n8 Runde community <nil>\n9 Finale league /tabelle\n10 Rangliste community <nil>" {
+		t.Errorf("calendar entries after the migration: %q", got)
+	}
+	if got := rows(t, s, "SELECT name FROM sqlite_master WHERE name = 'calendar_events_by_day'"); got != "calendar_events_by_day" {
+		t.Errorf("the calendar's index: %q", got)
+	}
+	if got := rows(t, s, "SELECT id, name FROM players"); got != "1 Mira" {
+		t.Errorf("players after the migration: %q", got)
+	}
+}

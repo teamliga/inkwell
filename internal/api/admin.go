@@ -50,7 +50,7 @@ func (a *API) routeAdmin() {
 	a.routeAdminContests(admin)
 	a.routeAdminSponsors(admin)
 	a.routeAdminRecruit(admin)
-	a.routeAdminCommunity(admin)
+	a.routeAdminCalendarEntries(admin)
 	a.routeAdminIntegrations(admin)
 	a.routeAdminQuali(admin)
 	a.routeAdminQualiBo3s(admin)

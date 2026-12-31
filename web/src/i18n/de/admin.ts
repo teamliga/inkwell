@@ -28,7 +28,7 @@ export const admin = {
     setChamps: "Set Champs",
     contests: "Gewinnspiele",
     sponsors: "Sponsoren",
-    community: "Community",
+    calendarEntries: "Kalendereinträge",
     quali: "Qualifikation",
   },
   sectionGroups: { league: "Liga", play: "Spielbetrieb", tournaments: "Turniere", staff: "Personal", content: "Inhalte", system: "System" },
@@ -374,6 +374,7 @@ export const admin = {
       "recruit.invite": "hat eine Bewerbung angenommen und eingeladen",
       "recruit.decline": "hat eine Bewerbung abgelehnt",
       "recruit.delete": "hat eine Bewerbung gelöscht",
+      // The Community area is gone, but the audit log keeps what was done in it.
       "community.store_create": "hat einen Laden angelegt",
       "community.store_update": "hat einen Laden geändert",
       "community.store_delete": "hat einen Laden gelöscht",

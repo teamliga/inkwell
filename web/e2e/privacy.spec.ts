@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 // The privacy policy (internal/legal/datenschutz.md) promises this, and it is
 // why the site needs no cookie banner. Something new here needs a line there,
 // and consent unless it is strictly necessary (§ 25 TDDDG).
-const pages = ["/", "/tabelle", "/kalender", "/teamuebersicht", "/players", "/decklisten", "/news", "/mitmachen", "/community/stores", "/streamer-team", "/login", "/datenschutz"];
+const pages = ["/", "/tabelle", "/kalender", "/teamuebersicht", "/players", "/decklisten", "/news", "/mitmachen", "/streamer-team", "/login", "/datenschutz"];
 
 test("a visitor gets no cookies, no stored data and no third-party requests", async ({ page, context, baseURL }) => {
   const foreign: string[] = [];

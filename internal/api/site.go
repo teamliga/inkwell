@@ -49,7 +49,6 @@ func (a *API) site(w http.ResponseWriter, r *http.Request) error {
 		"sponsors":     c.Sponsors,
 		"contests":     c.Contests,
 		"setChamps":    c.SetChamps,
-		"community":    c.Community,
 		"streamerTeam": c.StreamerTeam,
 		"qualifier":    c.Qualifier,
 	}

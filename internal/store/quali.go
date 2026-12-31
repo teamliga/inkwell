@@ -427,7 +427,6 @@ func deleteUnusedPlayer(ctx context.Context, tx *sql.Tx, id int64, by *int64) er
 	var named bool
 	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM t_roster WHERE player_id = ?1)
 		OR EXISTS (SELECT 1 FROM t_decks WHERE player_id = ?1)
-		OR EXISTS (SELECT 1 FROM community_players WHERE player_id = ?1)
 		OR EXISTS (SELECT 1 FROM players WHERE id = ?1 AND erased_at IS NOT NULL)`, id).Scan(&named); err != nil || named {
 		return err
 	}
