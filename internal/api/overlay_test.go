@@ -75,10 +75,6 @@ func TestOverlayFollowsADuel(t *testing.T) {
 	do(f.ma, `{"type":"seat","player":2}`)
 	do(f.mb, `{"type":"seat","player":13}`)
 	do(f.ma, `{"type":"seat","player":3}`)
-	for i, observer := range []int{3, 4, 1, 2} {
-		do(f.ma, fmt.Sprintf(`{"type":"observer","table":%d,"player":%d}`, i+1, observer))
-		do(f.mb, fmt.Sprintf(`{"type":"observer","table":%d,"player":%d}`, i+1, 10+observer))
-	}
 
 	at(f.a, duelKickoff)
 	do(f.ma, `{"type":"start","table":1}`)
@@ -134,10 +130,6 @@ func TestOverlayFollowsASemifinalToTheCaptainsGame(t *testing.T) {
 	do(f.ma, `{"type":"seat","player":2}`)
 	do(f.mb, `{"type":"seat","player":13}`)
 	do(f.ma, `{"type":"seat","player":3}`)
-	for i, observer := range []int{3, 4, 1, 2} {
-		do(f.ma, fmt.Sprintf(`{"type":"observer","table":%d,"player":%d}`, i+1, observer))
-		do(f.mb, fmt.Sprintf(`{"type":"observer","table":%d,"player":%d}`, i+1, 10+observer))
-	}
 	sweep := func(table int, winner, loser string) {
 		t.Helper()
 		who := f.ma

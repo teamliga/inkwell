@@ -47,8 +47,9 @@ const (
 // Duel event types beyond the shared open, roll, roll_result, game,
 // game_void and reset.
 const (
-	EvLineup           = "lineup"
-	EvCheckIn          = "check_in"
+	EvLineup  = "lineup"
+	EvCheckIn = "check_in"
+	// Written until teams stopped naming observers; replay skips it.
 	EvObserver         = "observer"
 	EvSeat             = "seat"
 	EvTableStart       = "table_start"
@@ -82,7 +83,6 @@ var DuelEventTypes = []string{EvOpen, EvLineup, EvCheckIn, EvObserver, EvRoll, E
 const (
 	ActLineup          = "lineup"
 	ActCheckIn         = "check_in"
-	ActObserver        = "observer"
 	ActSeat            = "seat"
 	ActStart           = "start"
 	ActChoose          = "choose"
@@ -101,7 +101,7 @@ const (
 	ActVoidConcession  = "void_concession"
 )
 
-var duelActions = []string{ActOpen, ActLineup, ActCheckIn, ActObserver, ActRoll, ActSeat, ActStart, ActChoose, ActGame,
+var duelActions = []string{ActOpen, ActLineup, ActCheckIn, ActRoll, ActSeat, ActStart, ActChoose, ActGame,
 	ActVoid, ActExtraTurn, ActTime, ActEscalate, ActTakeEscalation, ActCloseEscalation, ActCaptain, ActConfirm, ActDispute, ActCloseDispute,
 	ActNoShow, ActVoidNoShow, ActConcede, ActVoidConcession, ActReset}
 
@@ -110,7 +110,7 @@ var duelActions = []string{ActOpen, ActLineup, ActCheckIn, ActObserver, ActRoll,
 type Right uint8
 
 const (
-	// Lineup, check-in, observers, roll, seating, captain.
+	// Lineup, check-in, roll, seating, captain.
 	RightManage Right = 1 << iota
 	// Table start, play/draw choice, games, time, concessions, corrections,
 	// dispute.
@@ -151,10 +151,6 @@ type DuelRoom struct {
 	Roster       []Member
 	Decks        []DuelDeck
 	Events       []Event
-	// Whom each team may send to watch a table now, conflicts marked.
-	Observers []DuelObserver
-	// Names of appointed observers no longer in Observers, by key.
-	ObserverNames map[string]string
 	// The revision of the match's current result when it is an admin's
 	// correction, 0 otherwise. The correction is the official result: the
 	// room publishes nothing until an admin reopens it.
@@ -186,13 +182,10 @@ type DuelCommand struct {
 	Team   string
 	Lineup []LineupEntry
 	Player int64
-	// The observer key ("player:12", "account:7"); a bare Player still
-	// names a roster player.
-	Observer string
-	Table    int
-	Game     int
-	Winner   string
-	OnPlay   string
+	Table  int
+	Game   int
+	Winner string
+	OnPlay string
 	// The die for roll; for extra_turn the number of extra turns begun.
 	Value int
 	// The result revision the actor saw: confirm, no_show, void_no_show,
@@ -210,7 +203,6 @@ var (
 	ErrBlocked    = errors.New("draft: both teams need a lineup and a check-in first")
 	ErrSeatTurn   = errors.New("draft: not this team's turn to seat")
 	ErrPlayer     = errors.New("draft: player can't take this place")
-	ErrObserver   = errors.New("draft: observer can't watch this table")
 	ErrStarted    = errors.New("draft: table already started")
 	ErrNotReady   = errors.New("draft: table can't start yet")
 	ErrChoice     = errors.New("draft: the loser of the previous game chooses play or draw first")
@@ -322,9 +314,7 @@ type DuelTable struct {
 	// The side that seats first and is on the play in game 1; "" for the decider.
 	Blind            string
 	PlayerA, PlayerB int64
-	// Observer keys, "" until appointed.
-	ObserverA, ObserverB string
-	StartedAt            *time.Time
+	StartedAt        *time.Time
 	// Extra turns begun after DuelTableTime, 0 to DuelExtraTurns.
 	ExtraTurns int
 	TimeCalled bool
@@ -546,9 +536,6 @@ type DuelState struct {
 	members map[int64]Member
 	decks   map[int64]DuelDeck
 	events  []Event
-	// Eligible observers by key, and the keys serving both teams.
-	observers         map[string]DuelObserver
-	observerConflicts map[string]bool
 }
 
 func (r DuelRoom) teamOf(side string) int64 {
@@ -580,14 +567,6 @@ func ReplayDuel(r DuelRoom, now time.Time) (DuelState, error) {
 	}
 	for _, d := range r.Decks {
 		s.decks[d.ID] = d
-	}
-	s.observers, s.observerConflicts = map[string]DuelObserver{}, map[string]bool{}
-	for _, o := range r.Observers {
-		if o.Conflict {
-			s.observerConflicts[o.Key] = true
-		} else {
-			s.observers[o.Key] = o
-		}
 	}
 	for no := 1; no <= DuelTables; no++ {
 		s.Tables = append(s.Tables, DuelTable{No: no, Choices: map[int]string{}})
@@ -656,15 +635,6 @@ func (s *DuelState) apply(e Event) error {
 		}
 		s.CheckedIn[p.Team] = true
 	case EvObserver:
-		var p observerP
-		if err := decode(e, &p); err != nil {
-			return err
-		}
-		t, err := tableOf(p.Table)
-		if err != nil {
-			return err
-		}
-		t.setObserver(p.Team, p.key())
 	case EvRoll:
 		var p rollP
 		if err := decode(e, &p); err != nil {
@@ -1086,44 +1056,6 @@ func (s DuelState) unseated(side string) []int64 {
 	return out
 }
 
-// seatable says whether side's unseated lineup players can still fill its
-// open seats with nobody playing a round they observe in.
-func seatable(tables []DuelTable, side string, players []int64) bool {
-	var open []DuelTable
-	for _, t := range tables {
-		if t.No <= DuelTables && t.player(side) == 0 {
-			open = append(open, t)
-		}
-	}
-	if len(open) == 0 {
-		return true
-	}
-	if len(players) < len(open) {
-		return false
-	}
-	seat := open[0]
-	for i, p := range players {
-		if observes(tables, PlayerObserver(p), seat.Round(), 0) {
-			continue
-		}
-		rest := slices.Concat(players[:i], players[i+1:])
-		next := slices.Clone(tables)
-		for j := range next {
-			if next[j].No == seat.No {
-				if side == SideA {
-					next[j].PlayerA = p
-				} else {
-					next[j].PlayerB = p
-				}
-			}
-		}
-		if seatable(next, side, rest) {
-			return true
-		}
-	}
-	return false
-}
-
 func (s DuelState) roundDone(round int) bool {
 	for _, t := range s.Tables {
 		if t.Round() == round && !t.Done() {
@@ -1191,8 +1123,6 @@ func (s DuelState) allowed(act string, a DuelActor, now time.Time) error {
 		if len(s.Rolls) > 0 {
 			return ErrPhase
 		}
-	case ActObserver:
-		return need(RightManage, DuelPhaseCheckIn, DuelPhaseRoll, DuelPhaseSeating, DuelPhasePlaying)
 	case ActRoll:
 		if err := need(RightManage, DuelPhaseRoll); err != nil {
 			return err
@@ -1407,8 +1337,6 @@ func (s DuelState) command(cmd DuelCommand, a DuelActor, now time.Time) (Event, 
 			}
 			return sideP{side}, nil
 		})
-	case ActObserver:
-		return sided(EvObserver, func(side string) (any, error) { return s.observerCommand(cmd, side) })
 	case ActRoll:
 		return sided(EvRoll, func(side string) (any, error) {
 			if s.rolled(side) {
@@ -1429,19 +1357,7 @@ func (s DuelState) command(cmd DuelCommand, a DuelActor, now time.Time) (Event, 
 			if side != turn {
 				return nil, ErrSeatTurn
 			}
-			t, _ := tableOf(table)
-			if !s.inLineup(side, cmd.Player) || s.seatedAnywhere(side, cmd.Player) ||
-				observes(s.Tables, PlayerObserver(cmd.Player), t.Round(), 0) {
-				return nil, ErrPlayer
-			}
-			next := slices.Clone(s.Tables)
-			if side == SideA {
-				next[table-1].PlayerA = cmd.Player
-			} else {
-				next[table-1].PlayerB = cmd.Player
-			}
-			rest := slices.DeleteFunc(s.unseated(side), func(p int64) bool { return p == cmd.Player })
-			if !seatable(next, side, rest) {
+			if !s.inLineup(side, cmd.Player) || s.seatedAnywhere(side, cmd.Player) {
 				return nil, ErrPlayer
 			}
 			return seatEvP{table, side, cmd.Player, blind}, nil
@@ -1458,10 +1374,6 @@ func (s DuelState) command(cmd DuelCommand, a DuelActor, now time.Time) (Event, 
 			return Event{}, ErrConceded
 		case !t.Seated():
 			return Event{}, ErrNotReady
-		case t.No <= DuelTables && (t.ObserverA == "" || t.ObserverB == ""):
-			return Event{}, ErrNotReady
-		case t.No <= DuelTables && (s.ObserverLapsed(t, SideA) || s.ObserverLapsed(t, SideB)):
-			return Event{}, ErrObserverLapsed
 		case !s.passed(0, now):
 			return Event{}, ErrNotReady
 		case t.Round() > 1 && !s.roundDone(t.Round()-1):

@@ -41,7 +41,7 @@ type playerAccountResponse struct {
 func stakeholderError(err error) error {
 	switch {
 	case errors.Is(err, store.ErrStakeholderConflict):
-		return Conflict("Diese Person oder ihr Konto ist in dieser Saison schon für ein anderes Team tätig (als Manager, Vertretung oder Staff). Niemand handelt für zwei Teams einer Saison.")
+		return Conflict("Diese Person oder ihr Konto ist in dieser Saison schon für ein anderes Team tätig (als Manager oder Vertretung). Niemand handelt für zwei Teams einer Saison.")
 	case errors.Is(err, store.ErrPlayerAccountUnverified):
 		return Conflict("Dieses Konto ist nicht als das eigene Konto der Person bestätigt. Das bestätigt die Ligaleitung auf der Spielerseite.").On("account")
 	case errors.Is(err, store.ErrDeputyTaken):

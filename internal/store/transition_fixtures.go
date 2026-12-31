@@ -14,7 +14,7 @@ import (
 
 // A relegation tie into a dach2027 season is played as a duel of that target
 // season (season-4.md §2): its Bo3s count toward the target season's ELO, and
-// rosters, deputies and staff are the target season's. The matches table
+// rosters and deputies are the target season's. The matches table
 // needs both teams entered in the match's season, so CreateTransitionFixture
 // enters a tie team that has no entry yet for the relegation alone
 // (is_qualifier, outside every division table) and remembers it in

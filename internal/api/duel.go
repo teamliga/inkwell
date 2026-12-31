@@ -32,7 +32,6 @@ func (a *API) routeDuel() {
 	a.mux.Handle("POST /api/duel/{id}", a.mutation(a.duelPost))
 	a.mux.Handle("GET /api/duel/{id}/events", handlerFunc(a.duelEvents))
 	a.mux.Handle("GET /api/duel/{id}/options", handlerFunc(a.duelOptions))
-	a.mux.Handle("GET /api/duel/{id}/observers", handlerFunc(a.duelObserverOptions))
 }
 
 func pathMatchID(r *http.Request) (int64, error) {
@@ -104,7 +103,6 @@ type duelCommandJSON struct {
 	Team       string              `json:"team"`
 	Lineup     []draft.LineupEntry `json:"lineup"`
 	Player     int64               `json:"player"`
-	Observer   string              `json:"observer"`
 	Table      int                 `json:"table"`
 	Game       int                 `json:"game"`
 	Winner     string              `json:"winner"`
@@ -154,7 +152,7 @@ func (a *API) duelPost(w http.ResponseWriter, r *http.Request) error {
 	}
 	cmd := draft.DuelCommand{Type: req.Type, Team: req.Team, Lineup: req.Lineup, Player: req.Player, Table: req.Table,
 		Game: req.Game, Winner: req.Winner, OnPlay: req.OnPlay, Value: req.Value, Revision: req.Revision, Note: req.Note,
-		Escalation: req.Escalation, Observer: req.Observer}
+		Escalation: req.Escalation}
 	ctx := r.Context()
 	done, err := a.store.DuelCommand(ctx, id, cmd, who, a.now())
 	if err != nil {
@@ -185,10 +183,10 @@ type duelOptionJSON struct {
 	Decks    []duelOptionDeckJSON `json:"decks"`
 }
 
-var duelOptionActs = []string{draft.ActLineup, draft.ActObserver, draft.ActSeat, draft.ActCaptain}
+var duelOptionActs = []string{draft.ActLineup, draft.ActSeat, draft.ActCaptain}
 
-// duelOptions are the players and decks behind the ids lineup, observer,
-// seat and captain take: for a team member their own side only (the other
+// duelOptions are the players and decks behind the ids lineup, seat and
+// captain take: for a team member their own side only (the other
 // side is []), for an admin both. Ineligible players and illegal decks are
 // listed, marked, so the form can say why.
 func (a *API) duelOptions(w http.ResponseWriter, r *http.Request) error {
@@ -406,12 +404,6 @@ func duelRefusal(err error) error {
 		return Conflict("Gerade setzt das andere Team.")
 	case errors.Is(err, draft.ErrPlayer):
 		return BadRequest("Dieser Spieler kann diesen Platz nicht einnehmen.").On("player")
-	case errors.Is(err, draft.ErrObserver):
-		return BadRequest("Diese Person kann diesen Tisch nicht für euch beobachten: Sie gehört nicht zu eurem Team, spielt in dieser Runde oder beobachtet schon einen anderen Tisch.").On("observer")
-	case errors.Is(err, draft.ErrObserverConflict):
-		return BadRequest("Diese Person ist für beide Teams tätig und kann für keins beobachten.").On("observer")
-	case errors.Is(err, draft.ErrObserverLapsed):
-		return Conflict("Ein eingetragener Beobachter darf nicht mehr beobachten. Tragt zuerst einen anderen ein.")
 	case errors.Is(err, draft.ErrTable):
 		return BadRequest("Diesen Tisch gibt es nicht.").On("table")
 	case errors.Is(err, draft.ErrStarted):

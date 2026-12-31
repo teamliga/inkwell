@@ -12,7 +12,7 @@ import { DuelTables } from "./DuelTables";
 import { Escalations } from "./Escalations";
 import { Lineups } from "./Lineups";
 import { can, isOfficial, sides, useServerNow } from "./parts";
-import { CheckIn, Observers, Roll, Seating } from "./PreGame";
+import { CheckIn, Roll, Seating } from "./PreGame";
 import { Captains, Result } from "./Result";
 
 const t = de.duel;
@@ -71,7 +71,6 @@ export function DuelRoom({ matchId, fallback = null }: { matchId: number; fallba
 }
 
 const preGame: DuelPhase[] = ["lineup", "locked", "revealed", "check_in", "roll"];
-const observerPhases: DuelPhase[] = ["check_in", "roll", "seating", "playing"];
 
 type Dialogs = { open: void; reset: void; noShow: { side: DuelSide; revision: number }; voidNoShow: { side: DuelSide; revision: number } };
 
@@ -88,10 +87,6 @@ function Room({ view, connection }: { view: DuelView; connection: DuelConnection
     void client.invalidateQueries({ queryKey: ["match", view.matchId] });
   }, [client, marker, view.matchId]);
   const started = view.tables.some((tb) => tb.startedAt !== null);
-  // Keyed, so that a dropdown stays open when the first table starts and the
-  // two change places.
-  const observers = observerPhases.includes(view.phase) && can(view, "observer") && <Observers key="observers" view={view} />;
-  const tables = view.tables.length > 0 && view.phase !== "seating" && <DuelTables key="tables" view={view} />;
   const reopenedNoShow = view.result?.noShow !== undefined && view.phase !== "published";
   const showResult =
     view.result !== null &&
@@ -132,7 +127,7 @@ function Room({ view, connection }: { view: DuelView; connection: DuelConnection
       {(view.phase === "check_in" || view.phase === "roll") && <CheckIn view={view} />}
       {(view.phase === "roll" || view.roll.rounds.length > 0) && preGame.includes(view.phase) && <Roll view={view} />}
       {view.phase === "decider" && view.captainsNamed && <Captains view={view} />}
-      {started ? [tables, observers] : [observers, tables]}
+      {view.tables.length > 0 && view.phase !== "seating" && <DuelTables view={view} />}
       {showResult && <Result view={view} result={view.result!} />}
       {view.escalations && <Escalations view={view} list={view.escalations} />}
       {adminActions && (

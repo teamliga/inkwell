@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { DuelLineupPlayer, DuelObserverOptions, DuelOptions, DuelResult, DuelTable, DuelView } from "../../api/duel";
+import type { DuelLineupPlayer, DuelOptions, DuelResult, DuelTable, DuelView } from "../../api/duel";
 import { FakeEventSource, installEventSource } from "../../test/eventSource";
 import { renderWithProviders } from "../../test/render";
 import { DuelRoom } from "./DuelRoom";
@@ -66,8 +66,8 @@ function table(no: number, over: Partial<DuelTable> = {}): DuelTable {
     no,
     round: no <= 2 ? 1 : no <= 4 ? 2 : 3,
     blind: no === 1 || no === 4 ? "a" : "b",
-    a: { player: person(namesA[i % 4]), ink: "amber_steel", inks: ["Amber", "Steel"], observer: person(namesA[(i + 2) % 4]) },
-    b: { player: person(namesB[i % 4]), ink: "ruby_sapphire", inks: ["Ruby", "Sapphire"], observer: person(namesB[(i + 2) % 4]) },
+    a: { player: person(namesA[i % 4]), ink: "amber_steel", inks: ["Amber", "Steel"] },
+    b: { player: person(namesB[i % 4]), ink: "ruby_sapphire", inks: ["Ruby", "Sapphire"] },
     startedAt: null,
     timeAt: null,
     overtime: false,
@@ -325,23 +325,20 @@ test("an admin seats for the side on turn only, and hears when the rosters can't
   expect(await screen.findByText("Der Kader konnte nicht geladen werden.")).toBeInTheDocument();
 });
 
-test("the tables show the score, and the observers move below them once one has started", async () => {
+test("the tables show the score of the table and the match", async () => {
   const playing = (tables: DuelTable[]) =>
-    view({ phase: "playing", viewer: { role: "team", side: "a", can: ["observer"] }, tables, result: result({ matchesA: 1, matchesB: 0 }) });
-  const headings = () => screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
-  stub({ "GET /api/duel/7": playing([1, 2, 3, 4].map((no) => table(no))), "GET /api/duel/7/observers": { a: [], b: [] } });
+    view({ phase: "playing", viewer: { role: "team", side: "a", can: [] }, tables, result: result({ matchesA: 1, matchesB: 0 }) });
+  stub({ "GET /api/duel/7": playing([1, 2, 3, 4].map((no) => table(no))) });
   const { unmount } = renderWithProviders(<DuelRoom matchId={7} />);
   const first = await screen.findByRole("group", { name: "Tisch 1" });
   expect(first).toHaveTextContent("gegen");
-  expect(headings().indexOf("Beobachter")).toBeLessThan(headings().indexOf("Tische"));
   unmount();
 
   const games = [{ no: 1, onPlay: "a" as const, winner: "b" as const }];
-  stub({ "GET /api/duel/7": playing([running(1, { games, score: { a: 0, b: 1 } }), table(2), table(3), table(4)]), "GET /api/duel/7/observers": { a: [], b: [] } });
+  stub({ "GET /api/duel/7": playing([running(1, { games, score: { a: 0, b: 1 } }), table(2), table(3), table(4)]) });
   renderWithProviders(<DuelRoom matchId={7} />);
   expect(await screen.findByRole("group", { name: "Tisch 1" })).toHaveTextContent("Spielstand 0:1");
   expect(screen.getByRole("region", { name: "Tische" })).toHaveTextContent("Matches1:0");
-  expect(headings().indexOf("Beobachter")).toBeGreaterThan(headings().indexOf("Tische"));
 });
 
 test("before the reveal a team reads when the other lineup opens", async () => {
@@ -497,15 +494,10 @@ test("the captains' Bo1 has no extra turns and no time call", async () => {
   expect(within(card).queryByRole("button", { name: /Zusatzzug|Zeit ausrufen/ })).not.toBeInTheDocument();
 });
 
-test("a spectator sees tables and score but no observers, reports or escalations", async () => {
-  const spectatorTable = (no: number) => {
-    const tb = running(no);
-    return { ...tb, a: { ...tb.a, observer: undefined }, b: { ...tb.b, observer: undefined } };
-  };
-  stub({ "GET /api/duel/7": view({ phase: "playing", tables: [spectatorTable(1), spectatorTable(2)], result: result({ winner: "", matchesA: 0, matchesB: 0, gamesA: 0, gamesB: 0 }) }) });
+test("a spectator sees tables and score but no reports or escalations", async () => {
+  stub({ "GET /api/duel/7": view({ phase: "playing", tables: [running(1), running(2)], result: result({ winner: "", matchesA: 0, matchesB: 0, gamesA: 0, gamesB: 0 }) }) });
   renderWithProviders(<DuelRoom matchId={7} />);
   await screen.findByRole("group", { name: "Tisch 1" });
-  expect(screen.queryByText(/Beobachter/)).not.toBeInTheDocument();
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
   expect(screen.queryByRole("region", { name: "Judge rufen" })).not.toBeInTheDocument();
   expect(screen.queryByText(/Stand 41/)).not.toBeInTheDocument();
@@ -809,47 +801,6 @@ test("a stream the server refuses is reopened after a pause, and says so meanwhi
   expect(calls.filter((c) => c.url === "/api/duel/7").length).toBeGreaterThanOrEqual(2);
   act(() => FakeEventSource.last.open());
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
-});
-
-const observerOptions: DuelObserverOptions = {
-  a: [
-    ...[...namesA, "Ida Igel"].map((n, i) => ({ key: `player:${10 + i}`, ...person(n), kinds: ["roster" as const] })),
-    { key: "account:6", name: "Coach Six", kinds: ["staff" as const] },
-  ],
-  b: [],
-};
-
-test("a manager assigns an observer who doesn't play or watch in that round", async () => {
-  const checkIn = view({
-    phase: "check_in",
-    viewer: { role: "team", side: "a", can: ["observer"] },
-    tables: [
-      table(1, { a: { player: person("Anna Alt"), observer: { name: "Ben Bär", slug: "ben-bär", key: "player:11" } } }),
-      table(2, { a: { player: null, observer: null } }),
-    ],
-  });
-  const calls = stub({ "GET /api/duel/7": checkIn, "GET /api/duel/7/observers": observerOptions, "POST /api/duel/7": { ...checkIn, seq: 6 } });
-  const user = userEvent.setup();
-  renderWithProviders(<DuelRoom matchId={7} />);
-  await user.click(await screen.findByRole("combobox", { name: "Beobachter von Glimmer Gang an Tisch 2" }));
-  expect(screen.queryByRole("option", { name: "Anna Alt" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("option", { name: "Ben Bär" })).not.toBeInTheDocument();
-  await user.click(screen.getByRole("option", { name: "Coach Six · Staff" }));
-  await waitFor(() => expect(posts(calls)).toEqual([{ type: "observer", table: 2, observer: "account:6" }]));
-  expect(calls.some((c) => c.url.endsWith("/options"))).toBe(false);
-});
-
-test("a lapsed observer is shown as such on the table", async () => {
-  const playing = view({
-    phase: "playing",
-    viewer: { role: "team", side: "b", can: ["start"] },
-    tables: [table(1, { a: { player: person("Anna Alt"), observer: { name: "Coach Six", lapsed: true } }, startedAt: null })],
-  });
-  stub({ "GET /api/duel/7": playing });
-  renderWithProviders(<DuelRoom matchId={7} />);
-  const card = await screen.findByRole("group", { name: "Tisch 1" });
-  expect(within(card).getByText(/Coach Six \(darf nicht mehr beobachten\)/)).toBeInTheDocument();
-  expect(within(card).getByText("Ein Beobachter darf nicht mehr beobachten. Das Team trägt einen anderen ein.")).toBeInTheDocument();
 });
 
 test("a player concedes their own Bo3 after confirming, for the revision the dialog showed", async () => {

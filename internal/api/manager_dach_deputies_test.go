@@ -99,13 +99,6 @@ func TestManagerDACHDeputies(t *testing.T) {
 	wantStatus(t, post(t, f.a, base, `{"player":2,"permissions":["roster"]}`, deputy...), http.StatusForbidden, "forbidden")
 	wantStatus(t, post(t, f.a, base+"/"+strconv.FormatInt(dep.ID, 10)+"/revoke", `{}`, deputy...), http.StatusForbidden, "forbidden")
 
-	staff := decode[dachStaffResponse](t, get(t, f.a, "/api/manager/team/crows/dach-staff", deputy...).Body.Bytes())
-	if staff.CanEdit {
-		t.Fatalf("deputy may designate staff: %+v", staff)
-	}
-	wantStatus(t, post(t, f.a, "/api/manager/team/crows/dach-staff", `{"email":"r@example.org","role":"staff","name":"X"}`, deputy...),
-		http.StatusForbidden, "forbidden")
-
 	// A new grant replaces the old one, and without the roster right the
 	// roster is read-only.
 	wantStatus(t, post(t, f.a, base, `{"player":1,"permissions":["lineup"]}`, f.manager...), http.StatusOK, "")

@@ -40,11 +40,10 @@ type LineupJSON struct {
 }
 
 type DuelSideJSON struct {
-	Player   *PlayerJSON       `json:"player"`
-	Ink      *string           `json:"ink,omitempty"`
-	Inks     []string          `json:"inks,omitempty"`
-	List     *string           `json:"list,omitempty"`
-	Observer *DuelObserverJSON `json:"observer,omitempty"`
+	Player *PlayerJSON `json:"player"`
+	Ink    *string     `json:"ink,omitempty"`
+	Inks   []string    `json:"inks,omitempty"`
+	List   *string     `json:"list,omitempty"`
 }
 
 type DuelGameJSON struct {
@@ -220,8 +219,7 @@ func ProjectDuel(r DuelRoom, s DuelState, a DuelActor, now time.Time) DuelView {
 		if !results {
 			break
 		}
-		observed := a.participant() && (t.ObserverA != "" || t.ObserverB != "")
-		if t.No <= DuelTables && t.player(SideA) == 0 && t.player(SideB) == 0 && t.Blind == "" && !observed {
+		if t.No <= DuelTables && t.player(SideA) == 0 && t.player(SideB) == 0 && t.Blind == "" {
 			continue
 		}
 		out.Tables = append(out.Tables, s.tableJSON(t, a, now, lists))
@@ -320,9 +318,6 @@ func (s DuelState) sideJSON(t DuelTable, side string, a DuelActor, lists bool) D
 			}
 		}
 	}
-	if a.participant() {
-		out.Observer = s.observerJSON(t, side, a)
-	}
 	return out
 }
 
@@ -393,15 +388,6 @@ func (s DuelState) duelLogEntry(e Event, a DuelActor, results bool) (LogEntry, b
 		keep("team")
 	case EvCheckIn, EvRoll, EvRollResult, EvNoShow:
 		entry.Data = full
-	case EvObserver:
-		if !a.participant() {
-			return entry, false
-		}
-		// Keys carry account ids: only the appointing team and admins get them.
-		keep("team", "table")
-		if team, _ := full["team"].(string); a.own(team) {
-			keep("observer", "player")
-		}
 	case EvConfirm:
 		if !a.participant() {
 			return entry, false

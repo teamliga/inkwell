@@ -54,7 +54,7 @@ func TestEraseEveryDemoAccount(t *testing.T) {
 			+ (SELECT count(*) FROM accounts WHERE email = ?1) + (SELECT count(*) FROM judge_tests WHERE email = ?1)
 			+ (SELECT count(*) FROM recruit_applications WHERE email = ?1)
 			+ (SELECT count(*) FROM streamers WHERE account_id = ?2) + (SELECT count(*) FROM account_roles WHERE account_id = ?2)
-			+ (SELECT count(*) FROM player_accounts WHERE account_id = ?2) + (SELECT count(*) FROM team_staff WHERE account_id = ?2)`,
+			+ (SELECT count(*) FROM player_accounts WHERE account_id = ?2)`,
 			a.Email, a.ID).Scan(&left); err != nil || left != 0 {
 			t.Errorf("%s: %d traces left, %v", a.Email, left, err)
 		}

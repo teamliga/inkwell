@@ -103,22 +103,6 @@ func TestTeamEntryRefusesManagerOfAnotherTeam(t *testing.T) {
 	if err := s.SetTeamEntry(ctx, 6, 3, entry, admin); err != nil {
 		t.Fatalf("legacy seasons share managers: %v", err)
 	}
-
-	if _, err := s.DesignateStaff(ctx, 4, 2, 6, StaffRoleStaff, "Watcher", ptr[int64](3), preseason); err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := s.AddManager(ctx, 7, "p3@example.org", admin, preseason); err != nil {
-		t.Fatalf("manager of a team outside the season: %v", err)
-	}
-	if err := s.SetTeamEntry(ctx, 7, 4, entry, admin); !errors.Is(err, ErrEntryManagerConflict) {
-		t.Fatalf("team of another team's staff entered: %v", err)
-	}
-	if err := s.RevokeStaff(ctx, 4, 2, 6, ptr[int64](3), preseason); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.SetTeamEntry(ctx, 7, 4, entry, admin); err != nil {
-		t.Fatalf("entry once the staff designation ended: %v", err)
-	}
 }
 
 func TestTransitionPublishRefusesSharedManager(t *testing.T) {

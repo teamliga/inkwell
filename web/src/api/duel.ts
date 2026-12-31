@@ -12,7 +12,6 @@ export type DuelAction =
   | "open"
   | "lineup"
   | "check_in"
-  | "observer"
   | "roll"
   | "seat"
   | "start"
@@ -41,11 +40,7 @@ export type DuelLineupPlayer = { player: DuelPlayer; deck?: number; ink: string;
 // players is null while the viewer may not see who plays.
 export type DuelLineup = { submitted: boolean; players: DuelLineupPlayer[] | null };
 
-// key goes only to the observer's own team and admins; lapsed: appointed,
-// but no longer someone the team may send.
-export type DuelObserver = { name: string; slug?: string; key?: string; lapsed?: boolean };
-
-export type DuelTableSide = { player: DuelPlayer | null; ink?: string; inks?: string[]; list?: string; observer?: DuelObserver | null };
+export type DuelTableSide = { player: DuelPlayer | null; ink?: string; inks?: string[]; list?: string };
 
 export type DuelGame = { no: number; onPlay: DuelSide; winner: DuelSide };
 
@@ -140,7 +135,6 @@ export type DuelCommand = {
   team?: DuelSide;
   lineup?: { player: number; deck: number }[];
   player?: number;
-  observer?: string;
   table?: number;
   game?: number;
   winner?: DuelSide;
@@ -155,22 +149,13 @@ export type DuelRosterDeck = { id: number; inks: string; legal: boolean };
 
 export type DuelRosterPlayer = { id: number; slug: string; name: string; eligible: boolean; decks: DuelRosterDeck[] };
 
-// What the viewer may put into lineups, seats, observers and captains: the
+// What the viewer may put into lineups, seats and captains: the
 // numeric ids the view leaves out.
 export type DuelOptions = { a: DuelRosterPlayer[]; b: DuelRosterPlayer[] };
-
-export type DuelObserverKind = "roster" | "manager" | "deputy" | "staff";
-
-// Whom the viewer's team may send to watch a table: roster players
-// ("player:12") and off-roster managers or staff ("account:7").
-export type DuelObserverOption = { key: string; name: string; slug?: string; kinds: DuelObserverKind[] };
-
-export type DuelObserverOptions = { a: DuelObserverOption[]; b: DuelObserverOption[] };
 
 export const duelPath = (id: number) => `/api/duel/${id}`;
 export const duelKey = (id: number) => ["duel", id] as const;
 const optionsKey = (id: number) => ["duel", id, "options"] as const;
-const observersKey = (id: number) => ["duel", id, "observers"] as const;
 
 // Views from the stream and from commands can arrive out of order; a time
 // gate changes the phase without a new event, so serverNow breaks seq ties.
@@ -258,15 +243,6 @@ export function useDuelOptions(id: number, enabled: boolean) {
   return useQuery({
     queryKey: optionsKey(id),
     queryFn: ({ signal }) => getJSON<DuelOptions>(`${duelPath(id)}/options`, signal),
-    enabled,
-    staleTime: 60_000,
-  });
-}
-
-export function useDuelObserverOptions(id: number, enabled: boolean) {
-  return useQuery({
-    queryKey: observersKey(id),
-    queryFn: ({ signal }) => getJSON<DuelObserverOptions>(`${duelPath(id)}/observers`, signal),
     enabled,
     staleTime: 60_000,
   });
