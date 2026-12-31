@@ -32,6 +32,8 @@ const stepOf: Record<DuelPhase, number> = {
   published: 7,
 };
 
+const spectatorPhases: Partial<Record<DuelPhase, string>> = t.spectatorPhases;
+
 const gateOrder: (keyof DuelGates)[] = ["lineups", "reveal", "checkIn", "roll", "start"];
 
 const gatesFrom: Partial<Record<DuelPhase, keyof DuelGates>> = {
@@ -68,7 +70,7 @@ export function DuelRoom({ matchId, fallback = null }: { matchId: number; fallba
   return <Room view={query.data} connection={connection} />;
 }
 
-const preGame: DuelPhase[] = ["lineup", "locked", "revealed", "check_in", "roll", "seating"];
+const preGame: DuelPhase[] = ["lineup", "locked", "revealed", "check_in", "roll"];
 const observerPhases: DuelPhase[] = ["check_in", "roll", "seating", "playing"];
 
 type Dialogs = { open: void; reset: void; noShow: { side: DuelSide; revision: number }; voidNoShow: { side: DuelSide; revision: number } };
@@ -86,6 +88,10 @@ function Room({ view, connection }: { view: DuelView; connection: DuelConnection
     void client.invalidateQueries({ queryKey: ["match", view.matchId] });
   }, [client, marker, view.matchId]);
   const started = view.tables.some((tb) => tb.startedAt !== null);
+  // Keyed, so that a dropdown stays open when the first table starts and the
+  // two change places.
+  const observers = observerPhases.includes(view.phase) && can(view, "observer") && <Observers key="observers" view={view} />;
+  const tables = view.tables.length > 0 && view.phase !== "seating" && <DuelTables key="tables" view={view} />;
   const reopenedNoShow = view.result?.noShow !== undefined && view.phase !== "published";
   const showResult =
     view.result !== null &&
@@ -110,7 +116,7 @@ function Room({ view, connection }: { view: DuelView; connection: DuelConnection
               </Badge>
             )}
           </h2>
-          <p className="text-sm text-muted">{t.phases[view.phase]}</p>
+          <p className="text-sm text-muted">{(view.viewer.role === "spectator" && spectatorPhases[view.phase]) || t.phases[view.phase]}</p>
         </div>
         <Countdown view={view} />
       </header>
@@ -121,13 +127,12 @@ function Room({ view, connection }: { view: DuelView; connection: DuelConnection
       )}
       <Steps labels={stepLabels} current={stepOf[view.phase]} />
       {view.opened && <p className="rounded-xl border border-border bg-surface-2 px-3 py-2 text-sm">{t.opened}</p>}
+      {view.phase === "seating" && <Seating view={view} />}
       {(preGame.includes(view.phase) || view.phase === "published") && <Lineups view={view} />}
       {(view.phase === "check_in" || view.phase === "roll") && <CheckIn view={view} />}
-      {observerPhases.includes(view.phase) && can(view, "observer") && <Observers view={view} />}
       {(view.phase === "roll" || view.roll.rounds.length > 0) && preGame.includes(view.phase) && <Roll view={view} />}
-      {view.phase === "seating" && <Seating view={view} />}
       {view.phase === "decider" && view.captainsNamed && <Captains view={view} />}
-      {view.tables.length > 0 && view.phase !== "seating" && <DuelTables view={view} />}
+      {started ? [tables, observers] : [observers, tables]}
       {showResult && <Result view={view} result={view.result!} />}
       {view.escalations && <Escalations view={view} list={view.escalations} />}
       {adminActions && (

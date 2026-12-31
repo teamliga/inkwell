@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import type { DuelOptions, DuelSide, DuelView } from "../src/api/duel";
 import type { Demo } from "../src/api/demo";
+import { inkLabel } from "../src/features/InkPair";
 import { de } from "../src/i18n/de";
 import { auditRoom } from "./axe";
 
@@ -98,12 +99,14 @@ test("a Season 4 duel from the lineups to the published result, both managers an
   await spectator.reload();
   const opponentOfFirst = names[(await view(second)).viewer.side!];
   const unseen = async (page: Page, hidden: string[]) => {
-    const lineups = page.getByRole("region").filter({ has: page.getByRole("heading", { name: t.lineup.title, exact: true }) });
-    await expect(lineups.getByText(t.lineup.submitted, { exact: true })).toHaveCount(2);
     for (const name of hidden) await expect(page.getByText(name)).toHaveCount(0);
     const data = JSON.stringify(await view(page));
     for (const name of hidden) expect(data).not.toContain(name);
   };
+  for (const page of [first, spectator]) {
+    const lineups = page.getByRole("region").filter({ has: page.getByRole("heading", { name: t.lineup.title, exact: true }) });
+    await expect(lineups.getByText(t.lineup.submitted, { exact: true })).toHaveCount(2);
+  }
   await unseen(first, opponentOfFirst);
   await unseen(spectator, everyone);
 
@@ -164,14 +167,16 @@ test("a Season 4 duel from the lineups to the published result, both managers an
     await expect(page.getByText(t.seating.yourTurn(next.table, next.blind))).toBeVisible();
     if (turns.length === 1) await auditRoom(page, "duel-seating-team");
     await expect(spectator.getByText(t.seating.turn(teams[next.side].name, next.table, next.blind))).toBeVisible();
-    await page.getByRole("combobox", { name: t.seating.pick, exact: true }).click();
-    const option = page.getByRole("option").first();
-    const name = (await option.textContent())!;
-    await option.click();
-    await page.getByRole("button", { name: t.seating.seat, exact: true }).click();
+    const { lineups, tables } = await view(page);
+    const seatedNow = new Set(tables.map((tb) => tb[next.side].player?.name));
+    const name = names[next.side].find((n) => !seatedNow.has(n))!;
+    const ink = inkLabel(lineups[next.side].players!.find((p) => p.player.name === name)!.ink.toLowerCase());
+    await page.getByRole("button", { name: t.seating.seatFor(name, next.table), exact: true }).click();
     await confirm(page, t.seating.seatTitle(name, next.table), t.seating.seat);
     if (turns.length === 1) {
-      await expect(spectator.getByText(name).first()).toBeVisible();
+      const row = spectator.getByRole("table", { name: t.seating.title }).getByRole("row", { name: t.tables.table(next.table) });
+      await expect(row.getByText(name)).toBeVisible();
+      await expect(row.getByText(ink, { exact: true })).toBeVisible();
       await unseen(spectator, everyone.filter((n) => n !== name));
       await hiddenDecks("first seat");
     }

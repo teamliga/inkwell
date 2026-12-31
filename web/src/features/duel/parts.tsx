@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { DuelAction, DuelOptions, DuelRosterPlayer, DuelSide, DuelView } from "../../api/duel";
+import { de } from "../../i18n/de";
+import { cn } from "../../lib/cn";
 
 export const sides: DuelSide[] = ["a", "b"];
 
@@ -33,4 +35,13 @@ export function useServerNow(serverNow: string) {
     return () => clearInterval(timer);
   }, [offset]);
   return now;
+}
+
+export function DeckText({ list, className }: { list: string; className?: string }) {
+  return (
+    <details className="max-w-full text-xs">
+      <summary className="cursor-pointer text-link">{de.duel.lineup.showList}</summary>
+      <pre className={cn("mt-1 max-h-60 overflow-auto rounded-lg p-2 text-left whitespace-pre-wrap", className ?? "bg-surface")}>{list}</pre>
+    </details>
+  );
 }

@@ -37,16 +37,18 @@ export function InkIcon({ ink, outlined, className }: { ink: Ink; outlined?: boo
 
 // InkPair shows a deck's inks, e.g. for the combo id "amber_steel", as gems
 // with their names. Where space is short (compact), the names are left to
-// screen readers and the tooltip.
+// screen readers and the tooltip; in a narrow column (wrap), they go below.
 export function InkPair({
   combo,
   reverse,
   compact,
+  wrap,
   className,
 }: {
   combo: string | null;
   reverse?: boolean;
   compact?: boolean;
+  wrap?: boolean;
   className?: string;
 }) {
   const list = (combo ?? "").split("_").filter(isInk);
@@ -55,14 +57,14 @@ export function InkPair({
   return (
     <span
       title={text}
-      className={cn("inline-flex max-w-full min-w-0 items-center gap-1.5 text-xs text-muted", reverse && "flex-row-reverse", className)}
+      className={cn("inline-flex max-w-full min-w-0 items-center gap-1.5 text-xs text-muted", reverse && "flex-row-reverse", wrap && "flex-wrap gap-y-0.5", className)}
     >
       <span className="inline-flex shrink-0">
         {list.map((ink, i) => (
           <InkIcon key={ink} ink={ink} outlined={i > 0} className={cn(i > 0 && "-ml-3")} />
         ))}
       </span>
-      <span className={cn("truncate", compact && "sr-only")}>{text}</span>
+      <span className={cn(!wrap && "truncate", compact && "sr-only")}>{text}</span>
     </span>
   );
 }

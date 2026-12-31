@@ -1,13 +1,21 @@
 import { Armchair, Dices, Video } from "lucide-react";
-import { useState } from "react";
-import { useDuelCommand, useDuelObserverOptions, useDuelOptions, type DuelObserverOption, type DuelSide, type DuelView } from "../../api/duel";
+import {
+  useDuelCommand,
+  useDuelObserverOptions,
+  useDuelOptions,
+  type DuelLineupPlayer,
+  type DuelObserverOption,
+  type DuelSide,
+  type DuelView,
+} from "../../api/duel";
 import { de } from "../../i18n/de";
 import { cn } from "../../lib/cn";
 import { Badge, Button, FormError, Select } from "../../ui";
 import { DialogSwitch, useDialog } from "../admin/useDialog";
 import { RoomPanel } from "../draft/parts";
+import { InkPair } from "../InkPair";
 import { CommandDialog } from "./CommandDialog";
-import { actingSides, can, rosterPlayer, sides, teamField } from "./parts";
+import { actingSides, can, DeckText, rosterPlayer, sides, teamField } from "./parts";
 
 const t = de.duel;
 
@@ -113,7 +121,7 @@ function needsRoll(view: DuelView, side: DuelSide) {
 
 export function Roll({ view }: { view: DuelView }) {
   const send = useDuelCommand(view.matchId);
-  const { rounds, winner } = view.roll;
+  const { rounds } = view.roll;
   const rollers = can(view, "roll") ? actingSides(view).filter((s) => needsRoll(view, s)) : [];
   return (
     <RoomPanel title={t.roll.title} strong={view.phase === "roll"}>
@@ -125,9 +133,8 @@ export function Roll({ view }: { view: DuelView }) {
               <div className="grid grid-cols-2 gap-3">
                 {sides.map((side) => {
                   const value = r[side];
-                  const won = winner === side && i === rounds.length - 1;
                   return (
-                    <div key={side} className={cn("flex min-w-0 flex-col items-center gap-1 rounded-xl border bg-surface-2 p-3 text-center", won ? "border-accent" : "border-border")}>
+                    <div key={side} className="flex min-w-0 flex-col items-center gap-1 rounded-xl border border-border bg-surface-2 p-3 text-center">
                       <span className="max-w-full text-sm break-words">{view.teams[side].name}</span>
                       {value === undefined ? (
                         <span className="text-sm text-muted">{t.roll.waiting}</span>
@@ -143,7 +150,6 @@ export function Roll({ view }: { view: DuelView }) {
           ))}
         </ol>
       )}
-      {winner && <p className="font-medium">{t.roll.winner(view.teams[winner].name)}</p>}
       {rollers.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {rollers.map((side) => (
@@ -161,59 +167,60 @@ export function Roll({ view }: { view: DuelView }) {
 
 type SeatDialog = { seat: { player: number; name: string; table: number; side: DuelSide } };
 
+const seatNos = [1, 2, 3, 4];
+
 export function Seating({ view }: { view: DuelView }) {
   const next = view.nextSeat;
   const mine = next !== null && can(view, "seat") && actingSides(view).includes(next.side);
   const options = useDuelOptions(view.matchId, mine);
   const dialog = useDialog<SeatDialog>();
-  const [pick, setPick] = useState("");
-  const seated = (side: DuelSide) => new Set(view.tables.filter((tb) => tb.no <= 4).map((tb) => tb[side].player?.slug));
-  const free = next ? (view.lineups[next.side].players ?? []).filter((p) => !seated(next.side).has(p.player.slug)) : [];
-  const choices = next ? free.flatMap((p) => rosterPlayer(options.data, next.side, p.player.slug) ?? []) : [];
-  const picked = choices.find((p) => String(p.id) === pick);
+  const free = (side: DuelSide) => {
+    const seated = new Set(view.tables.filter((tb) => tb.no <= 4).map((tb) => tb[side].player?.slug));
+    return view.lineups[side].players?.filter((p) => !seated.has(p.player.slug));
+  };
   return (
     <RoomPanel title={t.seating.title} strong>
-      <p className="text-sm text-muted">{t.seating.order}</p>
-      <ol className="grid gap-2 sm:grid-cols-2">
-        {[1, 2, 3, 4].map((no) => {
-          const table = view.tables.find((tb) => tb.no === no);
-          return (
-            <li key={no} className="flex min-w-0 flex-col gap-1 rounded-xl border border-border bg-surface-2 p-3 text-sm">
-              <span className="label-caps text-muted">{tableLabel(no)}</span>
-              {sides.map((side) => (
-                <span key={side} className="flex items-center justify-between gap-2">
-                  <span className="min-w-0 truncate text-muted">{view.teams[side].name}</span>
-                  <span className={cn("min-w-0 truncate", !table?.[side].player && "text-muted italic")}>
-                    {table?.[side].player?.name ?? t.seating.open}
-                    {table?.blind === side && <Badge className="ml-1">{t.tables.blind}</Badge>}
-                  </span>
-                </span>
-              ))}
-            </li>
-          );
-        })}
-      </ol>
       {next && (
-        <p role="status" className="font-medium">
+        <p role="status" className={cn("rounded-xl border bg-surface-2 px-3 py-2 font-medium", mine ? "border-accent" : "border-border")}>
           {mine && view.viewer.side ? t.seating.yourTurn(next.table, next.blind) : t.seating.turn(view.teams[next.side].name, next.table, next.blind)}
         </p>
       )}
-      {mine && next && (
-        <div className="flex flex-wrap items-end gap-3">
-          <Select
-            label={t.seating.pick}
-            placeholder={t.lineup.pickPlayer}
-            value={pick}
-            onValueChange={setPick}
-            options={choices.map((p) => ({ value: String(p.id), label: p.name }))}
-          />
-          <Button disabled={!picked} onClick={() => picked && dialog.open("seat", { player: picked.id, name: picked.name, table: next.table, side: next.side })}>
-            <Armchair />
-            {t.seating.seat}
-          </Button>
-        </div>
-      )}
-      {mine && free.length === 2 && <p className="text-sm text-muted">{t.seating.lastAuto}</p>}
+      <SeatingTable view={view} />
+      <div className="grid gap-3 empty:hidden sm:grid-cols-2">
+        {sides.map((side) => {
+          const players = free(side);
+          if (!players?.length) return null;
+          const picking = mine && next.side === side;
+          return (
+            <section
+              key={side}
+              aria-label={t.seating.freeOf(view.teams[side].name)}
+              className={cn("flex min-w-0 flex-col gap-2 rounded-xl border bg-surface-2 p-3 [--gem-gap:var(--surface-2)]", picking ? "border-accent" : "border-border")}
+            >
+              <h4 className="text-sm">
+                <span className="font-medium break-words">{view.teams[side].name}</span> <span className="text-muted">· {t.seating.free}</span>
+              </h4>
+              <ul className="flex flex-col divide-y divide-border">
+                {players.map((p) => (
+                  <FreePlayer
+                    key={p.player.slug}
+                    player={p}
+                    table={next?.table}
+                    id={picking ? rosterPlayer(options.data, side, p.player.slug)?.id : undefined}
+                    onSeat={(player, table) => dialog.open("seat", { player, name: p.player.name, table, side })}
+                  />
+                ))}
+              </ul>
+              {picking && players.length === 2 && <p className="text-sm text-muted">{t.seating.lastAuto}</p>}
+              {picking && options.isError && <FormError>{t.lineup.noOptions}</FormError>}
+            </section>
+          );
+        })}
+      </div>
+      <p className="text-sm text-muted">
+        {view.roll.winner && `${t.roll.winner(view.teams[view.roll.winner].name)} `}
+        {t.seating.order}
+      </p>
       <DialogSwitch
         dialog={dialog}
         views={{
@@ -224,14 +231,101 @@ export function Seating({ view }: { view: DuelView }) {
               title={t.seating.seatTitle(s.name, s.table)}
               description={t.seating.seatHint}
               action={t.seating.seat}
-              onDone={() => {
-                setPick("");
-                dialog.close();
-              }}
+              onDone={dialog.close}
             />
           ),
         }}
       />
     </RoomPanel>
+  );
+}
+
+function FreePlayer({ player, table, id, onSeat }: { player: DuelLineupPlayer; table?: number; id?: number; onSeat: (id: number, table: number) => void }) {
+  const { name } = player.player;
+  return (
+    <li className="flex flex-col gap-1 py-2 first:pt-0 last:pb-0">
+      <div className="flex items-center justify-between gap-3">
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="font-medium break-words">{name}</span>
+          <InkPair combo={player.ink.toLowerCase()} />
+        </span>
+        {id !== undefined && table !== undefined && (
+          <Button size="sm" aria-label={t.seating.seatFor(name, table)} onClick={() => onSeat(id, table)}>
+            <Armchair />
+            {t.seating.seat}
+          </Button>
+        )}
+      </div>
+      {player.list && <DeckText list={player.list} />}
+    </li>
+  );
+}
+
+function SeatingTable({ view }: { view: DuelView }) {
+  const roll = view.roll.rounds.at(-1);
+  return (
+    <div className="-mx-1 sm:-mx-2">
+      <table aria-label={t.seating.title} className="w-full table-fixed border-separate border-spacing-x-1 border-spacing-y-1.5 sm:border-spacing-x-2">
+        <thead>
+          <tr className="text-left align-bottom text-xs sm:text-sm">
+            <th scope="col" className="w-12 sm:w-20">
+              <span className="sr-only">{t.seating.table}</span>
+            </th>
+            {sides.map((side) => (
+              <th key={side} scope="col" className="px-2 font-medium break-words sm:px-3">
+                {view.teams[side].name}
+                {view.teamA && (
+                  <span className="block text-xs font-normal text-muted">
+                    {view.teamA === side ? t.seating.teamA : t.seating.teamB}
+                    {roll?.[side] !== undefined && ` · ${t.seating.rolled(roll[side])}`}
+                  </span>
+                )}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {seatNos.map((no) => (
+            <tr key={no} className="h-18 align-top">
+              <th scope="row" className="pt-2 text-left font-normal">
+                <span className="block text-sm font-medium">{tableLabel(no)}</span>
+                <span className="block text-xs text-muted">{t.seating.round(no <= 2 ? 1 : 2)}</span>
+              </th>
+              {sides.map((side) => (
+                <SeatCell key={side} view={view} no={no} side={side} />
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function SeatCell({ view, no, side }: { view: DuelView; no: number; side: DuelSide }) {
+  const table = view.tables.find((tb) => tb.no === no);
+  const seat = table?.[side];
+  const next = view.nextSeat?.table === no && view.nextSeat.side === side;
+  return (
+    <td
+      className={cn(
+        "rounded-xl border px-2 py-2 [--gem-gap:var(--surface-2)] sm:px-3",
+        seat?.player || next ? "bg-surface-2" : "border-dashed",
+        next ? "border-accent" : "border-border",
+      )}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+        {seat?.player ? (
+          <span className="flex max-w-full min-w-0 flex-col items-start gap-1">
+            <span className="max-w-full text-sm font-medium break-words sm:text-base">{seat.player.name}</span>
+            {seat.ink && <InkPair combo={seat.ink.toLowerCase()} wrap />}
+            {seat.list && <DeckText list={seat.list} />}
+          </span>
+        ) : (
+          <span className={cn("text-sm", next ? "font-medium" : "text-muted")}>{next ? t.seating.onTurn : t.seating.open}</span>
+        )}
+        {table?.blind === side && <Badge className="border border-border">{t.seating.starts}</Badge>}
+      </div>
+    </td>
   );
 }

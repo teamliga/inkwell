@@ -136,7 +136,7 @@ test("a spectator before the reveal sees who has submitted, but no players, acti
   const lineups = await screen.findByRole("region", { name: "Aufstellungen" });
   expect(within(lineups).getByText("Eingereicht")).toBeInTheDocument();
   expect(within(lineups).getByText("Noch nicht eingereicht")).toBeInTheDocument();
-  expect(within(lineups).getAllByText(/werden 30 Minuten vor Beginn aufgedeckt/)).toHaveLength(2);
+  expect(within(lineups).getAllByText(/Zuschauer sehen Spieler und Farben Tisch für Tisch/)).toHaveLength(2);
   expect(screen.getByRole("timer")).toHaveTextContent("Aufstellung schließt in");
   expect(screen.getByRole("list", { name: "Ablauf" }).querySelector("[aria-current=step]")).toHaveTextContent("Aufstellung");
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
@@ -256,8 +256,7 @@ test("the team on turn seats a player after confirming; the other team waits", a
   const user = userEvent.setup();
   const { unmount } = renderWithProviders(<DuelRoom matchId={7} />);
   expect(await screen.findByRole("status")).toHaveTextContent("Ihr setzt an Tisch 1 – blind");
-  await pick(user, "Spieler", "Cem Cay");
-  await user.click(screen.getByRole("button", { name: "Setzen" }));
+  await user.click(await screen.findByRole("button", { name: "Cem Cay an Tisch 1 setzen" }));
   const dialog = await screen.findByRole("dialog", { name: "Cem Cay an Tisch 1 setzen?" });
   await user.click(within(dialog).getByRole("button", { name: "Setzen" }));
   await waitFor(() => expect(posts(calls)).toEqual([{ type: "seat", player: 12 }]));
@@ -266,7 +265,89 @@ test("the team on turn seats a player after confirming; the other team waits", a
   stub({ "GET /api/duel/7": seating("b") });
   renderWithProviders(<DuelRoom matchId={7} />);
   expect(await screen.findByRole("status")).toHaveTextContent("Glimmer Gang setzt an Tisch 1 (blind).");
-  expect(screen.queryByRole("button", { name: "Setzen" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /setzen$/ })).not.toBeInTheDocument();
+});
+
+test("the seating table shows each seated player with their inks, and who is still free", async () => {
+  const open = { player: null };
+  const seating = view({
+    phase: "seating",
+    roll: { rounds: [{ a: 15, b: 3 }], winner: "a" },
+    teamA: "a",
+    nextSeat: { table: 2, side: "a", blind: false },
+    lineups: { a: { submitted: true, players: lineupPlayers(namesA, true) }, b: { submitted: true, players: lineupPlayers(namesB, false) } },
+    tables: [table(1), table(2, { a: open }), table(3, { a: open, b: open }), table(4, { a: open, b: open })],
+  });
+  stub({ "GET /api/duel/7": { ...seating, viewer: { role: "team", side: "b", can: [] } } });
+  const { unmount } = renderWithProviders(<DuelRoom matchId={7} />);
+  const row = async (no: number) => within(within(await screen.findByRole("table", { name: "Sitzordnung" })).getByRole("row", { name: new RegExp(`^Tisch ${no}`) }));
+  const [glimmer, funken] = (await row(1)).getAllByRole("cell");
+  expect(glimmer).toHaveTextContent(namesA[0]);
+  expect(glimmer).toHaveTextContent("Bernstein · Stahl");
+  expect(glimmer).toHaveTextContent("beginnt");
+  expect(funken).toHaveTextContent(namesB[0]);
+  expect(funken).toHaveTextContent("Rubin · Saphir");
+  expect(screen.getByRole("columnheader", { name: /^Glimmer Gang.*Team A · Wurf 15$/ })).toBeInTheDocument();
+  expect(screen.getByRole("columnheader", { name: /^Funkenflug.*Team B · Wurf 3$/ })).toBeInTheDocument();
+  expect((await row(2)).getAllByRole("cell")[0]).toHaveTextContent("Setzt jetzt");
+  const free = within(screen.getByRole("region", { name: "Noch nicht gesetzt: Glimmer Gang" }));
+  expect(free.getAllByRole("listitem")).toHaveLength(3);
+  expect(free.queryByText(namesA[0])).not.toBeInTheDocument();
+  unmount();
+
+  stub({ "GET /api/duel/7": { ...seating, lineups: { a: { submitted: true, players: null }, b: { submitted: true, players: null } } } });
+  renderWithProviders(<DuelRoom matchId={7} />);
+  expect((await row(1)).getByText("Bernstein · Stahl")).toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: /^Noch nicht gesetzt/ })).not.toBeInTheDocument();
+});
+
+test("an admin seats for the side on turn only, and hears when the rosters can't be loaded", async () => {
+  const seating = view({
+    phase: "seating",
+    teamA: "a",
+    roll: { rounds: [{ a: 15, b: 3 }], winner: "a" },
+    nextSeat: { table: 1, side: "a", blind: true },
+    viewer: { role: "admin", side: null, can: ["seat"] },
+    lineups: { a: { submitted: true, players: lineupPlayers(namesA, true) }, b: { submitted: true, players: lineupPlayers(namesB, true) } },
+    tables: [1, 2, 3, 4].map((no) => table(no, { a: { player: null }, b: { player: null } })),
+  });
+  const calls = stub({ "GET /api/duel/7": seating, "GET /api/duel/7/options": options, "POST /api/duel/7": { ...seating, seq: 9 } });
+  const user = userEvent.setup();
+  const { unmount } = renderWithProviders(<DuelRoom matchId={7} />);
+  await user.click(await screen.findByRole("button", { name: "Cem Cay an Tisch 1 setzen" }));
+  expect(within(screen.getByRole("region", { name: "Noch nicht gesetzt: Funkenflug", hidden: true })).queryByRole("button", { hidden: true })).not.toBeInTheDocument();
+  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Setzen" }));
+  await waitFor(() => expect(posts(calls)).toEqual([{ type: "seat", team: "a", player: 12 }]));
+  unmount();
+
+  stub({ "GET /api/duel/7": seating });
+  renderWithProviders(<DuelRoom matchId={7} />);
+  expect(await screen.findByText("Der Kader konnte nicht geladen werden.")).toBeInTheDocument();
+});
+
+test("the tables show the score, and the observers move below them once one has started", async () => {
+  const playing = (tables: DuelTable[]) =>
+    view({ phase: "playing", viewer: { role: "team", side: "a", can: ["observer"] }, tables, result: result({ matchesA: 1, matchesB: 0 }) });
+  const headings = () => screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
+  stub({ "GET /api/duel/7": playing([1, 2, 3, 4].map((no) => table(no))), "GET /api/duel/7/observers": { a: [], b: [] } });
+  const { unmount } = renderWithProviders(<DuelRoom matchId={7} />);
+  const first = await screen.findByRole("group", { name: "Tisch 1" });
+  expect(first).toHaveTextContent("gegen");
+  expect(headings().indexOf("Beobachter")).toBeLessThan(headings().indexOf("Tische"));
+  unmount();
+
+  const games = [{ no: 1, onPlay: "a" as const, winner: "b" as const }];
+  stub({ "GET /api/duel/7": playing([running(1, { games, score: { a: 0, b: 1 } }), table(2), table(3), table(4)]), "GET /api/duel/7/observers": { a: [], b: [] } });
+  renderWithProviders(<DuelRoom matchId={7} />);
+  expect(await screen.findByRole("group", { name: "Tisch 1" })).toHaveTextContent("Spielstand 0:1");
+  expect(screen.getByRole("region", { name: "Tische" })).toHaveTextContent("Matches1:0");
+  expect(headings().indexOf("Beobachter")).toBeGreaterThan(headings().indexOf("Tische"));
+});
+
+test("before the reveal a team reads when the other lineup opens", async () => {
+  stub({ "GET /api/duel/7": view({ viewer: { role: "team", side: "a", can: [] }, lineups: { a: { submitted: true, players: lineupPlayers(namesA, true) }, b: { submitted: true, players: null } } }) });
+  renderWithProviders(<DuelRoom matchId={7} />);
+  expect(await screen.findByText("Spieler und Farben werden 30 Minuten vor Beginn aufgedeckt.")).toBeInTheDocument();
 });
 
 test("tables 1 and 2 run side by side and table 3 waits for round 1", async () => {
