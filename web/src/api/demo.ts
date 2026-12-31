@@ -18,10 +18,11 @@ export type Demo = {
 
 const demoKey = ["demo"] as const;
 
-export function useDemo() {
+export function useDemo(enabled = true) {
   return useQuery({
     queryKey: demoKey,
     queryFn: ({ signal }) => getJSON<Demo>("/api/public/demo", signal),
+    enabled,
     refetchInterval: (query) => (query.state.data?.resetting ? 1500 : 15_000),
   });
 }
@@ -36,8 +37,8 @@ export function useResetDemo() {
 
 // useDemoReload loads the page anew once a reset is through: nothing read
 // before it holds, down to the event numbers of an open match room.
-export function useDemoReload() {
-  const builtAt = useDemo().data?.builtAt;
+export function useDemoReload(enabled: boolean) {
+  const builtAt = useDemo(enabled).data?.builtAt;
   const first = useRef<string>(undefined);
   useEffect(() => {
     if (builtAt === undefined) return;

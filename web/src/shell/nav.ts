@@ -127,7 +127,7 @@ export type SiteContent = {
   demoLogins?: DemoLogin[];
 };
 
-export type DemoLogin = { name: string; email: string; password: string; group?: string };
+export type DemoLogin = { name: string; email: string; password: string; group?: string; team?: string };
 
 // Pages that carry more than their text: Mitmachen has the contact form.
 const alwaysShown: readonly PageSlug[] = ["mitmachen"];

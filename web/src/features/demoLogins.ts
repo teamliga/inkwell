@@ -1,27 +1,33 @@
 import { useMutation } from "@tanstack/react-query";
-import { dashboards, isDashboard, mayOpen, type MeResponse } from "../api/auth";
+import { dashboards, isDashboard, mayOpen, useMe, type MeResponse } from "../api/auth";
 import { postJSON } from "../api/client";
 import { useSite } from "../api/content";
 import type { DemoLogin } from "../shell/nav";
 
-// The test group picked last, so the menus offer its accounts.
-const groupKey = "inkwell-demo-group";
-export const demoGroup = {
-  get() {
-    try {
-      return localStorage.getItem(groupKey);
-    } catch {
-      return null;
-    }
-  },
-  set(name: string) {
-    try {
-      localStorage.setItem(groupKey, name);
-    } catch {
-      // Without storage the first group is offered.
-    }
-  },
-};
+function remembered(key: string) {
+  return {
+    get() {
+      try {
+        return localStorage.getItem(key);
+      } catch {
+        return null;
+      }
+    },
+    set(value: string) {
+      try {
+        localStorage.setItem(key, value);
+      } catch {
+        // Without storage nothing is remembered.
+      }
+    },
+  };
+}
+
+// The test group picked last, so the switcher offers its accounts.
+export const demoGroup = remembered("inkwell-demo-group");
+
+// The account switched away from last, offered for the way back.
+export const demoPrevious = remembered("inkwell-demo-previous");
 
 export const demoAccountName = (l: DemoLogin) => (l.group ? l.name.replace(`${l.group} · `, "") : l.name);
 
@@ -38,12 +44,15 @@ type LoginOptions = { onError?: (e: Error) => void; to?: string };
 // account's own.
 export function useDemoLogins(to?: string) {
   const logins = useSite().data?.demoLogins ?? [];
+  const from = useMe().account?.email;
   const { mutate, isPending, error } = useMutation({
-    mutationFn: ({ email, password }: DemoLogin & { to?: string }) => postJSON<MeResponse>("/api/auth/login", { email, password }),
+    mutationFn: ({ email, password }: DemoLogin & { to?: string; from?: string }) => postJSON<MeResponse>("/api/auth/login", { email, password }),
     // A real page load, so that nothing of the last account is left: cached
     // answers, open forms, the live connection of a draft room.
     onSuccess: ({ account }, login) => {
       if (login.group) demoGroup.set(login.group);
+      const before = logins.find((l) => l.email === login.from);
+      if (before && before.email !== login.email) demoPrevious.set(before.email);
       const to = login.to;
       const { pathname } = window.location;
       if (!to && pathname !== "/login" && !isDashboard(pathname)) return window.location.reload();
@@ -54,7 +63,7 @@ export function useDemoLogins(to?: string) {
   });
   return {
     logins,
-    login: (l: DemoLogin, o: LoginOptions = {}) => mutate({ ...l, to: o.to ?? to }, { onError: o.onError }),
+    login: (l: DemoLogin, o: LoginOptions = {}) => mutate({ ...l, to: o.to ?? to, from }, { onError: o.onError }),
     isPending,
     error,
   };

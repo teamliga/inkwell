@@ -1,6 +1,15 @@
 export const demo = {
   title: "Testplan",
   bar: "Testseite mit erfundenen Daten",
+  account: {
+    signedIn: "Angemeldet als",
+    loggedOut: "Nicht angemeldet",
+    pick: "Demo-Konto wählen",
+    change: "Demo-Konto wechseln, angemeldet als",
+    switchTo: "Wechseln zu",
+    loginAs: "Anmelden als",
+    otherGroups: "Andere Testgruppe",
+  },
   intro:
     "Hier liegt für jeden Schritt der Saison 4 ein vorbereitetes Duell. Nehmt euch zu zweit oder allein eine Testgruppe: Jede hat eigene Teams, Judges und Streamer, sodass ihr euch nicht in die Quere kommt. Ein Klick auf ein Konto meldet dich an und öffnet den Schritt.",
   shared: "Tabellen, Liga-Orga und das Zurücksetzen teilen sich alle Gruppen.",
