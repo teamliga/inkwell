@@ -8,7 +8,7 @@ import { duration } from "../draft/DraftRoom";
 import { RoomPanel } from "../draft/parts";
 import { InkPair } from "../InkPair";
 import { CommandDialog } from "./CommandDialog";
-import { actingSides, can, other, sides, teamField, useServerNow } from "./parts";
+import { actingSides, can, DeckText, other, sides, teamField, useServerNow } from "./parts";
 
 const t = de.duel.tables;
 
@@ -26,7 +26,20 @@ export function DuelTables({ view }: { view: DuelView }) {
   const now = useServerNow(view.serverNow);
   const rounds = [1, 2, 3].map((round) => ({ round, tables: view.tables.filter((tb) => tb.round === round) })).filter((r) => r.tables.length > 0);
   return (
-    <RoomPanel title={t.title} strong={view.phase === "playing" || view.phase === "decider"}>
+    <RoomPanel
+      title={t.title}
+      strong={view.phase === "playing" || view.phase === "decider"}
+      aside={
+        view.result && (
+          <p className="flex items-baseline gap-2">
+            <span className="text-sm text-muted">{de.duel.result.matches}</span>
+            <span className="font-display text-2xl font-semibold tabular-nums">
+              {view.result.matchesA}:{view.result.matchesB}
+            </span>
+          </p>
+        )
+      }
+    >
       {rounds.map(({ round, tables }) => (
         <section key={round} aria-label={t.round(round)} className="flex flex-col gap-2">
           <h4 className="label-caps text-muted">{t.round(round)}</h4>
@@ -104,19 +117,14 @@ function SideInfo({ view, table, side }: { view: DuelView; table: DuelTable; sid
         {table.blind === side && <Badge className="mx-1 align-middle">{t.blind}</Badge>}
       </span>
       <span className="max-w-full truncate text-xs text-muted">{view.teams[side].name}</span>
-      {s.ink && <InkPair combo={s.ink.toLowerCase()} reverse={right} />}
+      {s.ink && <InkPair combo={s.ink.toLowerCase()} reverse={right} wrap />}
       {s.observer !== undefined && (
-        <span className="max-w-full truncate text-xs text-muted">
+        <span className="max-w-full text-xs break-words text-muted">
           {t.observer}: {s.observer?.name ?? t.noObserver}
           {s.observer?.lapsed && ` (${t.observerLapsed})`}
         </span>
       )}
-      {s.list && (
-        <details className="max-w-full text-xs">
-          <summary className="cursor-pointer text-link">{de.duel.lineup.showList}</summary>
-          <pre className="mt-1 max-h-60 overflow-auto rounded-lg bg-surface-2 p-2 text-left whitespace-pre-wrap">{s.list}</pre>
-        </details>
-      )}
+      {s.list && <DeckText list={s.list} className="bg-surface-2" />}
     </div>
   );
 }
@@ -170,8 +178,16 @@ function TableCard({ view, table, now, dialog }: { view: DuelView; table: DuelTa
           <span className={cn("label-caps", table.no > 4 ? "text-ink-amethyst" : "text-muted")}>{label}</span>
           <Status view={view} table={table} now={now} />
         </div>
-        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-3">
           <SideInfo view={view} table={table} side="a" />
+          {table.startedAt || table.conceded ? (
+            <p className="font-display text-2xl leading-none font-semibold tabular-nums">
+              <span className="sr-only">{t.gameScore} </span>
+              {table.score.a}:{table.score.b}
+            </p>
+          ) : (
+            <span className="text-sm text-muted">{t.versus}</span>
+          )}
           <SideInfo view={view} table={table} side="b" />
         </div>
         {table.games.length > 0 && (

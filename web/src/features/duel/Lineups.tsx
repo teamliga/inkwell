@@ -6,7 +6,7 @@ import { Badge, Button, FormError, Select } from "../../ui";
 import { onSubmit } from "../AuthCard";
 import { RoomPanel } from "../draft/parts";
 import { InkPair, inkLabel } from "../InkPair";
-import { actingSides, can, rosterPlayer, sides, teamField } from "./parts";
+import { actingSides, can, DeckText, rosterPlayer, sides, teamField } from "./parts";
 
 const t = de.duel.lineup;
 
@@ -48,7 +48,7 @@ function TeamLineup({ view, side }: { view: DuelView; side: DuelSide }) {
           ))}
         </ol>
       ) : (
-        <p className="text-sm text-muted">{t.hidden}</p>
+        view.phase !== "published" && <p className="text-sm text-muted">{view.viewer.role === "spectator" ? t.hiddenSpectator : t.hidden}</p>
       )}
     </section>
   );
@@ -67,12 +67,7 @@ function LineupRow({ player }: { player: DuelLineupPlayer }) {
           <span className="text-xs text-muted">{t.notAttestedHint}</span>
         </div>
       )}
-      {player.list && (
-        <details className="text-xs">
-          <summary className="cursor-pointer text-link">{t.showList}</summary>
-          <pre className="mt-1 max-h-60 overflow-auto rounded-lg bg-surface p-2 whitespace-pre-wrap">{player.list}</pre>
-        </details>
-      )}
+      {player.list && <DeckText list={player.list} />}
     </li>
   );
 }
