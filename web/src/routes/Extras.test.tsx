@@ -81,7 +81,7 @@ const ranking = (set: number | null): SetChampsRanking => ({
 });
 
 test("/set-champs/ergebnisse shows decided events with their top 8 and searches players", async () => {
-  stubAPI({ "/api/set-champs/events": events });
+  stubAPI({ "/api/set-champs/events": events, "/api/public/site": fullSite });
   const user = userEvent.setup();
   render("/set-champs/ergebnisse");
   expect(await screen.findByRole("heading", { level: 1, name: "Set Champs: Ergebnisse" })).toBeInTheDocument();
@@ -94,7 +94,7 @@ test("/set-champs/ergebnisse shows decided events with their top 8 and searches 
 });
 
 test("/set-champs/rangliste asks for the set in ?set= and lists points per player", async () => {
-  const fetch = stubAPI({ "/api/set-champs/ranking?set=10": ranking(10) });
+  const fetch = stubAPI({ "/api/set-champs/ranking?set=10": ranking(10), "/api/public/site": fullSite });
   render("/set-champs/rangliste?set=10");
   const ada = (await screen.findByText("Ada Sieg")).closest("tr")!;
   expect(within(ada).getAllByRole("cell")[0]).toHaveTextContent("1.");
@@ -243,6 +243,25 @@ test("/r without a valid token says so", async () => {
   fakeAPI({ "POST /api/recruit": () => [404, { error: { code: "not_found", message: "Gibt es nicht" } }] });
   render("/r#alt");
   expect(await screen.findByRole("heading", { level: 1, name: "Dieser Link gilt nicht (mehr)." })).toBeInTheDocument();
+});
+
+test("the Set Champs pages are the 404 page while the server has the area off", async () => {
+  for (const site of [{ ...fullSite, features: { setChamps: false } }, { pages: [], areas: {} }]) {
+    const fetch = stubAPI({ "/api/set-champs/events": events, "/api/set-champs/ranking": ranking(null), "/api/public/site": site });
+    for (const path of ["/set-champs", "/set-champs/ergebnisse", "/set-champs/rangliste"]) {
+      const { unmount } = render(path);
+      expect(await screen.findByRole("heading", { level: 1, name: "Seite nicht gefunden" })).toBeInTheDocument();
+      unmount();
+    }
+    expect(fetch.mock.calls.some((c) => String(c[0]).startsWith("/api/set-champs"))).toBe(false);
+  }
+});
+
+test("without an answer about the site, a Set Champs page shows its own error instead of a 404", async () => {
+  stubAPI({});
+  render("/set-champs/ergebnisse");
+  expect(await screen.findByRole("heading", { level: 1, name: "Set Champs: Ergebnisse" }, { timeout: 5000 })).toBeInTheDocument();
+  expect(screen.queryByText("Seite nicht gefunden")).not.toBeInTheDocument();
 });
 
 test("the nav has Turniere with the Set Champs pages, and the footer links Sponsoren", async () => {

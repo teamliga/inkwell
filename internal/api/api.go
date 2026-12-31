@@ -47,6 +47,9 @@ type API struct {
 	demoLogins bool
 	// The Season 4 demo; nil wherever SEED isn't season-4.
 	demo *demo.Keeper
+	// Off unless SET_CHAMPS=on: the results are typed in by hand, and the
+	// area stays closed until an import keeps them complete.
+	setChamps bool
 }
 
 // New serves /api/ and /calendar.ics; publicURL is the site's base URL for links
@@ -113,15 +116,22 @@ func New(s *store.Store, publicURL string) *API {
 	a.mux.Handle("POST /api/public/view", a.mutation(a.view))
 	a.mux.Handle("POST /api/public/contact", a.mutationUpTo(contactBodyLimit, a.contact))
 	a.mux.Handle("GET /calendar.ics", a.cached(handlerFunc(a.calendar)))
-	a.mux.Handle("GET /api/", handlerFunc(func(w http.ResponseWriter, r *http.Request) error {
-		return NotFound("Unbekannter API-Pfad")
-	}))
+	a.mux.Handle("GET /api/", handlerFunc(unknownPath))
 	return a
+}
+
+func unknownPath(http.ResponseWriter, *http.Request) error {
+	return NotFound("Unbekannter API-Pfad")
 }
 
 // WithClock replaces time.Now for the API (the e2e build's fixed clock).
 func (a *API) WithClock(now func() time.Time) *API {
 	a.now = now
+	return a
+}
+
+func (a *API) WithSetChamps() *API {
+	a.setChamps = true
 	return a
 }
 
