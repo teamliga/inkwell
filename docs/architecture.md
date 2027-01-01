@@ -289,7 +289,7 @@ How each was built is in the git history.
 - **Privacy in what's built:**
   - Page views store no cookies, ids, addresses or user agents, and never token paths. The beacon counts only known pages, at most 500 paths a day, pruned after 400 days.
   - Contact messages are kept 180 days after handling, two years at most. Admins get a notice mail without the sender's data.
-  - The audit log names a warning's player by id. It is pruned nightly (2026-12-22): logins and failed logins, which hold an email and an IP address, after 90 days, everything else after three years, except `tournament.rating_season`, which the app reads.
+  - The audit log names a warning's player by id. It is pruned nightly (2026-12-22): logins and failed logins, the latter with the email tried and the IP address, after 90 days, everything else after three years, except `tournament.rating_season`, which the app reads.
   - An account is erased in place (`Store.EraseAccount`, migration 038): SQLite would give a deleted row's id to a later account. Everyone with an account can download their data (`/api/auth/export`). A streamer's profile row stays too, with `erased_keys` (hashes), which the importer checks; deleting that row would let the next import create the streamer again.
   - A team's shipping and billing address (`team_addresses`) stay until a manager deletes them or the team is deleted; unlike kit and contest addresses they are needed every season, so nothing prunes them. The audit log records that one was saved, viewed or deleted, never its content.
 - **Optional areas and integrations:**
