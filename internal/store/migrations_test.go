@@ -2,13 +2,23 @@ package store
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
+	"slices"
 	"testing"
+	"time"
 )
 
 // openMigratedFrom fills a database that has only the first n migrations with
 // seed, then opens it, which runs the rest.
 func openMigratedFrom(t *testing.T, n int, seed string) *Store {
+	t.Helper()
+	s := open(t, migratedFile(t, n, seed))
+	t.Cleanup(func() { s.Close() })
+	return s
+}
+
+func migratedFile(t *testing.T, n int, seed string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "test.db")
 	files, err := migrations.ReadDir("migrations")
@@ -21,11 +31,11 @@ func openMigratedFrom(t *testing.T, n int, seed string) *Store {
 		t.Fatal(err)
 	}
 	for _, f := range files[:n] {
-		sql, err := migrations.ReadFile("migrations/" + f.Name())
+		body, err := migrations.ReadFile("migrations/" + f.Name())
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := db.Exec(string(sql)); err != nil {
+		if _, err := db.Exec(string(body)); err != nil {
 			t.Fatalf("%s: %v", f.Name(), err)
 		}
 	}
@@ -33,10 +43,7 @@ func openMigratedFrom(t *testing.T, n int, seed string) *Store {
 		t.Fatal(err)
 	}
 	db.Close()
-
-	s := open(t, path)
-	t.Cleanup(func() { s.Close() })
-	return s
+	return path
 }
 
 func TestSeasonCountryMigrationCopiesTheTeams(t *testing.T) {
@@ -82,5 +89,116 @@ func TestCommunityMigrationDropsItsTablesAndKeepsTheCalendar(t *testing.T) {
 	}
 	if got := rows(t, s, "SELECT id, name FROM players"); got != "1 Mira" {
 		t.Errorf("players after the migration: %q", got)
+	}
+}
+
+func TestADatabaseIsCopiedBeforeItIsMigrated(t *testing.T) {
+	files, err := migrations.ReadDir("migrations")
+	if err != nil {
+		t.Fatal(err)
+	}
+	last := len(files)
+	backups := filepath.Join(t.TempDir(), "backups")
+	migrate := func(path string) {
+		t.Helper()
+		s, err := Open(path, BackupBeforeMigrating(backups))
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.Close()
+	}
+	copies := func() []string {
+		names := []string{}
+		entries, _ := os.ReadDir(backups)
+		for _, e := range entries {
+			names = append(names, e.Name())
+		}
+		return names
+	}
+	copied := func(name string) (version int, step string) {
+		t.Helper()
+		db := rawDB(t, filepath.Join(backups, name))
+		defer db.Close()
+		if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.QueryRow("SELECT value FROM meta WHERE key = 'step'").Scan(&step); err != nil {
+			t.Fatal(err)
+		}
+		return version, step
+	}
+
+	fresh := filepath.Join(t.TempDir(), "fresh.db")
+	migrate(fresh)
+	migrate(fresh)
+	if got := copies(); len(got) != 0 {
+		t.Fatalf("a new database, or one with nothing pending, was copied: %v", got)
+	}
+
+	migrate(migratedFile(t, last-2, "INSERT INTO meta (key, value) VALUES ('step', 'two behind')"))
+	migrate(migratedFile(t, last-1, "INSERT INTO meta (key, value) VALUES ('step', 'one behind')"))
+	name := fmt.Sprintf("before-migration-%03d.db", last)
+	if got, want := copies(), []string{fmt.Sprintf("before-migration-%03d.db", last-1), name}; !slices.Equal(got, want) {
+		t.Fatalf("copies = %v, want %v", got, want)
+	}
+	if version, step := copied(name); version != last-1 || step != "one behind" {
+		t.Errorf("the copy has schema %d and step %q, want the state before the migration", version, step)
+	}
+
+	migrate(migratedFile(t, last-1, "INSERT INTO meta (key, value) VALUES ('step', 'after a rollback')"))
+	if _, step := copied(name); step != "after a rollback" {
+		t.Errorf("the copy still holds %q: an older copy of the same name was kept", step)
+	}
+
+	if err := os.WriteFile(filepath.Join(backups, "blocked"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	path := migratedFile(t, last-1, "SELECT 1")
+	if s, err := Open(path, BackupBeforeMigrating(filepath.Join(backups, "blocked"))); err == nil {
+		s.Close()
+		t.Error("a database was migrated although it could not be copied first")
+	}
+	var version int
+	if err := rawDB(t, path).QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != last-1 {
+		t.Errorf("schema %d (%v) after a refused migration, want %d", version, err, last-1)
+	}
+}
+
+func TestOldMigrationCopiesAreRemovedAndNothingElse(t *testing.T) {
+	dir := t.TempDir()
+	cutoff := time.Date(2027, 1, 15, 3, 0, 0, 0, time.UTC)
+	files := map[string]time.Time{
+		"before-migration-047.db":          cutoff.Add(-time.Hour),
+		".partial-before-migration-046.db": cutoff.Add(-time.Hour),
+		"before-migration-048.db":          cutoff.Add(time.Hour),
+		".partial-before-migration-048.db": cutoff.Add(time.Hour),
+		"before-migration-048.db.bak":      cutoff.Add(-time.Hour),
+		"inkwell-20270101T030000Z.db":      cutoff.Add(-time.Hour),
+		"notes.txt":                        cutoff.Add(-time.Hour),
+	}
+	for name, at := range files {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(path, at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Mkdir(filepath.Join(dir, "before-migration-001.db"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	removed, err := RemoveMigrationBackups(dir, cutoff)
+	if err != nil || removed != 2 {
+		t.Fatalf("removed %d, %v", removed, err)
+	}
+	entries, _ := os.ReadDir(dir)
+	var left []string
+	for _, e := range entries {
+		left = append(left, e.Name())
+	}
+	want := []string{".partial-before-migration-048.db", "before-migration-001.db", "before-migration-048.db", "before-migration-048.db.bak", "inkwell-20270101T030000Z.db", "notes.txt"}
+	if !slices.Equal(left, want) {
+		t.Fatalf("left %v, want %v", left, want)
 	}
 }

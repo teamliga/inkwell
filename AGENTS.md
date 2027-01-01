@@ -28,7 +28,7 @@ For coding agents of any kind, and useful for people too. [README.md](README.md)
 
 ## Deployment
 
-- Merging deploys nothing. The staging site updates when the maintainer syncs a Gitea mirror by hand, and production has no deployment yet ([docs/deployment.md](docs/deployment.md)).
+- Merging into `staging` deploys nothing: the staging site updates when the maintainer syncs a Gitea mirror by hand. Merging into `main` publishes the image that production will fetch on its own, so treat it as a release ([docs/deployment.md](docs/deployment.md)).
 - The mirror is read-only: never push to Gitea, and don't open pull requests there.
 
 ## Older references
