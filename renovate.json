@@ -1,10 +1,26 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:best-practices"],
+  "baseBranchPatterns": ["staging", "main"],
   "timezone": "Europe/Berlin",
   "schedule": ["before 8am on monday"],
   "prHourlyLimit": 0,
+  "prConcurrentLimit": 0,
+  "automergeStrategy": "squash",
+  "platformAutomerge": false,
+  "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": {
+    "description": "Security fixes merge themselves on both branches once CI is green. Renovate puts these settings on top of every packageRule, so enabled must be said here for the rule that keeps main quiet not to stop them.",
+    "enabled": true,
+    "automerge": true,
+    "labels": ["security"]
+  },
   "packageRules": [
+    {
+      "description": "Whatever waits for a person comes as one pull request that Renovate keeps up to date, not one per dependency, so nothing piles up while it waits. Major versions get a second one. Security fixes stay on their own.",
+      "matchPackageNames": ["*"],
+      "groupName": "dependencies"
+    },
     {
       "description": "Keep Playwright packages and the CI browser image on the same release.",
       "matchPackageNames": ["@playwright/test", "playwright-core", "mcr.microsoft.com/playwright"],
@@ -14,11 +30,20 @@
       "minimumGroupSize": 3
     },
     {
-      "description": "Keep the Go images and CI's setup-go on the same release.",
-      "matchDepNames": ["go", "golang"],
-      "matchUpdateTypes": ["major", "minor"],
-      "groupName": "Go",
-      "groupSlug": "go"
+      "description": "main gets nothing on its own but security fixes and the two images below. Everything else reaches it with a promotion from staging.",
+      "matchBaseBranches": ["main"],
+      "matchUpdateTypes": ["major", "minor", "patch", "pin", "pinDigest", "digest", "lockFileMaintenance", "lockfileUpdate", "rollback", "bump", "replacement"],
+      "enabled": false
+    },
+    {
+      "description": "A rebuilt Go or runtime image is how fixes in Go's standard library and in the base system arrive: no alert announces them. They merge themselves on both branches. No file is named, because CI pins the same Go image as the Dockerfile and both have to move in one pull request.",
+      "matchDepNames": ["golang", "gcr.io/distroless/static-debian12"],
+      "matchUpdateTypes": ["digest"],
+      "enabled": true,
+      "groupName": "image rebuilds",
+      "groupSlug": "image-rebuilds",
+      "schedule": ["at any time"],
+      "automerge": true
     }
   ],
   "customManagers": [
