@@ -41,10 +41,10 @@ function ShareCard({ data, season, status }: { data: ManagerCostShare; season: s
         <CardHeader className="flex-wrap">
           <CardTitle id={id}>{t.seasonTitle(season)}</CardTitle>
           {!nothingToShare && (
-            <Badge tone={statusTone[status]}>
+            <span>
               <span className="sr-only">{t.status}: </span>
-              {t.statuses[status]}
-            </Badge>
+              <Badge tone={statusTone[status]}>{t.statuses[status]}</Badge>
+            </span>
           )}
         </CardHeader>
         <CardBody>
