@@ -417,7 +417,7 @@ func duelRefusal(err error) error {
 	case errors.Is(err, draft.ErrChoice):
 		return Conflict("Erst wählt der Verlierer des letzten Spiels, wer beginnt.")
 	case errors.Is(err, draft.ErrTooEarly):
-		return Conflict("Ein Tisch endet erst nach seinen 60 Minuten und den Zusatzzügen remis nach Zeit.")
+		return Conflict("Nach Zeit endet ein Tisch erst, wenn seine 60 Minuten und die Zusatzzüge gespielt sind.")
 	case errors.Is(err, draft.ErrRevision):
 		return Conflict("Dieser Ergebnisstand ist nicht mehr aktuell. Lade den Raum neu.").On("revision")
 	case errors.Is(err, draft.ErrDisputed):

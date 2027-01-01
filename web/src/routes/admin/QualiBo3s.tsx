@@ -135,7 +135,7 @@ function check(rows: Row[]): string | null {
     if (a !== null && a === b) return t.check.samePlayer(n);
     if (r.status === "completed") {
       if (a === null || b === null) return t.check.players(n);
-      const ok = (r.winner === "a" && ga === 2 && gb < 2) || (r.winner === "b" && gb === 2 && ga < 2) || (r.winner === "draw" && ga < 2 && gb < 2);
+      const ok = (r.winner === "a" && ga > gb) || (r.winner === "b" && gb > ga) || (r.winner === "draw" && ga === gb && ga < 2);
       if (!ok) return t.check.winner(n);
     } else if (r.status === "forfeit" || r.status === "conceded") {
       if (!r.forfeitBy) return t.check.forfeitBy(n);

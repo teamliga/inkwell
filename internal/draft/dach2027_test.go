@@ -374,24 +374,25 @@ func TestDuelTableStartAndClock(t *testing.T) {
 	duelMust(t, r, reporterB, timeUp, callTime(1))
 	s = duelState(t, r, timeUp)
 	tb := s.Tables[0]
-	if !tb.Done() || tb.Outcome() != "draw" {
+	if !tb.Done() || tb.Outcome() != SideB {
 		t.Fatalf("timed table: done %v outcome %q", tb.Done(), tb.Outcome())
 	}
-	// A game in hand at time wins no table; it still counts as a game.
-	if res := s.Result(); res.MatchesA != 0 || res.MatchesB != 0 || res.MatchesDrawn != 1 || res.GamesA != 0 || res.GamesB != 1 {
+	// Ahead 1:0 at time wins the table, with the one game it played.
+	if res := s.Result(); res.MatchesA != 0 || res.MatchesB != 1 || res.MatchesDrawn != 0 || res.GamesA != 0 || res.GamesB != 1 {
 		t.Errorf("1:0 at time: %+v", res)
 	}
 	duelIs(t, duelDo(r, mgrA, timeUp, duelGame(1, 2, SideA)), ErrGame)
 	duelIs(t, duelDo(r, mgrA, timeUp, callTime(1)), ErrGame)
 	duelMust(t, r, mgrA, timeUp, DuelCommand{Type: ActVoid, Table: 1})
 	if s := duelState(t, r, timeUp); s.Tables[0].TimeCalled || s.Tables[0].Done() {
-		t.Error("voiding the draw on time reopens the table")
+		t.Error("voiding the end on time reopens the table")
 	}
 
 	// An admin corrects a table without waiting for its clock.
 	duelMust(t, r, duelAdmin, kickoff.Add(time.Minute), DuelCommand{Type: ActStart, Table: 2}, callTime(2))
-	if s := duelState(t, r, kickoff.Add(time.Minute)); s.Tables[1].Outcome() != "draw" {
-		t.Errorf("admin's draw on time: %+v", s.Tables[1])
+	s = duelState(t, r, kickoff.Add(time.Minute))
+	if res := s.Result(); s.Tables[1].Outcome() != "draw" || res.MatchesDrawn != 1 {
+		t.Errorf("admin's draw on time at 0:0: %+v, %+v", s.Tables[1], res)
 	}
 }
 
@@ -1078,10 +1079,10 @@ func TestDuelScoring(t *testing.T) {
 		{"6", "wwdd", 2, 0, SideA, 6, 2, 3, true},
 		{"7 level", "wddl", 1, 1, "", 4, 4, 1, false},
 		{"7 by games", "WddL", 1, 1, "", 5, 5, 1, false},
-		{"7 by games won", "wdDl", 1, 1, SideA, 4, 3, 3, true},
+		{"7 by games (5:4)", "wddL", 1, 1, SideA, 5, 4, 3, true},
 		{"8", "wddd", 1, 0, SideA, 5, 3, 3, true},
 		{"9 level", "dddd", 0, 0, "", 4, 4, 1, false},
-		{"9 by games", "dddD", 0, 0, SideA, 4, 3, 3, true},
+		{"8 won 1:0 on time", "dddD", 1, 0, SideA, 4, 3, 3, true},
 	}
 	for _, c := range cases {
 		for _, mirrored := range []bool{false, true} {

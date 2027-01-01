@@ -366,7 +366,7 @@ test("tables 1 and 2 run side by side and table 3 waits for round 1", async () =
   const round2 = screen.getByRole("region", { name: "Runde 2: Tisch 3 und 4" });
   expect(within(round2).getByRole("button", { name: "Tisch 3 starten" })).toBeDisabled();
   expect(within(round2).getAllByText("Startet, sobald Runde 1 fertig ist.")).toHaveLength(2);
-  expect(screen.queryByRole("button", { name: "Remis nach Zeit" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Nach Zeit beenden" })).not.toBeInTheDocument();
   await user.click(within(round1).getByRole("button", { name: "Spiel 1: Anna Alt gewinnt" }));
   await waitFor(() => expect(posts(calls)).toEqual([{ type: "game", table: 1, game: 1, winner: "a" }]));
 });
@@ -393,13 +393,13 @@ test("the loser of the last game chooses play or draw; the winner waits", async 
   expect(screen.queryByRole("button", { name: "Play" })).not.toBeInTheDocument();
 });
 
-test("after 60 minutes the extra turns run at the table and a team ends it as a draw on time", async () => {
+test("after 60 minutes the extra turns run at the table and a team ends it on time: ahead on games wins", async () => {
   const calls = stub({
     "GET /api/duel/7": view({
       phase: "playing",
       serverNow: "2027-02-15T20:09:00Z",
       viewer: { role: "team", side: "b", can: ["game", "time"] },
-      tables: [running(1, { overtime: true, games: [{ no: 1, onPlay: "a", winner: "b" }], nextOnPlay: "a" })],
+      tables: [running(1, { overtime: true, games: [{ no: 1, onPlay: "a", winner: "b" }], nextOnPlay: "a", score: { a: 0, b: 1 } })],
     }),
     "POST /api/duel/7": view({ seq: 12, phase: "playing" }),
   });
@@ -408,12 +408,66 @@ test("after 60 minutes the extra turns run at the table and a team ends it as a 
   const card = await screen.findByRole("group", { name: "Tisch 1" });
   expect(within(card).getByText("Zeit abgelaufen")).toBeInTheDocument();
   expect(within(card).getByRole("note")).toHaveTextContent("Am Tisch laufen die fünf Zusatzzüge");
+  expect(within(card).getByRole("note")).toHaveTextContent("gewinnt, wer mehr Spiele gewonnen hat");
   expect(within(card).queryByRole("button", { name: /Zusatzzug/ })).not.toBeInTheDocument();
-  await user.click(within(card).getByRole("button", { name: "Remis nach Zeit" }));
-  const dialog = await screen.findByRole("dialog", { name: "Tisch 1 remis nach Zeit beenden?" });
-  expect(dialog).toHaveTextContent("0 Matchpunkte");
-  await user.click(within(dialog).getByRole("button", { name: "Remis nach Zeit" }));
+  await user.click(within(card).getByRole("button", { name: "Nach Zeit beenden" }));
+  const dialog = await screen.findByRole("dialog", { name: "Tisch 1 nach Zeit beenden?" });
+  expect(dialog).toHaveTextContent("Die 60 Minuten und die fünf Zusatzzüge sind gespielt. Emil Eck führt 1:0 und gewinnt damit den Tisch.");
+  await user.click(within(dialog).getByRole("button", { name: "Nach Zeit beenden" }));
   await waitFor(() => expect(posts(calls)).toEqual([{ type: "time", table: 1 }]));
+});
+
+test("a table level on games when the time is up ends as a draw", async () => {
+  stub({
+    "GET /api/duel/7": view({
+      phase: "playing",
+      serverNow: "2027-02-15T20:09:00Z",
+      viewer: { role: "team", side: "a", can: ["game", "time"] },
+      tables: [
+        running(1, {
+          overtime: true,
+          games: [
+            { no: 1, onPlay: "a", winner: "b" },
+            { no: 2, onPlay: "a", winner: "a" },
+          ],
+          nextOnPlay: "b",
+          score: { a: 1, b: 1 },
+        }),
+      ],
+    }),
+  });
+  const user = userEvent.setup();
+  renderWithProviders(<DuelRoom matchId={7} />);
+  const card = await screen.findByRole("group", { name: "Tisch 1" });
+  await user.click(within(card).getByRole("button", { name: "Nach Zeit beenden" }));
+  const dialog = await screen.findByRole("dialog", { name: "Tisch 1 nach Zeit beenden?" });
+  expect(dialog).toHaveTextContent("Es steht 1:1. Der Tisch endet remis und zählt 0 Matchpunkte.");
+});
+
+test("a table won on time says so", async () => {
+  stub({
+    "GET /api/duel/7": view({
+      phase: "playing",
+      tables: [running(1, { timeCalled: true, done: true, outcome: "b", games: [{ no: 1, onPlay: "a", winner: "b" }], nextOnPlay: null, score: { a: 0, b: 1 } })],
+    }),
+  });
+  renderWithProviders(<DuelRoom matchId={7} />);
+  const card = await screen.findByRole("group", { name: "Tisch 1" });
+  expect(within(card).getByText("Emil Eck gewinnt (Zeit)")).toBeInTheDocument();
+});
+
+test("a table corrected to 2:0 after its end on time is an ordinary win", async () => {
+  const games: DuelTable["games"] = [
+    { no: 1, onPlay: "a", winner: "b" },
+    { no: 2, onPlay: "a", winner: "b" },
+  ];
+  stub({
+    "GET /api/duel/7": view({ phase: "playing", tables: [running(1, { timeCalled: true, done: true, outcome: "b", games, nextOnPlay: null, score: { a: 0, b: 2 } })] }),
+  });
+  renderWithProviders(<DuelRoom matchId={7} />);
+  const card = await screen.findByRole("group", { name: "Tisch 1" });
+  expect(within(card).getAllByText("Emil Eck gewinnt")).toHaveLength(3);
+  expect(within(card).queryByText("Emil Eck gewinnt (Zeit)")).not.toBeInTheDocument();
 });
 
 test("a team can't end a table on time before the 60 minutes are up, an admin can", async () => {
@@ -427,13 +481,16 @@ test("a team can't end a table on time before the 60 minutes are up, an admin ca
   stub({ "GET /api/duel/7": early("team") });
   const { unmount } = renderWithProviders(<DuelRoom matchId={7} />);
   const card = await screen.findByRole("group", { name: "Tisch 1" });
-  expect(within(card).queryByRole("button", { name: "Remis nach Zeit" })).not.toBeInTheDocument();
+  expect(within(card).queryByRole("button", { name: "Nach Zeit beenden" })).not.toBeInTheDocument();
   unmount();
 
   stub({ "GET /api/duel/7": early("admin") });
   renderWithProviders(<DuelRoom matchId={7} />);
   const adminCard = await screen.findByRole("group", { name: "Tisch 1" });
-  expect(within(adminCard).getByRole("button", { name: "Remis nach Zeit" })).toBeInTheDocument();
+  await userEvent.setup().click(within(adminCard).getByRole("button", { name: "Nach Zeit beenden" }));
+  expect(await screen.findByRole("dialog", { name: "Tisch 1 nach Zeit beenden?" })).toHaveTextContent(
+    "Die 60 Minuten sind noch nicht um: Du beendest den Tisch als Ligaleitung vorzeitig. Es steht 0:0.",
+  );
 });
 
 test("a game won during the extra turns is reported as usual", async () => {
@@ -453,7 +510,7 @@ test("a game won during the extra turns is reported as usual", async () => {
   await waitFor(() => expect(posts(calls)).toEqual([{ type: "game", table: 1, game: 2, winner: "a" }]));
 });
 
-test("the captains' Bo1 can't end as a draw on time", async () => {
+test("the captains' Bo1 can't end on time", async () => {
   stub({
     "GET /api/duel/7": view({
       phase: "decider",
@@ -465,7 +522,7 @@ test("the captains' Bo1 can't end as a draw on time", async () => {
   renderWithProviders(<DuelRoom matchId={7} />);
   const card = await screen.findByRole("group", { name: "Kapitäns-Bo1" });
   expect(within(card).getByRole("note")).toHaveTextContent("entscheidet die Ligaleitung");
-  expect(within(card).queryByRole("button", { name: "Remis nach Zeit" })).not.toBeInTheDocument();
+  expect(within(card).queryByRole("button", { name: "Nach Zeit beenden" })).not.toBeInTheDocument();
 });
 
 test("a spectator sees tables and score but no reports or escalations", async () => {

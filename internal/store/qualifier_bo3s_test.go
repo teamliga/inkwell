@@ -50,7 +50,7 @@ func TestQualifierBo3sSubmitAndCorrect(t *testing.T) {
 	s := qualifierRatingStore(t)
 	ctx := context.Background()
 	first := QualifierBo3Entry{Tournament: 7, Pairing: 1, Tables: []QualifierBo3Table{
-		qt(2, elo.StatusCompleted, 12, 22, 1, 0, elo.OutcomeDraw),
+		qt(2, elo.StatusCompleted, 12, 22, 0, 1, elo.OutcomeB),
 		qt(1, elo.StatusCompleted, 11, 21, 2, 1, elo.OutcomeA),
 	}}
 	rev, created, err := s.SubmitQualifierBo3s(ctx, first, nil, qualiNow)
@@ -60,7 +60,7 @@ func TestQualifierBo3sSubmitAndCorrect(t *testing.T) {
 	if action, target, detail := lastAudit(t, s); action != "quali.bo3s" || target != "Crows – Bears (Runde 1)" || !strings.Contains(detail, `"revision":1`) {
 		t.Fatalf("audit %q %q %q", action, target, detail)
 	}
-	if got, want := rate(t, s), []elo.Game{{A: 11, B: 21, Score: 1}, {A: 12, B: 22, Score: 0.5}}; !slices.Equal(got, want) {
+	if got, want := rate(t, s), []elo.Game{{A: 11, B: 21, Score: 1}, {A: 12, B: 22, Score: 0}}; !slices.Equal(got, want) {
 		t.Fatalf("games %v, want %v", got, want)
 	}
 
@@ -166,7 +166,10 @@ func TestQualifierBo3sRefusesMistakes(t *testing.T) {
 		"player off the roster":      {QualifierBo3Entry{Tournament: 7, Pairing: 1, Tables: with(func(t *QualifierBo3Table) { t.PlayerB = 31 })}, ErrInvalidQualifierBo3},
 		"sides swapped":              {QualifierBo3Entry{Tournament: 7, Pairing: 1, Tables: with(func(t *QualifierBo3Table) { t.PlayerA, t.PlayerB = 21, 11 })}, ErrInvalidQualifierBo3},
 		"missing player":             {QualifierBo3Entry{Tournament: 7, Pairing: 1, Tables: with(func(t *QualifierBo3Table) { t.PlayerB = 0 })}, ErrInvalidQualifierBo3},
-		"winner at 1–0":              {QualifierBo3Entry{Tournament: 7, Pairing: 1, Tables: with(func(t *QualifierBo3Table) { t.GamesA = 1 })}, ErrInvalidQualifierBo3},
+		"winner when level":          {QualifierBo3Entry{Tournament: 7, Pairing: 1, Tables: with(func(t *QualifierBo3Table) { t.GamesA, t.GamesB = 1, 1 })}, ErrInvalidQualifierBo3},
+		"winner from behind":         {QualifierBo3Entry{Tournament: 7, Pairing: 1, Tables: with(func(t *QualifierBo3Table) { t.GamesA, t.GamesB = 0, 1 })}, ErrInvalidQualifierBo3},
+		"draw when ahead":            {QualifierBo3Entry{Tournament: 7, Pairing: 1, Tables: with(func(t *QualifierBo3Table) { t.GamesA, t.Winner = 1, elo.OutcomeDraw })}, ErrInvalidQualifierBo3},
+		"draw at 2–2":                {QualifierBo3Entry{Tournament: 7, Pairing: 1, Tables: with(func(t *QualifierBo3Table) { t.GamesB, t.Winner = 2, elo.OutcomeDraw })}, ErrInvalidQualifierBo3},
 		"three games":                {QualifierBo3Entry{Tournament: 7, Pairing: 1, Tables: with(func(t *QualifierBo3Table) { t.GamesA = 3 })}, ErrInvalidQualifierBo3},
 		"captains' decider":          {QualifierBo3Entry{Tournament: 7, Pairing: 1, Tables: with(func(t *QualifierBo3Table) { t.Kind = elo.KindCaptainDecider })}, ErrInvalidQualifierBo3},
 		"pending table":              {QualifierBo3Entry{Tournament: 7, Pairing: 1, Tables: with(func(t *QualifierBo3Table) { t.Status = elo.StatusPending })}, ErrInvalidQualifierBo3},

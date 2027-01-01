@@ -203,7 +203,7 @@ var (
 	ErrStarted  = errors.New("draft: table already started")
 	ErrNotReady = errors.New("draft: table can't start yet")
 	ErrChoice   = errors.New("draft: the loser of the previous game chooses play or draw first")
-	ErrTooEarly = errors.New("draft: a table is drawn on time only after its 60 minutes")
+	ErrTooEarly = errors.New("draft: a table ends on time only after its 60 minutes")
 	ErrRevision = errors.New("draft: that result revision is no longer current")
 	ErrDisputed = errors.New("draft: the result is disputed")
 	// One account confirms the result for one side at most, an admin's too.
@@ -306,8 +306,8 @@ type DuelTable struct {
 	Blind            string
 	PlayerA, PlayerB int64
 	StartedAt        *time.Time
-	// The 60 minutes and the five extra turns (§4.1) are over without a
-	// Bo3 winner. The extra turns are played at the table, not recorded.
+	// The 60 minutes and the five extra turns (§4.1) ended the Bo3. The
+	// extra turns are played at the table, not recorded.
 	TimeCalled bool
 	// The side whose player conceded the Bo3, "" if none did.
 	Conceded string
@@ -373,7 +373,7 @@ func (t DuelTable) ScoredWins() (a, b int) {
 	return a, b
 }
 
-// Outcome is "a", "b", "draw" (time called without a Bo3 winner) or "".
+// Outcome is "a", "b", "draw" (level when time was called) or "".
 func (t DuelTable) Outcome() string {
 	if t.Conceded != "" {
 		return other(t.Conceded)
@@ -385,6 +385,9 @@ func (t DuelTable) Outcome() string {
 	case b >= t.target():
 		return SideB
 	case t.TimeCalled:
+		if w := league.TableWinner(a, b); w != league.SideNone {
+			return string(w)
+		}
 		return "draw"
 	}
 	return ""

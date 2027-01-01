@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"inkwell/internal/elo"
+	"inkwell/internal/league"
 )
 
 // Admin capture of a dach2027 qualifier pairing's individual Bo3s, the
@@ -383,16 +384,14 @@ func validateQualifierTables(p *QualifierBo3Pairing, tables []QualifierBo3Table)
 			if t.ForfeitBy != "" {
 				return bad("a played Bo3 has no forfeit")
 			}
-			ok := false
-			switch t.Winner {
-			case elo.OutcomeA:
-				ok = t.GamesA == 2 && t.GamesB < 2
-			case elo.OutcomeB:
-				ok = t.GamesB == 2 && t.GamesA < 2
-			case elo.OutcomeDraw:
-				ok = t.GamesA < 2 && t.GamesB < 2
+			want := elo.OutcomeDraw
+			switch league.TableWinner(t.GamesA, t.GamesB) {
+			case league.SideA:
+				want = elo.OutcomeA
+			case league.SideB:
+				want = elo.OutcomeB
 			}
-			if !ok {
+			if t.Winner != want || t.GamesA+t.GamesB > 3 {
 				return bad("winner %q at %d–%d", t.Winner, t.GamesA, t.GamesB)
 			}
 		case elo.StatusForfeit, elo.StatusConceded:

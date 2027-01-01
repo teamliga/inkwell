@@ -53,7 +53,7 @@ type DachQualifierBo3 struct {
 	PlayerA, PlayerB int64
 	GamesA, GamesB   int
 	// Set for a completed Bo3 only; OutcomeDraw for one level when time ran
-	// out, whatever the game count.
+	// out.
 	Winner elo.Outcome
 	// What the capture checked when it stored this revision; the zero value
 	// when it recorded nothing, so roster membership is judged by t_roster as

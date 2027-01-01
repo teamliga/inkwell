@@ -29,8 +29,8 @@ const (
 	gamesToWinTable = 2
 )
 
-// TableResult is one Bo3 match of a DACH 2027 duel (§4.1, §5.1). Winner is explicit
-// because a timed match is a draw (SideNone) even when one player leads 1–0.
+// TableResult is one Bo3 match of a DACH 2027 duel (§4.1, §5.1). Winner is
+// TableWinner of its games unless a side forfeited.
 // GamesA and GamesB are the games actually played. Forfeit is the side that
 // conceded or forfeited the table; the other side wins it.
 type TableResult struct {
@@ -79,15 +79,13 @@ func (t TableResult) validate() error {
 		return fmt.Errorf("%w: forfeit %q", ErrInvalidDuel, t.Forfeit)
 	}
 	switch t.Winner {
-	case SideA:
-		if t.GamesA != gamesToWinTable || t.GamesB >= gamesToWinTable {
-			return fmt.Errorf("%w: a wins at %d–%d", ErrInvalidDuel, t.GamesA, t.GamesB)
-		}
-	case SideB:
-		if t.GamesB != gamesToWinTable || t.GamesA >= gamesToWinTable {
-			return fmt.Errorf("%w: b wins at %d–%d", ErrInvalidDuel, t.GamesA, t.GamesB)
+	case SideA, SideB:
+		if t.Winner != TableWinner(t.GamesA, t.GamesB) {
+			return fmt.Errorf("%w: %s wins at %d–%d", ErrInvalidDuel, t.Winner, t.GamesA, t.GamesB)
 		}
 	case SideNone:
+		// A draw at 1–0 is no longer written; results from before 1–0 on
+		// time was a win keep it.
 		if t.GamesA >= gamesToWinTable || t.GamesB >= gamesToWinTable {
 			return fmt.Errorf("%w: draw at %d–%d", ErrInvalidDuel, t.GamesA, t.GamesB)
 		}
@@ -96,6 +94,10 @@ func (t TableResult) validate() error {
 	}
 	return nil
 }
+
+// TableWinner is who wins a finished Bo3: ahead on games, also at 1–0 when the
+// time ran out, as in the official tournament rules. Level is a draw (SideNone).
+func TableWinner(gamesA, gamesB int) Side { return leader(gamesA, gamesB) }
 
 func leader(a, b int) Side {
 	switch {

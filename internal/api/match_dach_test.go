@@ -85,7 +85,7 @@ func TestMatchDetailDACH2027(t *testing.T) {
 	played.DeckA = ptrTo(int64(501))
 	for _, p := range []store.DachPublication{
 		{MatchID: 1, Source: store.DachFromAdmin, Reason: "Test", By: by, Tables: []store.DachTable{
-			played, dachBo3(2, 12, 22, "abb", "b"), dachBo3(3, 13, 23, "a", "draw"),
+			played, dachBo3(2, 12, 22, "b", "b"), dachBo3(3, 13, 23, "ab", "draw"),
 			{No: 4, PlayerA: ptrTo(int64(14)), PlayerB: ptrTo(int64(24)), Outcome: "a", Forfeit: "b",
 				Games: []store.DachGame{{No: 1, Winner: "b", OnPlay: "a"}}}}},
 		{MatchID: 2, Source: store.DachFromAdmin, Reason: "Test", By: by, NoShow: "b"},
@@ -108,8 +108,8 @@ func TestMatchDetailDACH2027(t *testing.T) {
 	}
 	want := []string{
 		"1 decider=false P11 2:0 P21 [AA] A",
-		"2 decider=false P12 1:2 P22 [ABB] B",
-		"3 decider=false P13 1:0 P23 [A] D",
+		"2 decider=false P12 0:1 P22 [B] B",
+		"3 decider=false P13 1:1 P23 [AB] D",
 		"4 decider=false P14 0:1 P24 [B] A forfeit B",
 	}
 	if strings.Join(lines, "\n") != strings.Join(want, "\n") {

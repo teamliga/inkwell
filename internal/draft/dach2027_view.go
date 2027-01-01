@@ -61,7 +61,7 @@ type DuelTableJSON struct {
 	Start  *string      `json:"startedAt"`
 	TimeAt *string      `json:"timeAt"`
 	// The 60 minutes ran out and the table isn't done: the extra turns are
-	// played at the table, then a game or a draw on time is reported.
+	// played at the table, then a game or the end on time is reported.
 	Overtime   bool `json:"overtime"`
 	TimeCalled bool `json:"timeCalled"`
 	// The side that conceded the Bo3; Games stay as played, Score counts

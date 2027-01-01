@@ -64,16 +64,22 @@ export function DuelTables({ view }: { view: DuelView }) {
               onDone={dialog.close}
             />
           ),
-          time: ({ table }) => (
-            <CommandDialog
-              matchId={view.matchId}
-              command={{ type: "time", table }}
-              title={t.callTimeTitle(t.table(table))}
-              description={t.callTimeHint}
-              action={t.callTime}
-              onDone={dialog.close}
-            />
-          ),
+          time: ({ table }) => {
+            const tb = view.tables.find((x) => x.no === table);
+            const { a, b } = tb?.score ?? { a: 0, b: 0 };
+            const ahead = a > b ? "a" : b > a ? "b" : null;
+            const outcome = tb && ahead ? t.callTimeWin(playerName(view, tb, ahead), Math.max(a, b), Math.min(a, b)) : t.callTimeDraw(a);
+            return (
+              <CommandDialog
+                matchId={view.matchId}
+                command={{ type: "time", table }}
+                title={t.callTimeTitle(t.table(table))}
+                description={`${tb?.overtime ? t.callTimePlayed : t.callTimeEarly} ${outcome}`}
+                action={t.callTime}
+                onDone={dialog.close}
+              />
+            );
+          },
           concede: ({ table, side, revision }) => {
             const tb = view.tables.find((x) => x.no === table);
             const name = tb ? playerName(view, tb, side) : view.teams[side].name;
@@ -128,7 +134,9 @@ function Status({ view, table, now }: { view: DuelView; table: DuelTable; now: n
     return <Badge tone="win">{t.concededOutcome(playerName(view, table, table.outcome))}</Badge>;
   }
   if (table.done && table.outcome) {
-    const text = table.outcome === "draw" ? t.outcome.draw : t.outcome[table.outcome](playerName(view, table, table.outcome));
+    const name = table.outcome === "draw" ? "" : playerName(view, table, table.outcome);
+    const onTime = table.timeCalled && Math.max(table.score.a, table.score.b) < 2;
+    const text = table.outcome === "draw" ? t.outcome.draw : onTime ? t.wonOnTime(name) : t.outcome[table.outcome](name);
     return <Badge tone={table.outcome === "draw" ? "draw" : "win"}>{text}</Badge>;
   }
   if (!table.startedAt) return <Badge>{t.notStarted}</Badge>;
