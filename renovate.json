@@ -17,19 +17,18 @@
   },
   "packageRules": [
     {
+      "description": "Whatever waits for a person comes as one pull request that Renovate keeps up to date, not one per dependency, so nothing piles up from Monday to Monday. Major versions get a second one. Security fixes stay on their own.",
+      "matchPackageNames": ["*"],
+      "groupName": "dependencies",
+      "groupSlug": "weekly"
+    },
+    {
       "description": "Keep Playwright packages and the CI browser image on the same release.",
       "matchPackageNames": ["@playwright/test", "playwright-core", "mcr.microsoft.com/playwright"],
       "matchUpdateTypes": ["major", "minor", "patch"],
       "groupName": "Playwright",
       "groupSlug": "playwright",
       "minimumGroupSize": 3
-    },
-    {
-      "description": "Keep the Go images and CI's setup-go on the same release.",
-      "matchDepNames": ["go", "golang"],
-      "matchUpdateTypes": ["major", "minor"],
-      "groupName": "Go",
-      "groupSlug": "go"
     },
     {
       "description": "main gets nothing on its own but security fixes and the two images below. Everything else reaches it with a promotion from staging.",
@@ -42,6 +41,8 @@
       "matchDepNames": ["golang", "gcr.io/distroless/static-debian12"],
       "matchUpdateTypes": ["digest"],
       "enabled": true,
+      "groupName": "image rebuilds",
+      "groupSlug": "image-rebuilds",
       "schedule": ["at any time"],
       "automerge": true
     }
