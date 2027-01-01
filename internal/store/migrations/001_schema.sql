@@ -36,8 +36,9 @@ CREATE TABLE seasons (
     k_factor              INTEGER NOT NULL DEFAULT 32 CHECK (k_factor > 0),
     -- Playoff and relegation games count too.
     elo_includes_playoffs INTEGER NOT NULL DEFAULT 1,
-    -- Prizes for the top places as a JSON array of amounts, e.g. '[25,15,10]'; NULL for none.
-    elo_prizes            TEXT CHECK (elo_prizes IS NULL OR json_type(elo_prizes) = 'array'),
+    -- What each team is asked to contribute to the league's running costs in
+    -- this season, NULL until it is set. The league charges no fee.
+    cost_share_cents      INTEGER CHECK (cost_share_cents IS NULL OR cost_share_cents BETWEEN 0 AND 1000000),
     source_id             TEXT UNIQUE,
     -- Admin edits the importer keeps. Set when an admin changes
     -- a row: from then on an import run leaves the row as the admin left it, like
@@ -722,20 +723,21 @@ CREATE TABLE survey_responses (
     PRIMARY KEY (survey_id, team_id)
 ) WITHOUT ROWID;
 
--- Fee status per team and season, set by admins; nothing is paid through
--- Inkwell. No row: 'open' at the division's fee. amount_cents NULL: that fee.
--- note is shown to the team's managers.
-CREATE TABLE team_billing (
-    season_id    INTEGER NOT NULL,
-    team_id      INTEGER NOT NULL,
-    status       TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'invoiced', 'paid', 'waived')),
-    amount_cents INTEGER CHECK (amount_cents IS NULL OR amount_cents >= 0),
-    paid_on      TEXT,
-    note         TEXT CHECK (note IS NULL OR length(note) <= 500),
-    updated_at   TEXT NOT NULL,
-    updated_by   INTEGER REFERENCES accounts(id) ON DELETE SET NULL,
+-- Whether a team has contributed its share of the season's running costs
+-- (seasons.cost_share_cents), set by admins; nothing is invoiced or due, and
+-- nothing is paid through Inkwell. No row: 'open'. note is shown to the
+-- team's managers.
+CREATE TABLE team_cost_shares (
+    season_id  INTEGER NOT NULL,
+    team_id    INTEGER NOT NULL,
+    status     TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'paid', 'waived')),
+    paid_on    TEXT,
+    note       TEXT CHECK (note IS NULL OR length(note) <= 500),
+    updated_at TEXT NOT NULL,
+    updated_by INTEGER REFERENCES accounts(id) ON DELETE SET NULL,
     PRIMARY KEY (season_id, team_id),
-    FOREIGN KEY (season_id, team_id) REFERENCES season_teams(season_id, team_id) ON DELETE CASCADE
+    FOREIGN KEY (season_id, team_id) REFERENCES season_teams(season_id, team_id) ON DELETE CASCADE,
+    CHECK (paid_on IS NULL OR status = 'paid')
 ) WITHOUT ROWID;
 
 -- The live rooms: the legacy draft room and the 2027 duel room

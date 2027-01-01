@@ -22,15 +22,15 @@ INSERT INTO set_champs_top8 (event_id, place, player_name, gamertag, wins, losse
 
 INSERT INTO sponsors (id, slug, name, tier, tagline, description, url, position, active, created_at) VALUES
     (1, 'spielwiese-tintenhafen', 'Spielwiese Tintenhafen', 'main', 'Der Laden, in dem die Liga entstand',
-     'Die Spielwiese stellt die Preise für die Playoffs und lädt jeden Monat zum **Liga-Abend** ein.
+     'Die Spielwiese lädt jeden Monat zum **Liga-Abend** ein.
 
 - Spieltische für Liga-Matches
 - Rabatt für Liga-Teams', 'https://spielwiese.example', 1, 1, '2026-11-01T00:00:00Z'),
     (2, 'kartenhaus-am-see', 'Kartenhaus am See', 'gold', 'Hüllen, Boxen und Matten',
-     'Das Kartenhaus unterstützt die Liga mit Zubehör für die Gewinnspiele.', 'https://kartenhaus.example', 2, 1, '2026-11-01T00:00:00Z'),
+     'Das Kartenhaus unterstützt die Liga mit Zubehör für die Spieltage.', 'https://kartenhaus.example', 2, 1, '2026-11-01T00:00:00Z'),
     (3, 'wuerfelturm', 'Würfelturm', 'partner', NULL, 'Gastgeber der Set-Meisterschaften in Leipzig.', NULL, 3, 1, '2026-11-01T00:00:00Z');
 
-UPDATE pages SET body = 'Ohne unsere Sponsoren gäbe es keine Preise und keine Liga-Abende. Danke an alle, die uns unterstützen!
+UPDATE pages SET body = 'Ohne unsere Sponsoren gäbe es keine Liga-Abende. Danke an alle, die uns unterstützen!
 
 Du möchtest die Liga auch fördern? Schreib uns über [Mitmachen](/mitmachen).',
     updated_at = '2026-11-01T00:00:00Z' WHERE slug = 'sponsoren';

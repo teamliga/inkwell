@@ -11,8 +11,8 @@ import (
 	"time"
 )
 
-// later is the schema followed by migrations of the test's own, so that the
-// runner's tests don't change with every real migration.
+// later is the schema followed by migrations of the test's own: the embedded
+// files are a single one since the squash.
 func later(t *testing.T, files map[string]string) fstest.MapFS {
 	t.Helper()
 	schema, err := migrations.ReadFile("migrations/001_schema.sql")
@@ -82,45 +82,6 @@ func TestMigrateAppliesLaterFilesInOrderAndOnce(t *testing.T) {
 	defer s.Close()
 	if got := rows(t, s, "SELECT count(*), v.user_version FROM notes, pragma_user_version v"); got != "1 3" {
 		t.Fatalf("after the refused migration: %q, want 1 note at version 3", got)
-	}
-}
-
-func TestCostShareMigrationKeepsWhoHasPaid(t *testing.T) {
-	path := migratedTo(t, later(t, nil), 1, `
-		INSERT INTO seasons (id, name, is_current, elo_prizes) VALUES (1, 'Saison 3', 1, '[25,15,10]');
-		INSERT INTO teams (id, slug, name) VALUES (1, 'a', 'Alpha'), (2, 'b', 'Beta'), (3, 'c', 'Gamma');
-		INSERT INTO season_teams (season_id, team_id, division) VALUES (1, 1, 1), (1, 2, 1), (1, 3, 2);
-		INSERT INTO team_billing (season_id, team_id, status, amount_cents, paid_on, note, updated_at) VALUES
-			(1, 1, 'paid', 15000, '2026-09-01', 'Rabatt', '2026-09-02T09:00:00Z'),
-			(1, 2, 'invoiced', NULL, NULL, NULL, '2026-09-02T09:00:00Z'),
-			(1, 3, 'waived', NULL, NULL, NULL, '2026-09-02T09:00:00Z');
-		INSERT INTO notifications_sent (key, channel, status, created_at, updated_at) VALUES
-			('fee.notice:1:team:2:account:1', 'mail', 'sent', '2026-09-02T09:00:00Z', '2026-09-02T09:00:00Z'),
-			('survey.open:1:account:1', 'mail', 'sent', '2026-09-02T09:00:00Z', '2026-09-02T09:00:00Z');
-		INSERT INTO audit_log (action, target, detail) VALUES ('billing.update', 'Alpha · Saison 3', NULL),
-			('season.update', 'Saison 3', '{"from":{"kFactor":32,"eloPrizes":"–"},"to":{"kFactor":24,"eloPrizes":"25/15"}}')`)
-	s, err := Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer s.Close()
-	if got := rows(t, s, "SELECT team_id, status, coalesce(paid_on, '-'), coalesce(note, '-') FROM team_cost_shares ORDER BY team_id"); got != "1 paid 2026-09-01 Rabatt\n2 open - -\n3 waived - -" {
-		t.Errorf("cost shares = %q", got)
-	}
-	if got := rows(t, s, "SELECT coalesce(cost_share_cents, -1) FROM seasons"); got != "-1" {
-		t.Errorf("a migrated season's share = %q, want none", got)
-	}
-	if got := rows(t, s, "SELECT count(*) FROM pragma_table_info('seasons') WHERE name = 'elo_prizes'"); got != "0" {
-		t.Error("seasons still has elo_prizes")
-	}
-	if got := rows(t, s, "SELECT count(*) FROM sqlite_master WHERE name = 'team_billing'"); got != "0" {
-		t.Error("team_billing is still there")
-	}
-	if got := rows(t, s, "SELECT key FROM notifications_sent"); got != "survey.open:1:account:1" {
-		t.Errorf("notifications left = %q", got)
-	}
-	if got := rows(t, s, "SELECT action, detail FROM audit_log"); got != `season.update {"from":{"kFactor":32},"to":{"kFactor":24}}` {
-		t.Errorf("audit log = %q", got)
 	}
 }
 
