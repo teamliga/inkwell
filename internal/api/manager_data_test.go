@@ -6,107 +6,13 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"inkwell/internal/secretbox"
 )
-
-type teamAddressesResp struct {
-	Enabled  bool `json:"enabled"`
-	Shipping struct {
-		Address *struct {
-			Name    string `json:"name"`
-			City    string `json:"city"`
-			Country string `json:"country"`
-		} `json:"address"`
-		UpdatedAt *string `json:"updatedAt"`
-	} `json:"shipping"`
-	Billing struct {
-		Address *struct {
-			Name string `json:"name"`
-		} `json:"address"`
-	} `json:"billing"`
-}
-
-func TestManagerAddresses(t *testing.T) {
-	a, s, manager := managerLeague(t)
-	_, adminSession := loggedIn(t, s, "admin@example.org", "admin")
-	admin := cookieOf(adminSession)
-	const base = "/api/manager/team/crows/addresses"
-	const shipping = `{"name":"Soot Crows e. V.","street":"Rabenweg 1","zip":"50667","city":"Köln"}`
-
-	// Without the key nothing can be stored.
-	rec := get(t, a, base, manager...)
-	wantStatus(t, rec, http.StatusOK, "")
-	if got := decode[teamAddressesResp](t, rec.Body.Bytes()); got.Enabled {
-		t.Fatal("addresses enabled without a key")
-	}
-	wantStatus(t, post(t, a, base+"/shipping", shipping, manager...), http.StatusConflict, "conflict")
-
-	box, err := secretbox.FromKey(strings.Repeat("42", 32))
-	if err != nil {
-		t.Fatal(err)
-	}
-	a.WithSecrets(box)
-	wantStatus(t, get(t, a, "/api/manager/team/bears/addresses", manager...), http.StatusNotFound, "not_found")
-	wantStatus(t, post(t, a, base+"/postcard", shipping, manager...), http.StatusNotFound, "not_found")
-	rec = post(t, a, base+"/shipping", `{"name":"Soot Crows","street":" ","zip":"1","city":"K"}`, manager...)
-	wantStatus(t, rec, http.StatusBadRequest, "bad_request")
-	if !strings.Contains(rec.Body.String(), `"field":"street"`) {
-		t.Fatal(rec.Body)
-	}
-
-	rec = post(t, a, base+"/shipping", shipping, manager...)
-	wantStatus(t, rec, http.StatusOK, "")
-	got := decode[teamAddressesResp](t, rec.Body.Bytes())
-	if !got.Enabled || got.Shipping.Address == nil || got.Shipping.Address.City != "Köln" || got.Shipping.Address.Country != "Deutschland" ||
-		got.Shipping.UpdatedAt == nil || got.Billing.Address != nil {
-		t.Fatalf("after saving the shipping address: %s", rec.Body)
-	}
-	wantStatus(t, post(t, a, base+"/billing", `{"name":"Kasse Crows","street":"Rabenweg 2","zip":"50667","city":"Köln"}`, manager...), http.StatusOK, "")
-	// The address is sealed at rest, and the audit log never holds it.
-	list, err := s.TeamAddresses(context.Background(), 1)
-	if err != nil || len(list) != 2 {
-		t.Fatalf("stored addresses = %v, %v", list, err)
-	}
-	if strings.Contains(string(list[0].Address)+string(list[1].Address), "Rabenweg") {
-		t.Fatal("address stored in the clear")
-	}
-	if e := hasAudit(t, s, "team.address_save"); e == nil || e.Detail == nil || strings.Contains(*e.Detail, "Rabenweg") {
-		t.Fatalf("audit entry = %+v", e)
-	}
-
-	// Admins read both, and each look is recorded.
-	wantStatus(t, post(t, a, "/api/admin/teams/1/addresses", `{}`, manager...), http.StatusForbidden, "forbidden")
-	rec = post(t, a, "/api/admin/teams/1/addresses", `{}`, admin...)
-	wantStatus(t, rec, http.StatusOK, "")
-	if got := decode[teamAddressesResp](t, rec.Body.Bytes()); got.Shipping.Address == nil || got.Billing.Address == nil || got.Billing.Address.Name != "Kasse Crows" {
-		t.Fatalf("admin's view: %s", rec.Body)
-	}
-	if hasAudit(t, s, "team.address_viewed") == nil {
-		t.Fatal("the admin's look isn't audited")
-	}
-	wantStatus(t, post(t, a, "/api/admin/teams/999/addresses", `{}`, admin...), http.StatusNotFound, "not_found")
-
-	rec = post(t, a, base+"/billing/delete", `{}`, manager...)
-	wantStatus(t, rec, http.StatusOK, "")
-	if got := decode[teamAddressesResp](t, rec.Body.Bytes()); got.Billing.Address != nil || got.Shipping.Address == nil {
-		t.Fatalf("after deleting the billing address: %s", rec.Body)
-	}
-	wantStatus(t, post(t, a, base+"/billing/delete", `{}`, manager...), http.StatusNotFound, "not_found")
-}
 
 func TestManagerExport(t *testing.T) {
 	a, s, manager := managerLeague(t)
-	box, err := secretbox.FromKey(strings.Repeat("42", 32))
-	if err != nil {
-		t.Fatal(err)
-	}
-	a.WithSecrets(box)
 	_, otherSession := loggedIn(t, s, "stranger@example.org", "manager")
 	wantStatus(t, get(t, a, "/api/manager/team/crows/export"), http.StatusUnauthorized, "unauthorized")
 	wantStatus(t, get(t, a, "/api/manager/team/crows/export", cookieOf(otherSession)...), http.StatusNotFound, "not_found")
-	wantStatus(t, post(t, a, "/api/manager/team/crows/addresses/shipping",
-		`{"name":"Soot Crows","street":"Rabenweg 1","zip":"50667","city":"Köln"}`, manager...), http.StatusOK, "")
 	co, _ := loggedIn(t, s, "co@example.org", "manager")
 	if _, _, err := s.AddManager(context.Background(), 1, co.Email, nil, time.Now()); err != nil {
 		t.Fatal(err)
@@ -125,7 +31,6 @@ func TestManagerExport(t *testing.T) {
 	got := decode[struct {
 		ExportedAt string                      `json:"exportedAt"`
 		Data       map[string][]map[string]any `json:"data"`
-		Addresses  teamAddressesResp           `json:"addresses"`
 	}](t, rec.Body.Bytes())
 	if acc := got.Data["account"]; len(acc) != 1 || acc[0]["email"] != "m@example.org" || acc[0]["roles"] != "manager" {
 		t.Fatalf("account = %v", got.Data["account"])
@@ -133,15 +38,12 @@ func TestManagerExport(t *testing.T) {
 	if len(got.Data["roster"]) != 2 || len(got.Data["team"]) != 1 || len(got.Data["sessions"]) != 1 {
 		t.Fatalf("export = %s", rec.Body)
 	}
-	if got.Addresses.Shipping.Address == nil || got.Addresses.Shipping.Address.City != "Köln" {
-		t.Fatalf("addresses = %+v", got.Addresses)
-	}
 	body := rec.Body.String()
 	// The judge's note on a warning and a co-manager's address aren't the caller's to get.
 	if len(got.Data["warnings"]) != 1 || len(got.Data["managers"]) != 2 {
 		t.Fatalf("warnings = %v, managers = %v", got.Data["warnings"], got.Data["managers"])
 	}
-	for _, want := range []string{"ann#1", `"activity"`, `"team.address_save"`, "Name co@example.org", "Zu spät am Tisch"} {
+	for _, want := range []string{"ann#1", `"activity"`, "Name co@example.org", "Zu spät am Tisch"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("export lacks %s", want)
 		}

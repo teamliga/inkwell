@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getJSON, postFile, postJSON } from "./client";
-import type { Address, TeamRef } from "./judge";
+import type { TeamRef } from "./judge";
 import type { Stage } from "./matches";
 import type { Channel, StreamerLinks, StreamStats } from "./streamer";
 
@@ -18,13 +18,11 @@ export type AdminStreamer = {
   dueCents: number;
   paidCents: number;
   paidAt: string | null;
-  kit: { hasAddress: boolean; updatedAt: string | null; shippedAt: string | null };
   onboarding: { done: number; total: number };
   callDone: boolean;
 };
 
 export type AdminStreamers = {
-  kitEnabled: boolean;
   // The season with the rate and pay: during a dach2027 season the one before
   // it. paid is false once there is nothing left to show from that one.
   season: { id: number; name: string; rateCents: number } | null;
@@ -101,18 +99,7 @@ export const useRecordPayout = () =>
 
 export const useDeletePayout = () => useListMutation((id: number) => postJSON<AdminStreamers>(`${path(id)}/payout/delete`, {}));
 
-export const useMarkStreamerShipped = () => useListMutation((id: number) => postJSON<AdminStreamers>(`${path(id)}/kit/shipped`, {}));
-
 export const useSetStreamRate = () => useListMutation((rateCents: number) => postJSON<AdminStreamers>("/api/admin/streamers/rate", { rateCents }));
-
-// Revealing is audited, so the activity log is refetched as after any change.
-export function useRevealStreamerKit() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (id: number) => postJSON<{ address: Address }>(`${path(id)}/kit/reveal`, {}),
-    onSuccess: () => void client.invalidateQueries({ queryKey: ["admin", "audit"] }),
-  });
-}
 
 export function useAdminStreams() {
   return useQuery({ queryKey: streamsKey, queryFn: ({ signal }) => getJSON<AdminStreams>("/api/admin/streams", signal) });

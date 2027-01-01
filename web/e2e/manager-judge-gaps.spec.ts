@@ -69,14 +69,14 @@ test.describe("manager", () => {
     await expect(league.getByText(t.streamersTitle)).toBeVisible();
   });
 
-  test("the shipping page offers the data export", async ({ page }) => {
-    const t = de.manager.shipping;
-    await page.goto("/manager/versand");
+  test("the data page offers the data export", async ({ page }) => {
+    const t = de.manager.data;
+    await page.goto("/manager/daten");
     const response = await page.request.get("/api/manager/team/tintenfische-koeln/export");
     expect(response.ok()).toBe(true);
     expect(response.headers()["content-disposition"]).toContain("inkwell-datenauskunft-tintenfische-koeln-");
     const body = await response.json();
     expect(body.data.account[0].email).toBe("manager@example.org");
-    await expect(page.getByRole("link", { name: t.exportDownload })).toHaveAttribute("href", "/api/manager/team/tintenfische-koeln/export");
+    await expect(page.getByRole("link", { name: t.download })).toHaveAttribute("href", "/api/manager/team/tintenfische-koeln/export");
   });
 });

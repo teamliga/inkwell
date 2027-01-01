@@ -33,7 +33,7 @@ type API struct {
 	views    *Views
 	viewPage func(r *http.Request, path string) (string, bool)
 	hub      *roomHub
-	// Seals the judges' and streamers' shipping addresses; nil: INKWELL_SECRET_KEY unset, kits off.
+	// Seals the Twitch tokens; nil: INKWELL_SECRET_KEY unset, Twitch off.
 	secrets *secretbox.Box
 	// The env file's Twitch app (TWITCH_CLIENT_ID/SECRET), or nil; one stored
 	// in the settings takes its place (twitchClient).
@@ -87,7 +87,6 @@ func New(s *store.Store, publicURL string) *API {
 	a.routeCasters()
 	a.routeTwitch()
 	a.routeSetChamps()
-	a.routeContests()
 	a.routeSponsors()
 	a.routeRecruit()
 	a.routeQuali()
@@ -132,6 +131,12 @@ func (a *API) WithClock(now func() time.Time) *API {
 
 func (a *API) WithSetChamps() *API {
 	a.setChamps = true
+	return a
+}
+
+// WithSecrets turns on what needs INKWELL_SECRET_KEY: the Twitch tokens.
+func (a *API) WithSecrets(b *secretbox.Box) *API {
+	a.secrets = b
 	return a
 }
 

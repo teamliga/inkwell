@@ -34,7 +34,6 @@ import { de } from "../../i18n/de";
 import { cn } from "../../lib/cn";
 import { formatDay } from "../../lib/format";
 import { slugify } from "../../lib/slug";
-import { TeamAddressesDialog } from "./TeamAddressesDialog";
 import {
   Badge,
   Button,
@@ -62,7 +61,7 @@ const common = de.admin;
 
 type Season = NonNullable<AdminTeams["season"]>;
 
-type Dialogs = { create: void; edit: AdminTeam; logo: AdminTeam; managers: AdminTeam; addresses: AdminTeam; entry: AdminTeam; leave: AdminTeam; delete: AdminTeam };
+type Dialogs = { create: void; edit: AdminTeam; logo: AdminTeam; managers: AdminTeam; entry: AdminTeam; leave: AdminTeam; delete: AdminTeam };
 
 // Teams is /admin/teams: every team with its details and logo, and its
 // division in the season shown.
@@ -98,7 +97,6 @@ export default function Teams() {
           edit: (team) => <TeamDialog team={team} onDone={dialog.close} />,
           logo: (team) => <LogoDialog team={team} onDone={dialog.close} />,
           managers: (team) => <ManagersDialog team={team} />,
-          addresses: (team) => <TeamAddressesDialog team={team} />,
           delete: (team) => <DeleteDialog team={team} onDone={dialog.close} />,
           entry: (team) => season && <EntryDialog team={team} season={season} onDone={dialog.close} />,
           leave: (team) => season && <LeaveDialog team={team} season={season} onDone={dialog.close} />,
@@ -207,7 +205,6 @@ function TeamMenu({ team, season, dach, dialog }: { team: AdminTeam; season: Sea
       <DropdownMenuItem onSelect={() => dialog.open("edit", team)}>{common.edit}</DropdownMenuItem>
       <DropdownMenuItem onSelect={() => dialog.open("logo", team)}>{t.editLogo}</DropdownMenuItem>
       <DropdownMenuItem onSelect={() => dialog.open("managers", team)}>{tm.menu}</DropdownMenuItem>
-      <DropdownMenuItem onSelect={() => dialog.open("addresses", team)}>{t.addresses.menu}</DropdownMenuItem>
       {season && (
         <>
           <DropdownMenuSeparator />

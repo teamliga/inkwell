@@ -56,7 +56,7 @@ func (s *Store) PruneAuditLog(ctx context.Context, now time.Time) (int64, error)
 
 // EraseAccount anonymises an account for good: its email, name, password,
 // roles and everything only it owns go, also what was sent under its address
-// (messages, applications, contest entries), and the activity log no longer
+// (messages, applications), and the activity log no longer
 // names it. What it did for the league (results entered, decks approved, chat
 // messages, streams) stays without a name; matches still to come lose their
 // judge or streamer. A team's pending qualifier registration keeps its contact
@@ -95,12 +95,10 @@ func (s *Store) EraseAccount(ctx context.Context, id int64, by *int64, now time.
 			{"DELETE FROM account_roles WHERE account_id = ?", []any{id}},
 			{"DELETE FROM team_managers WHERE account_id = ?", []any{id}},
 			{"DELETE FROM judge_slots WHERE account_id = ?", []any{id}},
-			{"DELETE FROM kit_addresses WHERE account_id = ?", []any{id}},
 			{"DELETE FROM twitch_oauth_states WHERE account_id = ?", []any{id}},
 			{"DELETE FROM recruit_applications WHERE lower(trim(email)) = ?", []any{a.Email}},
 			{"DELETE FROM judge_tests WHERE lower(trim(email)) = ?", []any{a.Email}},
 			{"DELETE FROM contact_messages WHERE email = ?", []any{a.Email}},
-			{"DELETE FROM contest_entries WHERE lower(trim(email)) = ?", []any{a.Email}},
 			{"UPDATE quali_registrations SET email = NULL, manager_name = NULL, discord = NULL WHERE lower(trim(email)) = ? AND status <> 'pending'", []any{a.Email}},
 			{"UPDATE matches SET judge_id = NULL WHERE judge_id = ? AND NOT has_result", []any{id}},
 			{`UPDATE player_accounts SET revoked_at = coalesce(revoked_at, max(?, verified_at)), account_id = NULL, reason = ?
@@ -505,10 +503,9 @@ func collectSections(ctx context.Context, tx *sql.Tx, into map[string][]map[stri
 }
 
 // AccountExport is everything personal stored about an account, section by
-// section. The kit address comes sealed, for the caller to open.
+// section.
 type AccountExport struct {
-	Sections   map[string][]map[string]any
-	KitAddress []byte
+	Sections map[string][]map[string]any
 }
 
 // ExportAccountData collects the export for an account, whatever its roles,
@@ -546,13 +543,8 @@ func (s *Store) ExportAccountData(ctx context.Context, id int64) (*AccountExport
 			exportSection{"streamerPayouts", `SELECT se.name AS season, p.paid_cents AS paidCents, p.paid_at AS paidAt, p.note
 				FROM streamer_payouts p JOIN streamers s ON s.id = p.streamer_id JOIN seasons se ON se.id = p.season_id
 				WHERE s.account_id = ? ORDER BY p.paid_at`, []any{id}},
-			exportSection{"kit", "SELECT updated_at AS updatedAt, shipped_at AS shippedAt FROM kit_addresses WHERE account_id = ?", []any{id}},
 		)
 		if err := collectSections(ctx, tx, d.Sections, sections); err != nil {
-			return err
-		}
-		err = tx.QueryRowContext(ctx, "SELECT address FROM kit_addresses WHERE account_id = ?", id).Scan(&d.KitAddress)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
 		return audit(ctx, tx, &id, "account.data_export", "", nil)

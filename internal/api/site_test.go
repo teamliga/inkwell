@@ -33,7 +33,12 @@ func TestSiteContentStartsEmpty(t *testing.T) {
 			t.Errorf("%s shown without content", area)
 		}
 	}
-	if _, has := site.Areas["community"]; has || len(site.Areas) != 5 {
+	for _, gone := range []string{"community", "contests"} {
+		if _, has := site.Areas[gone]; has {
+			t.Errorf("areas = %v, with %s", site.Areas, gone)
+		}
+	}
+	if len(site.Areas) != 4 {
 		t.Errorf("areas = %v", site.Areas)
 	}
 }
@@ -42,7 +47,7 @@ func TestSiteContentFollowsTheData(t *testing.T) {
 	a, s := seeded(t)
 	a.WithSetChamps()
 	site := siteOf(t, a)
-	for _, area := range []string{"sponsors", "contests", "setChamps", "streamerTeam", "qualifier"} {
+	for _, area := range []string{"sponsors", "setChamps", "streamerTeam", "qualifier"} {
 		if !site.Areas[area] {
 			t.Errorf("the demo's %s are hidden", area)
 		}
@@ -51,11 +56,11 @@ func TestSiteContentFollowsTheData(t *testing.T) {
 		t.Errorf("pages = %v", site.Pages)
 	}
 
-	exec(t, s, `UPDATE sponsors SET active = 0; UPDATE contests SET published = 0;
+	exec(t, s, `UPDATE sponsors SET active = 0;
 		UPDATE pages SET body = '  ' WHERE slug = 'ueber-uns'`)
 	site = siteOf(t, a)
-	if site.Areas["sponsors"] || site.Areas["contests"] {
-		t.Errorf("areas = %v, want sponsors and contests hidden", site.Areas)
+	if site.Areas["sponsors"] {
+		t.Errorf("areas = %v, want sponsors hidden", site.Areas)
 	}
 	if slices.Contains(site.Pages, "ueber-uns") {
 		t.Errorf("a page of blanks is listed: %v", site.Pages)

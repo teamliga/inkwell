@@ -70,7 +70,6 @@ var viewAreas = map[string]string{
 	"qualifikation": "quali", "quali-turnier": "quali",
 	"streamer-team": "streams",
 	"set-champs":    "setChamps",
-	"gewinnspiel":   "contests",
 	"sponsoren":     "partners", "partner": "partners", "mediakit": "partners",
 	"regelwerk": "info", "mitmachen": "info", "ueber-uns": "info", "impressum": "info", "datenschutz": "info",
 }

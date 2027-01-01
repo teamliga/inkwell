@@ -11,13 +11,11 @@ import (
 	"inkwell/internal/store"
 )
 
-// The admin's judge pages: the judges with their kits (/admin/judges) and the
-// judge test's questions and links.
+// The admin's judge pages: the judges (/admin/judges) and the judge test's
+// questions and links.
 
 func (a *API) routeAdminJudges(admin func(handlerFunc) http.Handler) {
 	a.mux.Handle("GET /api/admin/judges", admin(a.adminJudges))
-	a.mux.Handle("POST /api/admin/judges/{id}/kit/reveal", admin(a.mutation(a.adminRevealKit)))
-	a.mux.Handle("POST /api/admin/judges/{id}/kit/shipped", admin(a.mutation(a.adminShipKit)))
 	a.mux.Handle("GET /api/admin/judge-test", admin(a.adminJudgeTest))
 	a.mux.Handle("POST /api/admin/judge-test/questions", admin(a.mutation(a.adminCreateQuestion)))
 	a.mux.Handle("POST /api/admin/judge-test/questions/{id}", admin(a.mutation(a.adminUpdateQuestion)))
@@ -25,14 +23,6 @@ func (a *API) routeAdminJudges(admin func(handlerFunc) http.Handler) {
 	a.mux.Handle("POST /api/admin/judge-test/links", admin(a.mutation(a.adminCreateTestLink)))
 	a.mux.Handle("GET /api/admin/judge-test/links/{id}", admin(a.adminTestLink))
 	a.mux.Handle("POST /api/admin/judge-test/links/{id}/delete", admin(a.mutation(a.adminDeleteTestLink)))
-}
-
-var errJudgeNotFound = NotFound("Judge nicht gefunden.")
-
-type adminKitJSON struct {
-	HasAddress bool    `json:"hasAddress"`
-	UpdatedAt  *string `json:"updatedAt"`
-	ShippedAt  *string `json:"shippedAt"`
 }
 
 type adminJudgeJSON struct {
@@ -43,14 +33,12 @@ type adminJudgeJSON struct {
 	Upcoming    int     `json:"upcoming"`
 	LastMatchAt *string `json:"lastMatchAt"`
 	// Matches of the current season judged to the end, for the compensation.
-	Judged int          `json:"judged"`
-	Slots  int          `json:"slots"`
-	Kit    adminKitJSON `json:"kit"`
+	Judged int `json:"judged"`
+	Slots  int `json:"slots"`
 }
 
 type adminJudgesJSON struct {
-	KitEnabled bool             `json:"kitEnabled"`
-	Judges     []adminJudgeJSON `json:"judges"`
+	Judges []adminJudgeJSON `json:"judges"`
 }
 
 func (a *API) adminJudges(w http.ResponseWriter, r *http.Request) error {
@@ -58,32 +46,12 @@ func (a *API) adminJudges(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	out := adminJudgesJSON{KitEnabled: a.secrets != nil, Judges: make([]adminJudgeJSON, len(list))}
+	out := adminJudgesJSON{Judges: make([]adminJudgeJSON, len(list))}
 	for i, j := range list {
-		out.Judges[i] = adminJudgeJSON{j.ID, j.Name, j.Email, j.Status, j.Upcoming, j.LastMatchAt, j.Judged, j.Slots,
-			adminKitJSON{j.HasAddress, j.UpdatedAt, j.ShippedAt}}
+		out.Judges[i] = adminJudgeJSON{j.ID, j.Name, j.Email, j.Status, j.Upcoming, j.LastMatchAt, j.Judged, j.Slots}
 	}
 	writeJSON(w, out)
 	return nil
-}
-
-func (a *API) adminRevealKit(w http.ResponseWriter, r *http.Request) error {
-	id, err := pathID(r, "id", errJudgeNotFound.Message)
-	if err != nil {
-		return err
-	}
-	return kitError(a.revealKit(w, r, id, "judge"), errJudgeNotFound)
-}
-
-func (a *API) adminShipKit(w http.ResponseWriter, r *http.Request) error {
-	id, err := pathID(r, "id", errJudgeNotFound.Message)
-	if err != nil {
-		return err
-	}
-	if err := a.store.ShipKit(r.Context(), id, "judge", &accountFrom(r).ID, a.now()); err != nil {
-		return kitError(err, errJudgeNotFound)
-	}
-	return a.adminJudges(w, r)
 }
 
 type questionJSON struct {

@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"inkwell/internal/secretbox"
 	"inkwell/internal/store"
 )
 
@@ -393,48 +392,6 @@ func TestStreamerSlots(t *testing.T) {
 	id := int64(slots[2]["id"].(float64))
 	wantStatus(t, post(t, a, "/api/streamer/slots/"+strconv.FormatInt(id, 10)+"/delete", `{}`, streamer...), http.StatusOK, "")
 	wantStatus(t, post(t, a, "/api/streamer/slots/"+strconv.FormatInt(id, 10)+"/delete", `{}`, streamer...), http.StatusNotFound, "not_found")
-}
-
-func TestStreamerKit(t *testing.T) {
-	a, s, streamer, admin, _, _ := streamerAPI(t)
-	if k := decode[kitResp](t, get(t, a, "/api/streamer/kit", streamer...).Body.Bytes()); k.Enabled {
-		t.Fatalf("kit without a key = %+v", k)
-	}
-	wantStatus(t, post(t, a, "/api/streamer/kit", demoAddress, streamer...), http.StatusConflict, "conflict")
-
-	box, err := secretbox.FromKey(strings.Repeat("ab", 32))
-	if err != nil {
-		t.Fatal(err)
-	}
-	a.WithSecrets(box)
-	rec := post(t, a, "/api/streamer/kit", demoAddress, streamer...)
-	wantStatus(t, rec, http.StatusOK, "")
-	if k := decode[kitResp](t, rec.Body.Bytes()); !k.Enabled || k.Address == nil || k.Address.Name != "Jo Judge" {
-		t.Fatalf("saved kit = %+v", k)
-	}
-	list := decode[adminStreamersResp](t, get(t, a, "/api/admin/streamers", admin...).Body.Bytes())
-	if !list.KitEnabled || !list.find("demo-streamer").Kit.HasAddress {
-		t.Fatalf("admin list = %+v", list)
-	}
-	rec = post(t, a, "/api/admin/streamers/1/kit/reveal", `{}`, admin...)
-	wantStatus(t, rec, http.StatusOK, "")
-	if !strings.Contains(rec.Body.String(), `"street":"Sternweg 7"`) {
-		t.Fatal(rec.Body)
-	}
-	if e := hasAudit(t, s, "kit.viewed"); e == nil || e.Target == nil || *e.Target != "streamer@example.org" {
-		t.Fatalf("kit.viewed audit = %+v", e)
-	}
-	wantStatus(t, post(t, a, "/api/admin/streamers/2/kit/reveal", `{}`, admin...), http.StatusNotFound, "not_found")
-	rec = post(t, a, "/api/admin/streamers/1/kit/shipped", `{}`, admin...)
-	wantStatus(t, rec, http.StatusOK, "")
-	if s := decode[adminStreamersResp](t, rec.Body.Bytes()).find("demo-streamer"); s.Kit.HasAddress || s.Kit.ShippedAt == nil {
-		t.Fatalf("after shipping = %+v", s)
-	}
-	if hasAudit(t, s, "kit.shipped") == nil {
-		t.Fatal("no kit.shipped audit")
-	}
-	rec = post(t, a, "/api/streamer/kit/delete", `{}`, streamer...)
-	wantStatus(t, rec, http.StatusOK, "")
 }
 
 type overlayResp struct {

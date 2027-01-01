@@ -41,7 +41,7 @@ type config struct {
 	original string
 	// How password reset mails go out; nil is mail.Off.
 	mail mail.Sender
-	// From INKWELL_SECRET_KEY; nil turns the judge kit addresses off.
+	// From INKWELL_SECRET_KEY; nil turns Twitch and stored passwords and webhooks off.
 	secrets *secretbox.Box
 	// From TWITCH_CLIENT_ID/TWITCH_CLIENT_SECRET, only with secrets; nil turns Twitch off.
 	twitch *twitch.Client
@@ -146,7 +146,7 @@ func main() {
 		log.Printf("MAIL_LOG=1: mails are written to this log, not sent, unless an admin sets up a server in /admin/integrationen")
 	}
 	if cfg.secrets == nil {
-		log.Printf("INKWELL_SECRET_KEY unset: Twitch, judge kits and stored passwords and webhooks are off")
+		log.Printf("INKWELL_SECRET_KEY unset: Twitch and stored passwords and webhooks are off")
 	}
 	// From here on, mails and Discord posts follow /admin/integrationen.
 	cfg.mail = settings.Mailer{Settings: cfg.settings}

@@ -32,8 +32,6 @@ export const adminPages = [
   { path: "/admin/streamer", title: de.admin.sections.streamer },
   { path: "/admin/streamer?ansicht=streams", title: de.admin.sections.streamer },
   { path: "/admin/set-champs", title: de.admin.sections.setChamps },
-  { path: "/admin/gewinnspiele", title: de.admin.sections.contests },
-  { path: "/admin/gewinnspiele?id=2", title: de.admin.sections.contests },
   { path: "/admin/sponsoren", title: de.admin.sections.sponsors },
   { path: "/admin/rekrutierung", title: de.admin.sections.recruit },
   { path: "/admin/kalender", title: de.admin.sections.calendarEntries },
@@ -55,7 +53,7 @@ export const managerPages = [
   { path: "/manager/termine/132", title: de.manager.sections.schedule },
   { path: "/manager/umfragen", title: de.manager.sections.surveys },
   { path: "/manager/beitrag", title: de.manager.sections.billing },
-  { path: "/manager/versand", title: de.manager.sections.shipping },
+  { path: "/manager/daten", title: de.manager.sections.data },
 ];
 
 // testdata/demo/008_draft.sql: the judge of match 126, and the manager of its team B.
@@ -68,7 +66,6 @@ export const judgePages = [
   { path: "/judge/matches", title: de.judge.sections.matches },
   { path: "/judge/verfuegbarkeit", title: de.judge.sections.slots },
   { path: "/judge/verwarnungen", title: de.judge.sections.warnings },
-  { path: "/judge/versand", title: de.judge.sections.kit },
 ];
 
 // testdata/demo: the unsubmitted test link for "Demo Kandidat".
@@ -99,15 +96,13 @@ export const streamerTeamPages = [
   { path: demoCaster, title: de.caster.title },
 ];
 
-// testdata/demo/014_extras.sql: the open contest and the recruit link for judges.
+// testdata/demo/014_extras.sql: the recruit link for judges.
 export const demoRecruit = "/r#inkwell-demo-recruit";
 
 export const extrasPages = [
   { path: "/set-champs", title: de.setChamps.title },
   { path: "/set-champs/ergebnisse", title: de.setChamps.resultsTitle },
   { path: "/set-champs/rangliste", title: de.setChamps.rankingTitle },
-  { path: "/gewinnspiel", title: de.contests.title },
-  { path: "/gewinnspiel/winterlos", title: "Winterlos" },
   { path: "/sponsoren", title: de.sponsors.title },
   { path: "/sponsoren/spielwiese-tintenhafen", title: "Spielwiese Tintenhafen" },
   { path: demoRecruit, title: de.recruit.titles.judge },
@@ -129,7 +124,6 @@ export const streamerPages = [
   { path: "/streamer/overlay", title: de.streamer.sections.overlay },
   { path: "/streamer/profil", title: de.streamer.sections.profile },
   { path: "/streamer/verguetung", title: de.streamer.sections.compensation },
-  { path: "/streamer/versand", title: de.streamer.sections.kit },
   { path: "/streamer/briefing/127", title: de.streamer.sections.overview },
 ];
 

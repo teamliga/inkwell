@@ -14,7 +14,8 @@ const t = de.judge.overview;
 
 type Dialogs = { release: JudgeMatch };
 
-// Overview is /judge: the matches the judge has claimed.
+// Overview is /judge: the matches the judge has claimed, and how many of the
+// season count for the compensation.
 export default function Overview() {
   const query = useJudgeMatches();
   const dialog = useDialog<Dialogs>();
@@ -24,44 +25,49 @@ export default function Overview() {
       <JudgeCalls />
       <Query query={query} loading={<Skeleton className="h-64" />}>
         {(data) => (
-          <Panel title={t.mineTitle}>
-            {data.mine.length === 0 ? (
-              <div className="flex flex-col items-start gap-3">
-                <p className="text-sm text-muted">{t.none}</p>
-                <Link to="/judge/matches" className="text-sm font-semibold">
-                  {t.toOpen}
-                </Link>
-              </div>
-            ) : (
-              <ul className="flex flex-col divide-y divide-border">
-                {data.mine.map((m) => (
-                  <li key={m.id} className="py-3 first:pt-0 last:pb-0">
-                    <MatchRow
-                      match={m}
-                      badge={m.hasResult && <Badge tone="steel">{t.played}</Badge>}
-                      actions={
-                        <>
-                          <Button variant="secondary" size="sm" asChild>
-                            <Link to={`/match/${m.id}`}>
-                              <DoorOpen />
-                              {t.toRoom}
-                            </Link>
-                          </Button>
-                          {m.canRelease && (
-                            <Button variant="ghost" size="sm" onClick={() => dialog.open("release", m)}>
-                              {t.release}
+          <>
+            <Panel title={t.mineTitle}>
+              {data.mine.length === 0 ? (
+                <div className="flex flex-col items-start gap-3">
+                  <p className="text-sm text-muted">{t.none}</p>
+                  <Link to="/judge/matches" className="text-sm font-semibold">
+                    {t.toOpen}
+                  </Link>
+                </div>
+              ) : (
+                <ul className="flex flex-col divide-y divide-border">
+                  {data.mine.map((m) => (
+                    <li key={m.id} className="py-3 first:pt-0 last:pb-0">
+                      <MatchRow
+                        match={m}
+                        badge={m.hasResult && <Badge tone="steel">{t.played}</Badge>}
+                        actions={
+                          <>
+                            <Button variant="secondary" size="sm" asChild>
+                              <Link to={`/match/${m.id}`}>
+                                <DoorOpen />
+                                {t.toRoom}
+                              </Link>
                             </Button>
-                          )}
-                        </>
-                      }
-                    >
-                      {!m.canRelease && !m.hasResult && <p className="mt-1 text-xs text-muted">{t.locked}</p>}
-                    </MatchRow>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Panel>
+                            {m.canRelease && (
+                              <Button variant="ghost" size="sm" onClick={() => dialog.open("release", m)}>
+                                {t.release}
+                              </Button>
+                            )}
+                          </>
+                        }
+                      >
+                        {!m.canRelease && !m.hasResult && <p className="mt-1 text-xs text-muted">{t.locked}</p>}
+                      </MatchRow>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+            <Panel title={t.compensationTitle}>
+              <p className="text-sm">{t.compensation(data.judged)}</p>
+            </Panel>
+          </>
         )}
       </Query>
       <DialogSwitch dialog={dialog} views={{ release: (m) => <ReleaseDialog match={m} onDone={dialog.close} /> }} />

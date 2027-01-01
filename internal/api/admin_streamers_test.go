@@ -25,12 +25,7 @@ type adminStreamerResp struct {
 	DueCents     int     `json:"dueCents"`
 	PaidCents    int     `json:"paidCents"`
 	PaidAt       *string `json:"paidAt"`
-	Kit          struct {
-		HasAddress bool    `json:"hasAddress"`
-		UpdatedAt  *string `json:"updatedAt"`
-		ShippedAt  *string `json:"shippedAt"`
-	} `json:"kit"`
-	Onboarding struct {
+	Onboarding   struct {
 		Done  int `json:"done"`
 		Total int `json:"total"`
 	} `json:"onboarding"`
@@ -38,8 +33,7 @@ type adminStreamerResp struct {
 }
 
 type adminStreamersResp struct {
-	KitEnabled bool `json:"kitEnabled"`
-	Season     *struct {
+	Season *struct {
 		ID        int64  `json:"id"`
 		Name      string `json:"name"`
 		RateCents int    `json:"rateCents"`
@@ -66,7 +60,7 @@ func TestAdminStreamers(t *testing.T) {
 	wantStatus(t, get(t, a, "/api/admin/streamers", manager...), http.StatusForbidden, "forbidden")
 
 	list := decode[adminStreamersResp](t, get(t, a, "/api/admin/streamers", admin...).Body.Bytes())
-	if list.KitEnabled || list.Season == nil || list.Season.RateCents != 1500 || len(list.Streamers) != 2 {
+	if list.Season == nil || list.Season.RateCents != 1500 || len(list.Streamers) != 2 {
 		t.Fatalf("list = %+v", list)
 	}
 	d := list.find("demo-streamer")

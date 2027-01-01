@@ -572,9 +572,6 @@ type StreamerSummary struct {
 	// In the season that pays; once that's over, only of streams it pays for.
 	StatsMissing int
 	Compensation
-	HasAddress     bool
-	KitUpdatedAt   *string
-	KitShippedAt   *string
 	ManualDone     map[string]bool
 	OnboardingDone int
 }
@@ -592,14 +589,13 @@ func (s *Store) StreamerSummaries(ctx context.Context, now time.Time) ([]Streame
 		        WHERE x.streamer_id = st.id AND m.season_id = pay.id AND m.scheduled_at <= ?1 AND x.stats_at IS NULL
 		          AND (pay.id = se.id OR x.channel IN ('ltd1', 'ltd2'))),
 		       coalesce(pay.stream_rate_cents, 0), `+paidStreams("st.id", "pay.id")+`,
-		       coalesce(p.paid_cents, 0), p.paid_at, k.address IS NOT NULL, k.updated_at, k.shipped_at,
+		       coalesce(p.paid_cents, 0), p.paid_at,
 		       (SELECT group_concat(step) FROM streamer_onboarding o WHERE o.streamer_id = st.id)
 		FROM streamers st
 		LEFT JOIN accounts a ON a.id = st.account_id
 		LEFT JOIN seasons se ON se.is_current
 		LEFT JOIN seasons pay ON pay.id = `+paySeason+`
 		LEFT JOIN streamer_payouts p ON p.streamer_id = st.id AND p.season_id = pay.id
-		LEFT JOIN kit_addresses k ON k.account_id = st.account_id
 		ORDER BY st.name COLLATE NOCASE, st.id`, stamp(now))
 	if err != nil {
 		return nil, err
@@ -613,7 +609,7 @@ func (s *Store) StreamerSummaries(ctx context.Context, now time.Time) ([]Streame
 		if err := rows.Scan(&x.ID, &x.AccountID, &x.Slug, &x.Name, &x.Bio, &x.Twitch, &x.YouTube, &x.Instagram, &x.TwitterX,
 			&x.Facebook, &x.StreamURL, &x.Discord, &x.Public, &x.PhotoPath, &x.HasOverlay, &x.ActiveMatchID, &x.ConsentAt,
 			&accID, &email, &status, &x.Upcoming, &x.Streams, &x.StatsMissing, &x.RateCents, &x.Compensation.Streams,
-			&x.PaidCents, &x.PaidAt, &x.HasAddress, &x.KitUpdatedAt, &x.KitShippedAt, &steps); err != nil {
+			&x.PaidCents, &x.PaidAt, &steps); err != nil {
 			return nil, err
 		}
 		if accID != nil {

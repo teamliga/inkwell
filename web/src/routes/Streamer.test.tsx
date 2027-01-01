@@ -111,7 +111,7 @@ function fake({ roles = ["streamer"] as Role[], state = initial() } = {}) {
       if (url === "/api/auth/me") return json({ account: { id: 7, email: "sam@example.org", name: "Sam", roles } });
       if (url === "/api/public/logos") return json({ teams: {} });
       if (url === "/api/admin/streamers") {
-        return json({ kitEnabled: true, season: null, streamers: [{ id: 3, slug: "demo-streamer", name: "Demo-Streamer" }, { id: 4, slug: "zweite", name: "Zweite" }] });
+        return json({ season: null, streamers: [{ id: 3, slug: "demo-streamer", name: "Demo-Streamer" }, { id: 4, slug: "zweite", name: "Zweite" }] });
       }
       if (url === "/api/streamer/me" && roles.includes("streamer")) return json(s.me);
       if (url === "/api/streamer/me") return err(404, "Wähle einen Streamer.");
@@ -450,6 +450,7 @@ test("a dach2027 season streams on the own channel, without stats or pay", async
   expect(await screen.findByText("Eigener Kanal")).toBeInTheDocument();
   expect(screen.getByText(/ · Liga 1 · /)).toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "Vergütung" })).not.toBeInTheDocument();
+  expect(within(screen.getByRole("navigation", { name: "Streamer-Bereich" })).queryByText("Organisation")).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Zahlen eintragen" })).not.toBeInTheDocument();
   expect(screen.queryByText(/Zahlen fehlen/)).not.toBeInTheDocument();
 

@@ -4,7 +4,7 @@ import { de } from "../i18n/de";
 import { infoLinks, pageShown, visibleSections, type PageSlug } from "./nav";
 
 // useNav is the navigation as far as it has content: optional areas (sponsors,
-// raffles, Set Champs, …) and empty pages stay out until an admin fills them.
+// Set Champs, …) and empty pages stay out until an admin fills them.
 export function useNav() {
   const site = useSite().data;
   return useMemo(

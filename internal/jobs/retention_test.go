@@ -59,17 +59,12 @@ func TestPruneMatchChat(t *testing.T) {
 	}
 }
 
-func TestPruneContestsAndApplications(t *testing.T) {
+func TestPruneApplications(t *testing.T) {
 	s := newStore(t)
 	ctx := context.Background()
 	now := time.Date(2026, 11, 8, 3, 0, 0, 0, time.UTC)
 	err := s.Write(ctx, func(tx *sql.Tx) error {
 		_, err := tx.Exec(`
-			INSERT INTO contests (id, slug, title, starts_at, ends_at, created_at) VALUES
-				(1, 'alt', 'Alt', '2026-01-01T00:00:00Z', '2026-02-01T00:00:00Z', '2026-01-01T00:00:00Z'),
-				(2, 'neu', 'Neu', '2026-10-01T00:00:00Z', '2026-11-01T00:00:00Z', '2026-10-01T00:00:00Z');
-			INSERT INTO contest_entries (contest_id, name, email, created_at) VALUES
-				(1, 'A', 'a@example.org', '2026-01-02T00:00:00Z'), (2, 'B', 'b@example.org', '2026-10-02T00:00:00Z');
 			INSERT INTO recruit_applications (kind, name, email, discord, created_at, status, handled_at) VALUES
 				('judge', 'C', 'c@example.org', 'c', '2026-01-02T00:00:00Z', 'declined', '2026-01-03T00:00:00Z'),
 				('judge', 'D', 'd@example.org', 'd', '2026-10-02T00:00:00Z', 'open', NULL);`)
@@ -80,12 +75,6 @@ func TestPruneContestsAndApplications(t *testing.T) {
 	}
 	if err := Prune(ctx, s, now); err != nil {
 		t.Fatal(err)
-	}
-	if old, _ := s.ContestEntries(ctx, 1); len(old) != 0 {
-		t.Fatalf("entries of an old contest left: %+v", old)
-	}
-	if recent, _ := s.ContestEntries(ctx, 2); len(recent) != 1 {
-		t.Fatalf("entries of a recent contest = %+v", recent)
 	}
 	if apps, _ := s.RecruitApplications(ctx); len(apps) != 1 || apps[0].Name != "D" {
 		t.Fatalf("applications = %+v", apps)

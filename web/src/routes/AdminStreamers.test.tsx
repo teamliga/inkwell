@@ -22,14 +22,12 @@ const streamer = (id: number, over: Partial<AdminStreamer> = {}): AdminStreamer 
   dueCents: 0,
   paidCents: 0,
   paidAt: null,
-  kit: { hasAddress: false, updatedAt: null, shippedAt: null },
   onboarding: { done: 0, total: 7 },
   callDone: false,
   ...over,
 });
 
 const list = (): AdminStreamers => ({
-  kitEnabled: true,
   season: { id: 2, name: "Saison 2", rateCents: 1500 },
   paid: true,
   streamers: [
@@ -247,12 +245,9 @@ test("the streams tab assigns a stream to another streamer and links the CSV", a
   expect(posts(calls).at(-1)).toEqual({ method: "POST", url: "/api/admin/streams/127", body: { streamerId: 4, channel: "ltd2", coStreamer: "Kim" } });
 });
 
-test("audit labels name the kit and streamer actions", async () => {
+test("audit labels name the streamer actions", async () => {
   const { de } = await import("../i18n/de");
   const actions = de.admin.activity.actions;
-  expect(actions["kit.viewed"]).toBeTruthy();
-  expect(actions["kit.shipped"]).toBeTruthy();
-  expect(actions["judge.kit_viewed"]).toBeUndefined();
   for (const a of [
     "streamer.create", "streamer.update", "streamer.delete", "streamer.photo", "streamer.link", "streamer.onboarding",
     "stream.claim", "stream.release", "stream.update", "stream.stats", "stream.assign", "streamer.payout", "season.stream_rate",

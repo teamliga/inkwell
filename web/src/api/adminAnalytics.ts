@@ -32,7 +32,6 @@ export type ViewArea =
   | "quali"
   | "streams"
   | "setChamps"
-  | "contests"
   | "partners"
   | "info"
   | "other"

@@ -38,7 +38,6 @@ type facts struct {
 	RegistrationDays                     int
 	RecruitHandledDays, RecruitOpenDays  int
 	JudgeTestDays, JudgeTestExpiredDays  int
-	ContestEntryDays, ContestWinnerDays  int
 	Backups                              int
 	ErasedPlayer                         string
 }
@@ -62,7 +61,6 @@ func Draft(slug string, site Site) (body string, ok bool, err error) {
 		RegistrationDays:   store.RegistrationKeepDays,
 		RecruitHandledDays: store.RecruitHandledDays, RecruitOpenDays: store.RecruitOpenDays,
 		JudgeTestDays: store.JudgeTestKeepDays, JudgeTestExpiredDays: store.JudgeTestExpiredDays,
-		ContestEntryDays: store.ContestEntryDays, ContestWinnerDays: store.ContestWinnerDays,
 		Backups:      jobs.BackupsKept,
 		ErasedPlayer: store.ErasedName,
 	})

@@ -98,10 +98,6 @@ var pageMetas = map[string]pageMeta{
 		Title:       "Set Champs: Rangliste · Inkwell",
 		Description: "Wer bei den Set-Meisterschaften am weitesten kam: Punkte für jede Top-8-Platzierung, je Set und gesamt.",
 	},
-	"/gewinnspiel": {
-		Title:       "Gewinnspiele · Inkwell",
-		Description: "Laufende und vergangene Gewinnspiele der Lorcana-Teamliga.",
-	},
 	"/sponsoren": {
 		Title:       "Sponsoren · Inkwell",
 		Description: "Die Sponsoren, die die Lorcana-Teamliga möglich machen.",
@@ -297,16 +293,12 @@ func (s *spa) lookupMeta(r *http.Request, clean string) (pageMeta, string, bool)
 		var slug string
 		title, description, slug, ok, err = s.lookup.PlayerTitle(r, rest)
 		canonical = "/player/" + slug
-	} else if kind, slug, found := extrasPage(clean); found {
-		et, has := s.lookup.(extrasTitles)
+	} else if rest, found := strings.CutPrefix(clean, "/sponsoren/"); found && isSlug(rest) {
+		st, has := s.lookup.(sponsorTitles)
 		if !has {
 			return pageMeta{}, "", false
 		}
-		if kind == "sponsor" {
-			title, description, ok, err = et.SponsorTitle(r, slug)
-		} else {
-			title, description, ok, err = et.ContestTitle(r, slug)
-		}
+		title, description, ok, err = st.SponsorTitle(r, rest)
 	} else {
 		return pageMeta{}, "", false
 	}
@@ -319,22 +311,9 @@ func (s *spa) lookupMeta(r *http.Request, clean string) (pageMeta, string, bool)
 	return pageMeta{Title: title + " · Inkwell", Description: description}, canonical, true
 }
 
-// extrasTitles looks up the head of a sponsor or contest page.
-type extrasTitles interface {
+// sponsorTitles looks up the head of a sponsor page.
+type sponsorTitles interface {
 	SponsorTitle(r *http.Request, slug string) (title, description string, ok bool, err error)
-	ContestTitle(r *http.Request, slug string) (title, description string, ok bool, err error)
-}
-
-// extrasPage is the kind ("sponsor" or "contest") and slug of a sponsor or
-// contest page; /gewinnspiel/versand is the winners' form, not a contest.
-func extrasPage(clean string) (string, string, bool) {
-	if rest, found := strings.CutPrefix(clean, "/sponsoren/"); found && isSlug(rest) {
-		return "sponsor", rest, true
-	}
-	if rest, found := strings.CutPrefix(clean, "/gewinnspiel/"); found && isSlug(rest) && rest != "versand" {
-		return "contest", rest, true
-	}
-	return "", "", false
 }
 
 // pageID accepts a positive id written without leading zeros, so a page has one URL.

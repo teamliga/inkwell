@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getJSON, postFile, postJSON } from "./client";
-import type { Address, JudgeSlot, Kit, NewJudgeSlot, TeamRef } from "./judge";
+import type { JudgeSlot, NewJudgeSlot, TeamRef } from "./judge";
 import type { Consent } from "./manager";
 import type { Stage } from "./matches";
 
@@ -97,7 +97,6 @@ const query = (sel: string) => (sel ? `?streamer=${encodeURIComponent(sel)}` : "
 const meKey = (sel: string) => ["streamer", sel, "me"] as const;
 const matchesKey = (sel: string) => ["streamer", sel, "matches"] as const;
 const slotsKey = (sel: string) => ["streamer", sel, "slots"] as const;
-const kitKey = (sel: string) => ["streamer", sel, "kit"] as const;
 
 export function useStreamerMe(sel: string) {
   return useQuery({ queryKey: meKey(sel), queryFn: ({ signal }) => getJSON<StreamerProfile>(`/api/streamer/me${query(sel)}`, signal), retry: false });
@@ -182,19 +181,6 @@ export const useDeleteStreamerSlot = (sel: string) => useSlotMutation(sel, (id: 
 export function useCompensation(sel: string) {
   return useQuery({ queryKey: ["streamer", sel, "compensation"], queryFn: ({ signal }) => getJSON<Compensation>(`/api/streamer/compensation${query(sel)}`, signal) });
 }
-
-export function useStreamerKit(sel: string) {
-  return useQuery({ queryKey: kitKey(sel), queryFn: ({ signal }) => getJSON<Kit>(`/api/streamer/kit${query(sel)}`, signal) });
-}
-
-function useKitMutation<V>(sel: string, fn: (vars: V, q: string) => Promise<Kit>) {
-  const client = useQueryClient();
-  return useMutation({ mutationFn: (vars: V) => fn(vars, query(sel)), onSuccess: (body) => client.setQueryData(kitKey(sel), body) });
-}
-
-export const useSaveStreamerKit = (sel: string) => useKitMutation(sel, (a: Address, q) => postJSON<Kit>(`/api/streamer/kit${q}`, a));
-
-export const useDeleteStreamerKit = (sel: string) => useKitMutation<void>(sel, (_, q) => postJSON<Kit>(`/api/streamer/kit/delete${q}`, {}));
 
 // The secret only comes back from this call; the profile then says one exists.
 export function useRotateOverlaySecret(sel: string) {

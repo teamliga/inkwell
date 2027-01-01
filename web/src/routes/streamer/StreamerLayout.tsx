@@ -24,13 +24,7 @@ const groupsFor = (paid: boolean): SectionGroup[] => [
     label: t.sectionGroups.me,
     sections: [{ to: "/streamer/profil", label: t.sections.profile }],
   },
-  {
-    label: t.sectionGroups.org,
-    sections: [
-      ...(paid ? [{ to: "/streamer/verguetung", label: t.sections.compensation }] : []),
-      { to: "/streamer/versand", label: t.sections.kit },
-    ],
-  },
+  ...(paid ? [{ label: t.sectionGroups.org, sections: [{ to: "/streamer/verguetung", label: t.sections.compensation }] }] : []),
 ];
 
 // StreamerLayout frames /streamer/*: streamers see their own profile, admins

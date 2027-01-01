@@ -1,4 +1,4 @@
--- Phase 6 steps 3 and 5: Set Champs, giveaways, sponsors and a recruit link.
+-- Phase 6 steps 3 and 5: Set Champs, sponsors and a recruit link.
 -- Every store, player and sponsor here is made up.
 
 INSERT INTO set_champs_events (id, set_number, name, store_name, city, country, region, event_date, player_count, event_url, source_id, created_at) VALUES
@@ -19,22 +19,6 @@ INSERT INTO set_champs_top8 (event_id, place, player_name, gamertag, wins, losse
     (3, 7, 'Ava D', NULL, 4, 4, 0), (3, 8, 'Ben T', NULL, 3, 4, 1),
     (4, 1, 'Nora H', 'Nordlicht', 6, 1, 0), (4, 2, 'Ida F', 'Funkenflug', 5, 1, 1), (4, 3, 'Tom R', NULL, 5, 2, 0),
     (4, 4, 'Mira K', 'Sternchen', 4, 2, 1);
-
--- One giveaway open until the end of January, one drawn in October: its
--- winner has their prize, the other entries are still within the retention.
-INSERT INTO contests (id, slug, title, description, prize, question, correct_answer, winners, starts_at, ends_at, published, drawn_at, created_at) VALUES
-    (1, 'winterlos', 'Winterlos', 'Zum Jahresende verlosen wir **zwei Spielmatten** im Liga-Design unter allen, die die Frage richtig beantworten.
-
-Teilnahme bis Ende Januar. Die Gewinner benachrichtigen wir per E-Mail.', 'Zwei Spielmatten', 'Wie viele Tische hat ein Liga-Match?', 'drei', 2,
-     '2026-11-01T00:00:00Z', '2027-01-31T23:00:00Z', 1, NULL, '2026-11-01T00:00:00Z'),
-    (2, 'herbstlaub', 'Herbstlaub', 'Zum Saisonstart gab es ein Paket Booster zu gewinnen.', 'Ein Paket Booster', NULL, NULL, 1,
-     '2026-09-01T00:00:00Z', '2026-09-30T22:00:00Z', 1, '2026-10-02T18:00:00Z', '2026-09-01T00:00:00Z');
-
-INSERT INTO contest_entries (contest_id, name, email, answer, created_at, won_at, notified_at, shipped_at) VALUES
-    (1, 'Demo Teilnehmerin', 'teilnehmerin@example.org', 'drei', '2026-11-03T09:00:00Z', NULL, NULL, NULL),
-    (1, 'Demo Rater', 'rater@example.org', 'vier', '2026-11-04T19:30:00Z', NULL, NULL, NULL),
-    (2, 'Demo Glückspilz', 'gluck@example.org', NULL, '2026-09-05T12:00:00Z', '2026-10-02T18:00:00Z', '2026-10-02T18:05:00Z', '2026-10-10T09:00:00Z'),
-    (2, 'Demo Herbstgast', 'herbst@example.org', NULL, '2026-09-12T08:00:00Z', NULL, NULL, NULL);
 
 INSERT INTO sponsors (id, slug, name, tier, tagline, description, url, position, active, created_at) VALUES
     (1, 'spielwiese-tintenhafen', 'Spielwiese Tintenhafen', 'main', 'Der Laden, in dem die Liga entstand',

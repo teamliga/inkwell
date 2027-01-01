@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getJSON, postJSON } from "./client";
-import type { Address } from "./judge";
 
 export type JudgeStatus = "active" | "pending" | "disabled";
 
@@ -14,10 +13,9 @@ export type AdminJudge = {
   // Matches of the current season judged to the end: a booster each.
   judged: number;
   slots: number;
-  kit: { hasAddress: boolean; updatedAt: string | null; shippedAt: string | null };
 };
 
-export type AdminJudges = { kitEnabled: boolean; judges: AdminJudge[] };
+export type AdminJudges = { judges: AdminJudge[] };
 
 export type JudgeQuestionSettings = { prompt: string; options: string[]; correct: number[]; points: number; active: boolean };
 
@@ -52,26 +50,6 @@ const testKey = ["admin", "judge-test"] as const;
 
 export function useAdminJudges() {
   return useQuery({ queryKey: judgesKey, queryFn: ({ signal }) => getJSON<AdminJudges>("/api/admin/judges", signal) });
-}
-
-// Revealing is audited, so the activity log is refetched as after any change.
-export function useRevealKit() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (id: number) => postJSON<{ address: Address }>(`/api/admin/judges/${id}/kit/reveal`, {}),
-    onSuccess: () => void client.invalidateQueries({ queryKey: ["admin", "audit"] }),
-  });
-}
-
-export function useMarkShipped() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (id: number) => postJSON<AdminJudges>(`/api/admin/judges/${id}/kit/shipped`, {}),
-    onSuccess: (body) => {
-      client.setQueryData(judgesKey, body);
-      void client.invalidateQueries({ queryKey: ["admin", "audit"] });
-    },
-  });
 }
 
 export function useAdminJudgeTest() {

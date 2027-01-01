@@ -11,8 +11,8 @@ import (
 )
 
 // The admin's streamer pages (/admin/streamer): the profiles with their
-// accounts, onboarding, pay and kits, the season's rate per stream, and the
-// season's streams with their stats (also as CSV).
+// accounts, onboarding and pay, the season's rate per stream, and the season's
+// streams with their stats (also as CSV).
 
 func (a *API) routeAdminStreamers(admin func(handlerFunc) http.Handler) {
 	a.mux.Handle("GET /api/admin/streamers", admin(a.adminStreamers))
@@ -27,8 +27,6 @@ func (a *API) routeAdminStreamers(admin func(handlerFunc) http.Handler) {
 	a.mux.Handle("POST /api/admin/streamers/{id}/call", admin(a.mutation(a.adminStreamerCall)))
 	a.mux.Handle("POST /api/admin/streamers/{id}/payout", admin(a.mutation(a.adminStreamerPayout)))
 	a.mux.Handle("POST /api/admin/streamers/{id}/payout/delete", admin(a.mutation(a.adminDeleteStreamerPayout)))
-	a.mux.Handle("POST /api/admin/streamers/{id}/kit/reveal", admin(a.mutation(a.adminRevealStreamerKit)))
-	a.mux.Handle("POST /api/admin/streamers/{id}/kit/shipped", admin(a.mutation(a.adminShipStreamerKit)))
 	a.mux.Handle("GET /api/admin/streams", admin(a.adminStreams))
 	a.mux.Handle("POST /api/admin/streams/{matchId}", admin(a.mutation(a.adminAssignStream)))
 	a.mux.Handle("GET /api/admin/streams.csv", admin(a.adminStreamsCSV))
@@ -52,7 +50,6 @@ type adminStreamerJSON struct {
 	DueCents     int                       `json:"dueCents"`
 	PaidCents    int                       `json:"paidCents"`
 	PaidAt       *string                   `json:"paidAt"`
-	Kit          adminKitJSON              `json:"kit"`
 	Onboarding   struct {
 		Done  int `json:"done"`
 		Total int `json:"total"`
@@ -69,7 +66,6 @@ type adminStreamerSeasonJSON struct {
 // adminStreamersJSON carries an invite link after a create or link that
 // needed one, like adminManagerAddResponse.
 type adminStreamersJSON struct {
-	KitEnabled bool `json:"kitEnabled"`
 	// The season with the rate and pay; null without a running one. Paid is
 	// false while the running season pays nothing and no earlier one did.
 	Season    *adminStreamerSeasonJSON `json:"season"`
@@ -80,7 +76,7 @@ type adminStreamersJSON struct {
 }
 
 func (a *API) streamerList(r *http.Request) (adminStreamersJSON, error) {
-	out := adminStreamersJSON{KitEnabled: a.secrets != nil, Streamers: []adminStreamerJSON{}}
+	out := adminStreamersJSON{Streamers: []adminStreamerJSON{}}
 	pay, err := a.store.StreamPaySeason(r.Context())
 	switch {
 	case err == nil:
@@ -98,7 +94,7 @@ func (a *API) streamerList(r *http.Request) (adminStreamersJSON, error) {
 		j := adminStreamerJSON{
 			ID: x.ID, Slug: x.Slug, Name: x.Name, Public: x.Public, Upcoming: x.Upcoming, Streams: x.Streams,
 			StatsMissing: x.StatsMissing, DueCents: x.DueCents(), PaidCents: x.PaidCents, PaidAt: x.PaidAt,
-			Kit: adminKitJSON{x.HasAddress, x.KitUpdatedAt, x.KitShippedAt}, CallDone: x.ManualDone["call"],
+			CallDone: x.ManualDone["call"],
 		}
 		if x.Account != nil {
 			j.Account = &adminStreamerAccountJSON{x.Account.ID, x.Account.Email, x.Account.Status}
@@ -129,7 +125,7 @@ func adminStreamerError(err error) error {
 	case errors.Is(err, store.ErrStreamerHasStreams):
 		return Conflict("Dieser Streamer hat schon Streams. Das Profil bleibt; du kannst es verbergen.")
 	}
-	return kitError(streamerError(err), errStreamerNotFound)
+	return streamerError(err)
 }
 
 // writeStreamerList answers with the list and, if one was needed, the invite
@@ -334,43 +330,6 @@ func (a *API) adminDeleteStreamerPayout(w http.ResponseWriter, r *http.Request) 
 	}
 	if err := a.store.DeleteStreamerPayout(r.Context(), id, &accountFrom(r).ID); err != nil {
 		return adminStreamerError(err)
-	}
-	return a.adminStreamers(w, r)
-}
-
-func (a *API) streamerAccount(r *http.Request) (int64, error) {
-	id, err := pathStreamer(r)
-	if err != nil {
-		return 0, err
-	}
-	st, err := a.store.StreamerByID(r.Context(), id)
-	if err != nil {
-		return 0, adminStreamerError(err)
-	}
-	if st.AccountID == nil {
-		return 0, errNoKit
-	}
-	return *st.AccountID, nil
-}
-
-func (a *API) adminRevealStreamerKit(w http.ResponseWriter, r *http.Request) error {
-	if a.secrets == nil {
-		return errKitOff
-	}
-	acc, err := a.streamerAccount(r)
-	if err != nil {
-		return err
-	}
-	return kitError(a.revealKit(w, r, acc, "streamer"), errStreamerNotFound)
-}
-
-func (a *API) adminShipStreamerKit(w http.ResponseWriter, r *http.Request) error {
-	acc, err := a.streamerAccount(r)
-	if err != nil {
-		return err
-	}
-	if err := a.store.ShipKit(r.Context(), acc, "streamer", &accountFrom(r).ID, a.now()); err != nil {
-		return kitError(err, errStreamerNotFound)
 	}
 	return a.adminStreamers(w, r)
 }

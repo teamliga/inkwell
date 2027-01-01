@@ -67,19 +67,17 @@ Deine E-Mail-Adresse sieht nur die Ligaleitung. Deinen Namen sehen andere angeme
 - Anmeldungen und fehlgeschlagene Anmeldungen protokollieren wir, letztere mit der verwendeten E-Mail-Adresse und der IP-Adresse. Diese Einträge löschen wir nach {{.AuditLoginDays}} Tagen (Art. 6 Abs. 1 lit. f DSGVO, Schutz der Konten).
 - Änderungen im Ligabetrieb und an Konten protokollieren wir mit dem handelnden Konto, um Entscheidungen nachvollziehen zu können (Art. 6 Abs. 1 lit. f DSGVO). Diese Einträge löschen wir nach {{.AuditKeepYears}} Jahren. Nur die Zuordnung eines Qualifikationsturniers zu einer Wertungssaison bleibt länger.
 - Den Match-Chat löschen wir {{.ChatDays}} Tage nach dem Termin des Matches.
-- Adressen speichern wir verschlüsselt. Die Adresse für ein Paket an Judges oder Streamer löschen wir mit dem Versand, die Versand- und Rechnungsadresse eines Teams, wenn das Teammanagement sie löscht.
 - Antworten in Umfragen bleiben, bis die Umfrage gelöscht wird. Alles Übrige speichern wir, solange das Konto besteht.
 - Unter „Mein Konto“ kannst du jederzeit eine Kopie der wichtigsten Daten zu deinem Konto herunterladen, eine vollständige Auskunft bekommst du auf Anfrage. Auf Wunsch löschen wir dein Konto. Was du für die Liga getan hast, etwa eingetragene Ergebnisse, bleibt dann ohne deinen Namen stehen.
 
-## Kontaktformular, Anmeldungen und Gewinnspiele
+## Kontaktformular, Anmeldungen und Bewerbungen
 
 - **Nachrichten** (Name, E-Mail-Adresse, Text, auf Wunsch Team) nutzen wir nur für die Antwort. Wir löschen sie {{.ContactHandledDays}} Tage nach der Bearbeitung, spätestens nach {{.ContactKeepYears}} Jahren.
 - **Anmeldungen zur Qualifikation:** Kontaktdaten (E-Mail-Adresse, Name, auf Wunsch Discord-Name) löschen wir bei einer Absage sofort, sonst mit dem Abschluss des Turniers, spätestens {{.RegistrationDays}} Tage nach dessen Beginn. Wird das Team zugelassen, entsteht aus der E-Mail-Adresse ein Konto für das Teammanagement. Die gemeldeten Namen und Spitznamen erscheinen auf den Turnierseiten, die Kader der teilnehmenden Teams gehören danach zum Ligabetrieb.
 - **Bewerbungen** als Judge oder Streamer (Name, E-Mail-Adresse, Discord-Name, auf Wunsch Kanal und Text) löschen wir {{.RecruitHandledDays}} Tage nach der Entscheidung, spätestens nach {{.RecruitOpenDays}} Tagen.
 - **Judge-Tests**, auch die zu einer Bewerbung: Beantwortete Tests (Name, Antworten, Ergebnis) und ihr Eintrag im Protokoll löschen wir nach {{.JudgeTestDays}} Tagen, unbeantwortete {{.JudgeTestExpiredDays}} Tage nach Ablauf des Links.
-- **Gewinnspiele:** Teilnahmen (Name, E-Mail-Adresse, auf Wunsch eine Antwort) löschen wir {{.ContestEntryDays}} Tage nach dem Ende. Solange ein Gewinn noch nicht verschickt ist, bleiben die Angaben der gewinnenden Person bis zu {{.ContestWinnerDays}} Tage. Die Lieferadresse speichern wir verschlüsselt und löschen sie mit dem Versand.
 
-Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO, bei allgemeinen Anfragen lit. f, bei Gewinnspielen deine Einwilligung (lit. a).
+Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO, bei allgemeinen Anfragen lit. f.
 
 ## Wer Daten erhält
 
@@ -87,7 +85,7 @@ Wir verkaufen keine Daten und geben sie nur weiter, soweit es hier steht.
 
 - **Kartendaten:** Kartentexte und Bilder ruft unser Server bei Lorcast ab. Dabei werden keine Daten von dir übertragen.
 {{- if .Mail}}
-- **E-Mails** (Einladungen, Links zum Zurücksetzen, Benachrichtigungen, Gewinnmitteilungen) verschicken wir über [[Mailanbieter mit Anschrift und Land]].
+- **E-Mails** (Einladungen, Links zum Zurücksetzen, Benachrichtigungen) verschicken wir über [[Mailanbieter mit Anschrift und Land]].
 {{- end}}
 {{- if .Discord}}
 - **Discord:** Ergebnisse, News und Streamtermine veröffentlichen wir auch auf dem Discord-Server der Liga, Rufe nach einem Judge in einem Kanal für die Judges (Discord Netherlands B.V., Niederlande; Verarbeitung auch in den USA, [[Grundlage der Übermittlung in die USA nach der Datenschutzerklärung von Discord nennen, etwa den Angemessenheitsbeschluss zum EU-US Data Privacy Framework]]). Genannt werden Teams und bei Streams die streamende Person, soweit sie öffentlich ist.

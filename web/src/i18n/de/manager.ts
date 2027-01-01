@@ -3,7 +3,7 @@ const names = (list: string[]) => (list.length < 2 ? list.join("") : `${list.sli
 export const manager = {
   title: "Teambereich",
   toManager: "Zum Teambereich",
-  sections: { overview: "Übersicht", profile: "Profil", roster: "Kader", decks: "Decks", schedule: "Termine", surveys: "Umfragen", billing: "Beitrag", shipping: "Versand & Rechnung" },
+  sections: { overview: "Übersicht", profile: "Profil", roster: "Kader", decks: "Decks", schedule: "Termine", surveys: "Umfragen", billing: "Beitrag", data: "Daten" },
   sectionGroups: { team: "Team", play: "Spielbetrieb", org: "Organisation" },
   forbidden: "Der Teambereich ist für Teammanager.",
   noTeams: "Noch kein Team verknüpft",
@@ -79,43 +79,12 @@ export const manager = {
     minutes: (n: number) => (n === 1 ? "1 Minute" : `${n} Minuten`),
     and: " und ",
   },
-  shipping: {
+  data: {
+    title: "Datenauskunft (DSGVO)",
     intro:
-      "Wohin die Liga euch etwas schickt und an wen die Rechnung für den Ligabeitrag geht. Beides sieht nur die Ligaleitung, und nur wenn sie es für Versand oder Rechnung aufruft; jedes Anzeigen wird protokolliert.",
-    disabledTitle: "Adressen lassen sich noch nicht hinterlegen",
-    disabledHint: "Sobald die Ligaleitung das freischaltet, könnt ihr hier eure Adressen eintragen. Bis dahin müsst ihr nichts tun.",
-    name: "Name oder Verein",
-    street: "Straße und Hausnummer",
-    extra: "Adresszusatz (optional)",
-    zip: "PLZ",
-    city: "Ort",
-    country: "Land",
-    defaultCountry: "Deutschland",
-    save: "Adresse speichern",
-    saved: "Adresse gespeichert.",
-    savedAt: (when: string) => `Gespeichert am ${when}. Die Adresse ist verschlüsselt abgelegt.`,
-    shippedAt: () => "",
-    shippedAgain: "",
-    delete: "Adresse löschen",
-    deleteConfirm: "Adresse löschen?",
-    deleted: "Adresse gelöscht.",
-    kinds: {
-      shipping: {
-        addressTitle: "Versandadresse",
-        noAddress: "Noch keine Versandadresse. Ohne sie kann die Liga euch nichts schicken.",
-        deleteHint: "Die Liga kann euch dann erst wieder etwas schicken, wenn ihr eine eintragt.",
-      },
-      billing: {
-        addressTitle: "Rechnungsadresse",
-        noAddress: "Noch keine Rechnungsadresse. Die Rechnung für den Ligabeitrag geht dann an die Versandadresse.",
-        deleteHint: "Die Rechnung geht dann an die Versandadresse.",
-      },
-    },
-    exportTitle: "Datenauskunft (DSGVO)",
-    exportIntro:
-      "Eine Datei mit allem, was Inkwell zu deinem Konto und zu diesem Team an personenbezogenen Daten speichert: Konto, Kader, Adressen, Beitrag, Termine, Chat-Nachrichten, Umfragen und Verwarnungen. Zum Nachprüfen, selbst oder durch jemand anderen.",
-    exportDownload: "Datenauskunft herunterladen",
-    exportHint: "Eine JSON-Datei. Jeder Abruf wird protokolliert.",
+      "Eine Datei mit allem, was Inkwell zu deinem Konto und zu diesem Team an personenbezogenen Daten speichert: Konto, Kader, Beitrag, Termine, Chat-Nachrichten, Umfragen und Verwarnungen. Zum Nachprüfen, selbst oder durch jemand anderen.",
+    download: "Datenauskunft herunterladen",
+    hint: "Eine JSON-Datei. Jeder Abruf wird protokolliert.",
   },
   profile: {
     intro: "Diese Angaben stehen auf dem öffentlichen Teamprofil.",

@@ -32,7 +32,7 @@ const groups: SectionGroup[] = [
     sections: [
       { to: "/manager/umfragen", label: t.sections.surveys },
       { to: "/manager/beitrag", label: t.sections.billing },
-      { to: "/manager/versand", label: t.sections.shipping },
+      { to: "/manager/daten", label: t.sections.data },
     ],
   },
 ];

@@ -4,7 +4,7 @@ import { useLocation } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import App from "../App";
 import type { Role } from "../api/auth";
-import type { JudgeCall, JudgeMatch, JudgeMatches, JudgeSlot, JudgeTest, JudgeWarning, Kit } from "../api/judge";
+import type { JudgeCall, JudgeMatch, JudgeMatches, JudgeSlot, JudgeTest, JudgeWarning } from "../api/judge";
 import { renderWithProviders } from "../test/render";
 
 // The fixtures' dates are fixed and the tests check them as calendar text, while
@@ -43,7 +43,7 @@ const match = (id: number, over: Partial<JudgeMatch> = {}): JudgeMatch => ({
 
 const kartenkobolde = { slug: "kartenkobolde", name: "Kartenkobolde" };
 
-type State = { calls: JudgeCall[]; matches: JudgeMatches; slots: JudgeSlot[]; kit: Kit; warnings: JudgeWarning[]; test: JudgeTest | null };
+type State = { calls: JudgeCall[]; matches: JudgeMatches; slots: JudgeSlot[]; warnings: JudgeWarning[]; test: JudgeTest | null };
 
 function initial(): State {
   return {
@@ -76,7 +76,6 @@ function initial(): State {
       judged: 3,
     },
     slots: [{ id: 5, startsAt: "2026-12-05T13:00:00Z", endsAt: "2026-12-05T19:00:00Z", note: "Samstag frei" }],
-    kit: { enabled: true, address: null, updatedAt: null, shippedAt: null },
     warnings: [
       {
         id: 3,
@@ -160,16 +159,6 @@ function fake({ roles = ["judge"] as Role[], state = initial() } = {}) {
         return json(s.slots);
       }
       if (url === "/api/judge/warnings") return json(s.warnings);
-      if (url === "/api/judge/kit" && method === "GET") return json(s.kit);
-      if (url === "/api/judge/kit") {
-        if (!sent.zip) return err(400, "Bitte gib die Postleitzahl an.", "zip");
-        s.kit = { ...s.kit, address: sent, updatedAt: "2026-11-08T12:00:00Z", shippedAt: null };
-        return json(s.kit);
-      }
-      if (url === "/api/judge/kit/delete") {
-        s.kit = { ...s.kit, address: null, updatedAt: null };
-        return json(s.kit);
-      }
       if (url === "/api/judge-test" && sent?.token === "tok" && s.test) return json(s.test);
       if (url === "/api/judge-test/submit" && sent?.token === "tok" && s.test) {
         if (s.test.submitted) return err(409, "Dieser Test ist schon abgegeben.");
@@ -368,10 +357,11 @@ test("the season's calendar shows who judges and streams each match, and every m
   expect(screen.queryByText("Judge: du")).not.toBeInTheDocument();
 });
 
-test("the kit page says how many matches count for the compensation", async () => {
+test("the overview says how many matches count for the compensation", async () => {
   fake();
-  render("/judge/versand");
-  expect(await screen.findByText(/In dieser Saison hast du 3 Matches bis zum Ende betreut/)).toBeInTheDocument();
+  render("/judge");
+  const panel = within(await screen.findByRole("region", { name: "Aufwandsentschädigung" }));
+  expect(panel.getByText(/In dieser Saison hast du 3 Matches bis zum Ende betreut/)).toBeInTheDocument();
 });
 
 test("all warnings are listed with who issued them, revoked ones marked, and can be narrowed to mine", async () => {
@@ -391,52 +381,6 @@ test("all warnings are listed with who issued them, revoked ones marked, and can
   expect(screen.queryByText("Deckliste")).not.toBeInTheDocument();
   expect(screen.getByText("Zehn Minuten zu spät")).toBeInTheDocument();
   expect(screen.getByTestId("where")).toHaveTextContent("/judge/verwarnungen?meine=1");
-});
-
-test("without the shipping key the kit page shows a calm notice instead of the form", async () => {
-  const state = initial();
-  state.kit = { enabled: false, address: null, updatedAt: null, shippedAt: null };
-  fake({ state });
-  render("/judge/versand");
-  expect(await screen.findByText("Der Versand ist noch nicht eingerichtet")).toBeInTheDocument();
-  expect(screen.queryByLabelText("PLZ")).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Adresse speichern" })).not.toBeInTheDocument();
-});
-
-test("the kit address is saved with errors at their fields, shows when shipped, and is deleted after confirming", async () => {
-  const state = initial();
-  state.kit = { enabled: true, address: null, updatedAt: null, shippedAt: "2026-10-20T10:00:00Z" };
-  const calls = fake({ state });
-  const user = userEvent.setup();
-  render("/judge/versand");
-  expect(await screen.findByText(/Dein Kit ist am 20\.10\.2026, 12:00 verschickt worden/)).toBeInTheDocument();
-  expect(screen.getByLabelText("Land")).toHaveValue("Deutschland");
-  await user.type(screen.getByLabelText("Name"), "Jo Beispiel");
-  await user.type(screen.getByLabelText("Straße und Hausnummer"), "Tintenweg 3");
-  await user.type(screen.getByLabelText("Ort"), "Köln");
-  // The browser would stop this one; the server's answer still lands at the field.
-  screen.getByLabelText("PLZ").removeAttribute("required");
-  await user.click(screen.getByRole("button", { name: "Adresse speichern" }));
-  expect(await screen.findByText("Bitte gib die Postleitzahl an.")).toBeInTheDocument();
-  expect(screen.getByLabelText("PLZ")).toHaveAttribute("aria-invalid", "true");
-
-  await user.type(screen.getByLabelText("PLZ"), "50667");
-  await user.click(screen.getByRole("button", { name: "Adresse speichern" }));
-  expect(await screen.findByText(/Gespeichert am 08\.11\.2026, 13:00/)).toBeInTheDocument();
-  expect(calls.filter((c) => c.method === "POST").at(-1)?.body).toEqual({
-    name: "Jo Beispiel",
-    street: "Tintenweg 3",
-    extra: "",
-    zip: "50667",
-    city: "Köln",
-    country: "Deutschland",
-  });
-
-  await user.click(screen.getByRole("button", { name: "Adresse löschen" }));
-  const dialog = within(await screen.findByRole("dialog", { name: "Adresse löschen?" }));
-  await user.click(dialog.getByRole("button", { name: "Adresse löschen" }));
-  expect(await screen.findByText("Noch keine Adresse gespeichert.")).toBeInTheDocument();
-  expect(calls.at(-1)?.url).toBe("/api/judge/kit/delete");
 });
 
 test("the judge area is closed to accounts without the role and listed in the account menu", async () => {

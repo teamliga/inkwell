@@ -69,7 +69,7 @@ const backupMaxAge = 26 * time.Hour
 
 func (a *API) systemIssues(ctx context.Context) ([]systemIssueJSON, error) {
 	out := []systemIssueJSON{}
-	site, err := a.store.SiteContent(ctx, a.now())
+	site, err := a.store.SiteContent(ctx)
 	if err != nil {
 		return nil, err
 	}

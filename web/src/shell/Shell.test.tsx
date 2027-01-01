@@ -139,7 +139,6 @@ test("optional areas and empty pages stay out of the menus and the footer until 
   await user.click(within(nav).getByRole("button", { name: "Liga" }));
   expect(await within(nav).findByRole("link", { name: /^Mitmachen/ })).toBeInTheDocument();
   expect(within(nav).queryByRole("link", { name: /^Regelwerk/ })).not.toBeInTheDocument();
-  expect(within(nav).queryByRole("link", { name: /^Gewinnspiel/ })).not.toBeInTheDocument();
   const footer = screen.getByRole("navigation", { name: "Infoseiten" });
   expect(within(footer).queryByRole("link", { name: "Sponsoren" })).not.toBeInTheDocument();
   expect(within(footer).queryByRole("link", { name: "Impressum" })).not.toBeInTheDocument();
@@ -147,7 +146,7 @@ test("optional areas and empty pages stay out of the menus and the footer until 
 });
 
 test("an area with content gets its links", async () => {
-  stubAPI({ "/api/public/site": { pages: ["regelwerk", "impressum"], areas: { sponsors: true, contests: true, setChamps: true } } });
+  stubAPI({ "/api/public/site": { pages: ["regelwerk", "impressum"], areas: { sponsors: true, setChamps: true } } });
   const user = userEvent.setup();
   renderApp();
   const footer = screen.getByRole("navigation", { name: "Infoseiten" });
@@ -156,7 +155,6 @@ test("an area with content gets its links", async () => {
   const nav = screen.getByRole("navigation", { name: "Hauptnavigation" });
   await user.click(within(nav).getByRole("button", { name: "Liga" }));
   expect(await within(nav).findByRole("link", { name: /^Regelwerk/ })).toHaveAttribute("href", "/regelwerk");
-  expect(within(nav).getByRole("link", { name: /^Gewinnspiel/ })).toHaveAttribute("href", "/gewinnspiel");
   expect(within(nav).getByRole("button", { name: "Turniere" })).toBeInTheDocument();
 });
 

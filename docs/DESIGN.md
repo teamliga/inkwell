@@ -96,7 +96,7 @@ Not used: gradient washes across cards, coloured left-border cards, emoji.
 
 | Section | Contents |
 |---|---|
-| Liga | Tabelle, Spieltage & Ergebnisse, Kalender, Playoffs, Teams, Spieler, Streamer-Team, Rückblick; also Regelwerk, Mitmachen and Gewinnspiele |
+| Liga | Tabelle, Spieltage & Ergebnisse, Kalender, Playoffs, Teams, Spieler, Streamer-Team, Rückblick; also Regelwerk and Mitmachen |
 | Decks & Statistik | Decklisten, Tinten-Meta, Overtime, ELO-Ranking |
 | Turniere | Qualifikation, Quali-Turnier, Set Champs |
 | News | direct link (matchday recaps and posts) |

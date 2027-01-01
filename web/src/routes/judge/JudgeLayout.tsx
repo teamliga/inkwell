@@ -17,10 +17,6 @@ const groups: SectionGroup[] = [
       { to: "/judge/verwarnungen", label: t.sections.warnings },
     ],
   },
-  {
-    label: t.sectionGroups.org,
-    sections: [{ to: "/judge/versand", label: t.sections.kit }],
-  },
 ];
 
 export default function JudgeLayout() {

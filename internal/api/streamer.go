@@ -13,8 +13,8 @@ import (
 )
 
 // The streamer dashboard (/streamer, Phase 5): the public profile and its
-// photo, onboarding, availability, compensation, the kit address and the
-// OBS overlay secret. Admins pass and pick a profile with ?streamer=<slug>.
+// photo, onboarding, availability, compensation and the OBS overlay secret.
+// Admins pass and pick a profile with ?streamer=<slug>.
 
 func (a *API) routeStreamer() {
 	streamer := func(h handlerFunc) http.Handler { return a.authed("streamer", h) }
@@ -28,9 +28,6 @@ func (a *API) routeStreamer() {
 	a.mux.Handle("POST /api/streamer/slots", streamer(a.mutation(a.streamerCreateSlot)))
 	a.mux.Handle("POST /api/streamer/slots/{id}/delete", streamer(a.mutation(a.streamerDeleteSlot)))
 	a.mux.Handle("GET /api/streamer/compensation", streamer(a.streamerCompensation))
-	a.mux.Handle("GET /api/streamer/kit", streamer(a.kit))
-	a.mux.Handle("POST /api/streamer/kit", streamer(a.mutation(a.saveKit)))
-	a.mux.Handle("POST /api/streamer/kit/delete", streamer(a.mutation(a.deleteKit)))
 	a.mux.Handle("POST /api/streamer/overlay/secret", streamer(a.mutation(a.streamerOverlaySecret)))
 	a.routeStreamerMatches(streamer)
 	a.mux.Handle("POST /api/overlay", a.mutation(a.overlay))

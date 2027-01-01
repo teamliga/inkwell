@@ -2,7 +2,6 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import App from "../App";
-import type { PublicContest } from "../api/contests";
 import type { SetChampsEvent, SetChampsEvents, SetChampsRanking } from "../api/setChamps";
 import type { Sponsor } from "../api/sponsors";
 import { renderWithProviders } from "../test/render";
@@ -102,74 +101,6 @@ test("/set-champs/rangliste asks for the set in ?set= and lists points per playe
   expect(screen.getByText(/Punkte je Platz: 1\. 10 · 2\. 7/)).toBeInTheDocument();
   expect(screen.getByText(/1 Event$/)).toBeInTheDocument();
   expect(fetch.mock.calls.map((c) => c[0])).toContain("/api/set-champs/ranking?set=10");
-});
-
-const contest: PublicContest = {
-  id: 1,
-  slug: "winterlos",
-  title: "Winterlos",
-  description: "Zwei **Spielmatten** zu gewinnen.",
-  prize: "Zwei Spielmatten",
-  question: "Wie viele Tische hat ein Liga-Match?",
-  winners: 2,
-  startsAt: "2026-11-01T00:00:00Z",
-  endsAt: "2027-01-31T23:00:00Z",
-  phase: "open",
-};
-
-test("entering a contest needs consent, then sends name, email, answer and the empty honeypot", async () => {
-  const calls = fakeAPI({
-    "GET /api/public/contest/winterlos": () => ({ contest, entries: [], myVote: null }),
-    "POST /api/public/contest/winterlos/enter": (b) =>
-      (b as { consent: boolean }).consent
-        ? { ok: true }
-        : [400, { error: { code: "bad_request", message: "Bitte stimm der Speicherung zu.", field: "consent" } }],
-  });
-  const user = userEvent.setup();
-  render("/gewinnspiel/winterlos");
-  expect(await screen.findByRole("heading", { level: 1, name: "Winterlos" })).toBeInTheDocument();
-  await user.type(screen.getByLabelText("Name"), "Lena");
-  await user.type(screen.getByLabelText("E-Mail-Adresse"), "lena@example.org");
-  await user.type(screen.getByLabelText("Deine Antwort: Wie viele Tische hat ein Liga-Match?"), "drei");
-  await user.click(screen.getByRole("button", { name: "Teilnehmen" }));
-  expect(await screen.findByText("Bitte stimm der Speicherung zu.")).toBeInTheDocument();
-  await user.click(screen.getByRole("checkbox"));
-  await user.click(screen.getByRole("button", { name: "Teilnehmen" }));
-  expect(await screen.findByRole("heading", { name: "Du bist dabei!" })).toBeInTheDocument();
-  expect(calls.filter((c) => c.method === "POST").at(-1)?.body).toEqual({ name: "Lena", email: "lena@example.org", answer: "drei", consent: true, website: "" });
-});
-
-test("a drawn contest shows no form", async () => {
-  stubAPI({ "/api/public/contest/winterlos": { contest: { ...contest, phase: "drawn" }, entries: [], myVote: null } });
-  render("/gewinnspiel/winterlos");
-  expect(await screen.findByText(/Die Gewinner sind ausgelost/)).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Teilnehmen" })).not.toBeInTheDocument();
-});
-
-test("a winner's shipping link sends the token in the body and saves the address", async () => {
-  const shipping = { enabled: true, contest: "Winterlos", prize: "Zwei Spielmatten", name: "Lena", hasAddress: false, addressAt: null };
-  const calls = fakeAPI({
-    "POST /api/contest-shipping": () => shipping,
-    "POST /api/contest-shipping/save": () => ({ ...shipping, hasAddress: true, addressAt: "2026-11-08T10:00:00Z" }),
-  });
-  const user = userEvent.setup();
-  render("/gewinnspiel/versand#gewinn123");
-  expect(await screen.findByText(/Glückwunsch, Lena!/)).toBeInTheDocument();
-  expect(calls[calls.length - 1]).toMatchObject({ url: "/api/contest-shipping", body: { token: "gewinn123" } });
-  await user.type(screen.getByLabelText("Name"), "Lena Los");
-  await user.type(screen.getByLabelText("Straße und Hausnummer"), "Tintenweg 3");
-  await user.type(screen.getByLabelText("PLZ"), "50667");
-  await user.type(screen.getByLabelText("Ort"), "Köln");
-  await user.click(screen.getByRole("button", { name: "Adresse speichern" }));
-  expect(await screen.findByText("Danke! Deine Adresse ist da.")).toBeInTheDocument();
-  const save = calls.find((c) => c.url === "/api/contest-shipping/save");
-  expect(save?.body).toMatchObject({ token: "gewinn123", address: { name: "Lena Los", street: "Tintenweg 3", zip: "50667", city: "Köln" } });
-});
-
-test("a shipping link without a token says it is not valid", async () => {
-  stubAPI({});
-  render("/gewinnspiel/versand");
-  expect(await screen.findByRole("heading", { level: 1, name: "Dieser Link gilt nicht (mehr)." })).toBeInTheDocument();
 });
 
 const sponsor = (slug: string, over: Partial<Sponsor> = {}): Sponsor => ({
