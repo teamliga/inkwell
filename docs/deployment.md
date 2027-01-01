@@ -189,18 +189,18 @@ Security fixes reach production without anyone merging or deploying them. What t
 |---|---|---|
 | A fix for a known vulnerability in a Go module, an npm package or an action | `staging` and `main`, as soon as it exists | by itself once CI is green |
 | A rebuilt `golang` or runtime image (`Dockerfile`, and the same Go image in CI) | `staging` and `main`, as soon as it exists | by itself once CI is green |
-| Every other update | `staging`, on the first of the month, in at most four pull requests | when an owner merges it |
+| Every other update | `staging`, on Monday mornings, in at most four pull requests | when an owner merges it |
 
 - **The vulnerabilities** come from GitHub's Dependabot alerts and from [OSV](https://osv.dev). A fix is the lowest version without the vulnerability, not the newest one.
 - **The two images** are how fixes in Go's standard library and in the base system arrive: the server is compiled with the first and runs on the second, and no alert announces a new build of either.
-- **The monthly updates don't pile up.** They come as one pull request for everything, a second one for major versions, one for Playwright, whose packages and browser image have to move together, and one that refreshes the lock files. While one of them is open, Renovate adds what is new to it instead of opening another.
+- **The Monday updates don't pile up**, however long they wait. They come as one pull request for everything, a second one for major versions, one for Playwright, whose packages and browser image have to move together, and one that refreshes the lock files. While one of them is open, Renovate adds what is new to it instead of opening another.
 - **The way to production:** the pull request against `main` merges, the image is published, and a [server that updates itself](#a-server-that-updates-itself) runs it the next morning. Nothing else reaches `main` without a promotion.
 - **Renovate merges them itself** on its next run after CI went green, not through GitHub's auto-merge. That way it leaves a branch alone that somebody else pushed to, so nobody gets a commit into `staging` by adding it to one of Renovate's branches.
 - **What checks such a change** is CI and nothing else. A fix that breaks something CI doesn't test is live the next morning. `gh pr list --state merged --author "app/renovate"` lists what came in this way; the fixes for vulnerabilities carry the label `security`.
 - **A red pull request stays open.** Then the fix needs a person: usually the code has to follow a changed dependency.
 - **The two branches get the same fix in two commits.** Git merges that without a conflict at the next promotion as long as both changed the same lines the same way. If `staging` has moved further in the meantime, say to a newer version of the same package, the promotion conflicts in `go.mod` or a lock file: merge `origin/main` into a branch from `staging`, keep the newer version, and promote from there.
 - **What it doesn't cover:**
-  - An npm package that is only in `package-lock.json`, not in `package.json`. On `staging` the monthly lock file refresh brings its fix, and `main` gets it with the next promotion.
+  - An npm package that is only in `package-lock.json`, not in `package.json`. On `staging` the weekly lock file refresh brings its fix, and `main` gets it with the next promotion.
   - A vulnerability that only `main` still has, in a module that isn't a direct dependency. Dependabot's alerts look at `staging` alone; OSV looks at both branches but only at direct dependencies. Promoting often keeps this window small.
   - A fix nobody has published yet, and the server's own system ([A server that updates itself](#a-server-that-updates-itself)).
 
