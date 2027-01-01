@@ -2,6 +2,7 @@ import { CheckCheck, Crown, Flag, ShieldAlert } from "lucide-react";
 import { useState } from "react";
 import { useDuelOptions, type DuelResult, type DuelSide, type DuelView } from "../../api/duel";
 import { de } from "../../i18n/de";
+import { formatDateTime } from "../../lib/format";
 import { Badge, Button, Select, type BadgeTone } from "../../ui";
 import { DialogSwitch, useDialog } from "../admin/useDialog";
 import { RoomPanel } from "../draft/parts";
@@ -62,9 +63,17 @@ export function Result({ view, result }: { view: DuelView; result: DuelResult })
       {result.matchesDrawn > 0 && <p className="text-sm text-muted">{t.result.drawn(result.matchesDrawn)}</p>}
       {text && <p className="font-medium">{text}</p>}
       {result.disputed && (
-        <p role="note" className="rounded-xl border border-warning bg-surface-2 px-3 py-2 text-sm">
-          {t.result.disputed}
-        </p>
+        <div role="note" className="flex flex-col gap-1 rounded-xl border border-warning bg-surface-2 px-3 py-2 text-sm">
+          <p>{t.result.disputed}</p>
+          {result.dispute && (
+            <>
+              <p className="text-muted">
+                {t.result.disputedBy(result.dispute.team && view.teams[result.dispute.team].name, formatDateTime(result.dispute.at) ?? result.dispute.at)}
+              </p>
+              <p className="break-words whitespace-pre-wrap">{result.dispute.note}</p>
+            </>
+          )}
+        </div>
       )}
       {participant && (review || result.final) && (
         <ul className="grid gap-2 sm:grid-cols-2">

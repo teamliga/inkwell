@@ -31,13 +31,14 @@ type adminOverviewResponse struct {
 	Season           *store.Season `json:"season"`
 	TeamsWithoutLogo []namedJSON   `json:"teamsWithoutLogo"`
 	// Teams with fewer than minRoster on the season's roster.
-	ShortRosters          []shortRosterJSON `json:"shortRosters"`
-	MinRoster             int               `json:"minRoster"`
-	DACH                  bool              `json:"dach2027"`
-	MatchdaysWithoutDates []int             `json:"matchdaysWithoutDates"`
-	ResultsMissing        []openMatchJSON   `json:"resultsMissing"`
-	Unpublished           []openMatchJSON   `json:"unpublished"`
-	OpenMessages          []openMessageJSON `json:"openMessages"`
+	ShortRosters          []shortRosterJSON    `json:"shortRosters"`
+	MinRoster             int                  `json:"minRoster"`
+	DACH                  bool                 `json:"dach2027"`
+	MatchdaysWithoutDates []int                `json:"matchdaysWithoutDates"`
+	ResultsMissing        []openMatchJSON      `json:"resultsMissing"`
+	Unpublished           []openMatchJSON      `json:"unpublished"`
+	DisputedResults       []disputedResultJSON `json:"disputedResults"`
+	OpenMessages          []openMessageJSON    `json:"openMessages"`
 	// Teams whose fee for the season is open or invoiced, and when it is due
 	// (the first matchday; null without dated matchdays).
 	UnpaidFees []unpaidFeeJSON `json:"unpaidFees"`
@@ -46,6 +47,11 @@ type adminOverviewResponse struct {
 	PendingRegistrations []pendingRegistrationJSON `json:"pendingRegistrations"`
 	// What the site needs to run and go public (systemIssues).
 	System []systemIssueJSON `json:"system"`
+}
+
+type disputedResultJSON struct {
+	openMatchJSON
+	Team string `json:"team"`
 }
 
 type pendingRegistrationJSON struct {
@@ -179,9 +185,13 @@ func (a *API) adminOverview(w http.ResponseWriter, r *http.Request) error {
 		MatchdaysWithoutDates: o.MatchdaysWithoutDates,
 		ResultsMissing:        toOpenMatches(o.ResultsMissing),
 		Unpublished:           toOpenMatches(o.Unpublished),
+		DisputedResults:       make([]disputedResultJSON, len(o.DisputedResults)),
 		OpenMessages:          make([]openMessageJSON, len(o.OpenMessages)),
 		UnpaidFees:            []unpaidFeeJSON{},
 		PendingRegistrations:  make([]pendingRegistrationJSON, len(o.PendingRegistrations)),
+	}
+	for i, d := range o.DisputedResults {
+		resp.DisputedResults[i] = disputedResultJSON{openMatchJSON{d.ID, d.TeamA, d.TeamB, d.Matchday, d.Stage}, d.Team}
 	}
 	for i, p := range o.PendingRegistrations {
 		resp.PendingRegistrations[i] = pendingRegistrationJSON{p.ID, p.TeamName, p.Tournament}

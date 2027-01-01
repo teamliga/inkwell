@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"inkwell/internal/draft"
 	"inkwell/internal/league"
 	"inkwell/internal/roster"
 )
@@ -59,6 +60,15 @@ type Overview struct {
 	OpenMessages []OpenMessage
 	// Qualifier registrations waiting for a decision, oldest first.
 	PendingRegistrations []PendingRegistration
+	// Duels with an open dispute, oldest first.
+	DisputedResults []DisputedResult
+}
+
+// DisputedResult is a duel whose result Team disputes until an admin closes
+// the dispute in the room.
+type DisputedResult struct {
+	OpenMatch
+	Team string
 }
 
 type PendingRegistration struct {
@@ -82,7 +92,7 @@ type OpenMatch struct {
 }
 
 func (s *Store) Overview(ctx context.Context, seasonID int64, now time.Time) (Overview, error) {
-	o := Overview{[]Named{}, []ShortRoster{}, MinRoster, false, []int{}, []OpenMatch{}, []OpenMatch{}, []OpenMessage{}, []PendingRegistration{}}
+	o := Overview{[]Named{}, []ShortRoster{}, MinRoster, false, []int{}, []OpenMatch{}, []OpenMatch{}, []OpenMessage{}, []PendingRegistration{}, []DisputedResult{}}
 	msgs, err := s.db.QueryContext(ctx, "SELECT id, name, topic FROM contact_messages WHERE handled_at IS NULL ORDER BY created_at, id")
 	if err != nil {
 		return o, err
@@ -171,8 +181,39 @@ func (s *Store) Overview(ctx context.Context, seasonID int64, now time.Time) (Ov
 		(m.scheduled_at IS NULL AND md.date_to < ?3))`, seasonID, now.UTC().Format(time.RFC3339), today); err != nil {
 		return o, err
 	}
-	o.Unpublished, err = openMatches(ctx, s.db, "m.season_id = ?1 AND m.has_result AND NOT m.published", seasonID)
+	if o.Unpublished, err = openMatches(ctx, s.db, "m.season_id = ?1 AND m.has_result AND NOT m.published", seasonID); err != nil {
+		return o, err
+	}
+	o.DisputedResults, err = disputedResults(ctx, s.db, seasonID)
 	return o, err
+}
+
+// disputedResults mirrors draft.DuelState.Disputed: a dispute stands until
+// the room's next dispute_closed, no_show_void or reset.
+func disputedResults(ctx context.Context, q querier, seasonID int64) ([]DisputedResult, error) {
+	rows, err := q.QueryContext(ctx, `
+		SELECT m.id, ta.name, tb.name, coalesce(md.no, 0), m.stage, coalesce(t.name, '')
+		FROM room_events e
+		JOIN matches m ON m.id = e.match_id AND m.competition_format = 'dach2027'
+		JOIN teams ta ON ta.id = m.team_a JOIN teams tb ON tb.id = m.team_b
+		LEFT JOIN matchdays md ON md.id = m.matchday_id
+		LEFT JOIN teams t ON t.id = e.team_id
+		WHERE m.season_id = ?1 AND e.type = ?2 AND e.seq = (
+			SELECT max(seq) FROM room_events WHERE match_id = e.match_id AND type IN (?2, ?3, ?4, ?5))
+		ORDER BY e.created_at, m.id`, seasonID, draft.EvDispute, draft.EvDisputeClosed, draft.EvNoShowVoid, draft.EvReset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []DisputedResult{}
+	for rows.Next() {
+		var d DisputedResult
+		if err := rows.Scan(&d.ID, &d.TeamA, &d.TeamB, &d.Matchday, &d.Stage, &d.Team); err != nil {
+			return nil, err
+		}
+		out = append(out, d)
+	}
+	return out, rows.Err()
 }
 
 var berlin = func() *time.Location {

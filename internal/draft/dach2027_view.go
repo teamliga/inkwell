@@ -60,12 +60,10 @@ type DuelTableJSON struct {
 	B      DuelSideJSON `json:"b"`
 	Start  *string      `json:"startedAt"`
 	TimeAt *string      `json:"timeAt"`
-	// The 60 minutes ran out and the table isn't done: the teams record
-	// extra turns, then call time once ExtraTurns reaches ExtraTurnsTotal.
-	Overtime        bool `json:"overtime"`
-	ExtraTurns      int  `json:"extraTurns"`
-	ExtraTurnsTotal int  `json:"extraTurnsTotal"`
-	TimeCalled      bool `json:"timeCalled"`
+	// The 60 minutes ran out and the table isn't done: the extra turns are
+	// played at the table, then a game or a draw on time is reported.
+	Overtime   bool `json:"overtime"`
+	TimeCalled bool `json:"timeCalled"`
 	// The side that conceded the Bo3; Games stay as played, Score counts
 	// the concession.
 	Conceded *string        `json:"conceded"`
@@ -97,9 +95,17 @@ type DuelResultJSON struct {
 	Published *int64      `json:"publishedRevision"`
 	Confirmed ConfirmJSON `json:"confirmed"`
 	Disputed  bool        `json:"disputed"`
+	// Who disputed and why, for the room's participants.
+	Dispute *DisputeJSON `json:"dispute,omitempty"`
 	// The revision of an admin's correction that is the official result in
 	// place of the room's.
 	Correction *int `json:"correction,omitempty"`
+}
+
+type DisputeJSON struct {
+	At   string  `json:"at"`
+	Team *string `json:"team"`
+	Note string  `json:"note"`
 }
 
 type EscalationJSON struct {
@@ -236,6 +242,12 @@ func ProjectDuel(r DuelRoom, s DuelState, a DuelActor, now time.Time) DuelView {
 		if r.Correction != 0 {
 			res.Correction = ptr(r.Correction)
 		}
+		if a.participant() && s.Disputed {
+			res.Dispute = &DisputeJSON{At: s.Dispute.At.UTC().Format(time.RFC3339), Note: s.Dispute.Note}
+			if s.Dispute.Team != "" {
+				res.Dispute.Team = ptr(s.Dispute.Team)
+			}
+		}
 		if a.participant() {
 			if c := s.Confirmed[SideA]; c != 0 {
 				res.Confirmed.A = ptr(c)
@@ -322,7 +334,7 @@ func (s DuelState) sideJSON(t DuelTable, side string, a DuelActor, lists bool) D
 }
 
 func (s DuelState) tableJSON(t DuelTable, a DuelActor, now time.Time, lists bool) DuelTableJSON {
-	tj := DuelTableJSON{No: t.No, Round: t.Round(), Games: []DuelGameJSON{}, ExtraTurns: t.ExtraTurns,
+	tj := DuelTableJSON{No: t.No, Round: t.Round(), Games: []DuelGameJSON{},
 		A: s.sideJSON(t, SideA, a, lists), B: s.sideJSON(t, SideB, a, lists)}
 	if t.Blind != "" {
 		tj.Blind = ptr(t.Blind)
@@ -332,9 +344,6 @@ func (s DuelState) tableJSON(t DuelTable, a DuelActor, now time.Time, lists bool
 		end := t.StartedAt.Add(DuelTableTime)
 		tj.TimeAt = rfc(&end)
 		tj.Overtime = !now.Before(end) && !t.Done()
-	}
-	if t.No <= DuelTables {
-		tj.ExtraTurnsTotal = DuelExtraTurns
 	}
 	tj.TimeCalled, tj.Done = t.TimeCalled, t.Done()
 	if t.Conceded != "" {
@@ -408,7 +417,7 @@ func (s DuelState) duelLogEntry(e Event, a DuelActor, results bool) (LogEntry, b
 		if team, _ := full["team"].(string); a.own(team) {
 			keep("player")
 		}
-	case EvTableStart, EvPlayChoice, EvGame, EvGameVoid, EvExtraTurn, EvTime:
+	case EvTableStart, EvPlayChoice, EvGame, EvGameVoid, EvTime:
 		if !results {
 			return entry, false
 		}

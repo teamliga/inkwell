@@ -15,9 +15,7 @@ const tableName = (no: number) => (no > 3 ? de.room.tables.decider(no) : de.room
 type Clock = ReturnType<typeof timerClock>;
 
 function duelTitle(table: TableTimer, clock: Clock) {
-  if (!clock.overtime) return duelTableLabel(table.table);
-  const over = table.extraTurns > 0 ? de.duel.tables.extraTurns(table.extraTurns, table.extraTurnsTotal) : de.duel.tables.timeUp;
-  return `${duelTableLabel(table.table)} · ${over}`;
+  return clock.overtime ? `${duelTableLabel(table.table)} · ${de.duel.tables.timeUp}` : duelTableLabel(table.table);
 }
 
 // TimerOverlay is the judge's match timer, or the clocks of a duel's open

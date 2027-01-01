@@ -645,3 +645,58 @@ func TestDuelIsPublicFromTheFirstSeat(t *testing.T) {
 	}
 	want("reopened no-show", true)
 }
+
+func TestOverviewListsDisputedResults(t *testing.T) {
+	s := duelLeague(t)
+	ctx := context.Background()
+	var season int64
+	if err := s.db.QueryRow("SELECT season_id FROM matches WHERE id = 10").Scan(&season); err != nil {
+		t.Fatal(err)
+	}
+	disputed := func(when string) []DisputedResult {
+		t.Helper()
+		o, err := s.Overview(ctx, season, duelAfter)
+		if err != nil {
+			t.Fatalf("%s: %v", when, err)
+		}
+		return o.DisputedResults
+	}
+	duelToReview(t, s)
+	if got := disputed("in review"); len(got) != 0 {
+		t.Fatalf("in review: %+v", got)
+	}
+	duelDo(t, s, duelMgrB, duelAfter, draft.DuelCommand{Type: draft.ActDispute, Note: "Tisch 4"})
+	got := disputed("disputed")
+	if len(got) != 1 || got[0].ID != 10 || got[0].Matchday != 1 || got[0].Team != got[0].TeamB {
+		t.Fatalf("disputed: %+v", got)
+	}
+	duelDo(t, s, duelAdmin, duelAfter, draft.DuelCommand{Type: draft.ActCloseDispute, Note: "geklärt"})
+	if got := disputed("closed"); len(got) != 0 {
+		t.Fatalf("closed: %+v", got)
+	}
+	duelDo(t, s, duelMgrA, duelAfter, draft.DuelCommand{Type: draft.ActDispute, Note: "Tisch 1"})
+	if got := disputed("disputed again"); len(got) != 1 || got[0].Team != got[0].TeamA {
+		t.Fatalf("disputed again: %+v", got)
+	}
+	duelDo(t, s, duelAdmin, duelAfter, draft.DuelCommand{Type: draft.ActReset})
+	if got := disputed("reset"); len(got) != 0 {
+		t.Fatalf("reset: %+v", got)
+	}
+
+	// A team disputes a reopened no-show; the admin then lets the duel be played.
+	duelDo(t, s, duelAdmin, duelAfter, draft.DuelCommand{Type: draft.ActNoShow, Team: draft.SideB, Revision: duelRevision(t, s, duelAfter)})
+	if err := s.ReopenDachResult(ctx, 10, 1, "Team B war da", duelPtr(int64(1))); err != nil {
+		t.Fatal(err)
+	}
+	duelDo(t, s, duelMgrB, duelAfter, draft.DuelCommand{Type: draft.ActDispute, Note: "Wir waren da"})
+	if got := disputed("disputed no-show"); len(got) != 1 {
+		t.Fatalf("disputed no-show: %+v", got)
+	}
+	duelDo(t, s, duelAdmin, duelAfter, draft.DuelCommand{Type: draft.ActVoidNoShow, Note: "gespielt wird", Revision: duelRevision(t, s, duelAfter)})
+	if got := disputed("voided no-show"); len(got) != 0 {
+		t.Fatalf("voided no-show: %+v", got)
+	}
+	if v := duelView(t, s, duelAdmin, duelAfter); v.Result == nil || v.Result.Disputed {
+		t.Error("the room is still disputed after the no-show was voided")
+	}
+}

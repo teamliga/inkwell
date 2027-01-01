@@ -23,6 +23,7 @@ const emptyOverview: AdminOverview = {
   matchdaysWithoutDates: [],
   resultsMissing: [],
   unpublished: [],
+  disputedResults: [],
   openMessages: [],
   unpaidFees: [],
   feeDueOn: null,
@@ -145,6 +146,7 @@ test("/admin opens the overview, with what needs doing linked to its section", a
       matchdaysWithoutDates: [4, 5],
       resultsMissing: [{ id: 41, teamA: "Glimmer Gang", teamB: "Ink Crows", matchday: 3, stage: "regular" }],
       unpublished: [{ id: 50, teamA: "Ink Crows", teamB: "Glimmer Gang", matchday: 0, stage: "final" }],
+      disputedResults: [{ id: 61, teamA: "Glimmer Gang", teamB: "Ink Crows", matchday: 2, stage: "regular", team: "Ink Crows" }],
       openMessages: [{ id: 3, name: "Lena", topic: "team" }],
       unpaidFees: [
         { id: 7, slug: "glimmer-gang", name: "Glimmer Gang", status: "open", overdue: true },
@@ -179,6 +181,10 @@ test("/admin opens the overview, with what needs doing linked to its section", a
   const unpublished = within(screen.getByRole("heading", { name: "Nicht veröffentlicht" }).closest("div.frame")! as HTMLElement);
   expect(unpublished.getByText("Finale")).toBeInTheDocument();
   expect(unpublished.getByRole("link", { name: "Zu den Ergebnissen" })).toHaveAttribute("href", "/admin/ergebnisse?status=unveroeffentlicht&saison=2");
+
+  const disputed = within(screen.getByRole("heading", { name: "Ergebnis angefochten" }).closest("div.frame")! as HTMLElement);
+  expect(disputed.getByRole("link", { name: "Glimmer Gang – Ink Crows" })).toHaveAttribute("href", "/match/61");
+  expect(disputed.getByText("Einspruch: Ink Crows")).toBeInTheDocument();
 
   const messages = within(screen.getByRole("heading", { name: "Offene Nachrichten" }).closest("div.frame")! as HTMLElement);
   expect(messages.getByText("Lena")).toBeInTheDocument();

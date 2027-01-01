@@ -19,7 +19,7 @@ export type MatchTimer = {
   tables?: TableTimer[];
 };
 
-export type TableTimer = { table: number; durationMs: number; elapsedMs: number; running: boolean; extraTurns: number; extraTurnsTotal: number };
+export type TableTimer = { table: number; durationMs: number; elapsedMs: number; running: boolean };
 
 export type TimerAction = "start" | "pause" | "resume" | "reset";
 
