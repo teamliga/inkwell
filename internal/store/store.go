@@ -7,9 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
+	"time"
 
 	_ "modernc.org/sqlite"
 )
@@ -18,7 +21,17 @@ import (
 var migrations embed.FS
 
 type Store struct {
-	db *sql.DB
+	db               *sql.DB
+	migrationBackups string
+}
+
+type Option func(*Store)
+
+// BackupBeforeMigrating makes Open copy a database with migrations pending
+// into dir first. Updates arrive unattended, migrations only go forward, and
+// the nightly backup may be a day old.
+func BackupBeforeMigrating(dir string) Option {
+	return func(s *Store) { s.migrationBackups = dir }
 }
 
 func dsn(path string) string {
@@ -26,13 +39,22 @@ func dsn(path string) string {
 		"?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_txlock=immediate"
 }
 
-func Open(path string) (*Store, error) {
+func Open(path string, opts ...Option) (*Store, error) {
+	return openFrom(path, migrations, opts...)
+}
+
+// openFrom takes the migration files as an argument so that tests can add
+// their own after the schema.
+func openFrom(path string, files fs.FS, opts ...Option) (*Store, error) {
 	db, err := sql.Open("sqlite", dsn(path))
 	if err != nil {
 		return nil, err
 	}
 	s := &Store{db: db}
-	if err := s.migrate(); err != nil {
+	for _, opt := range opts {
+		opt(s)
+	}
+	if err := s.migrate(files); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -164,11 +186,7 @@ func (s *Store) DataVersion(ctx context.Context) (int64, error) {
 // migrate applies migrations/NNN_*.sql in order; PRAGMA user_version records how many ran.
 // Foreign keys are off while a migration runs, so table rebuilds (DROP + RENAME) don't
 // cascade-delete rows; foreign_key_check then verifies the result before commit.
-func (s *Store) migrate() error { return s.migrateFrom(migrations) }
-
-// migrateFrom takes the files as an argument so that tests can add their own
-// migrations after the schema.
-func (s *Store) migrateFrom(files fs.FS) error {
+func (s *Store) migrate(files fs.FS) error {
 	names, err := fs.Glob(files, "migrations/*.sql")
 	if err != nil {
 		return err
@@ -197,6 +215,11 @@ func (s *Store) migrateFrom(files fs.FS) error {
 	if applied == len(names) {
 		return nil
 	}
+	if applied > 0 && s.migrationBackups != "" {
+		if err := backupBeforeMigration(ctx, conn, s.migrationBackups, applied); err != nil {
+			return fmt.Errorf("backup before migrating: %w", err)
+		}
+	}
 
 	if _, err := conn.ExecContext(ctx, "PRAGMA foreign_keys = OFF"); err != nil {
 		return err
@@ -208,6 +231,58 @@ func (s *Store) migrateFrom(files fs.FS) error {
 		}
 	}
 	return nil
+}
+
+// The half-written copy of a server killed in the middle counts too: it holds
+// the same data.
+var migrationBackupName = regexp.MustCompile(`^(\.partial-)?before-migration-\d{3}\.db$`)
+
+// backupBeforeMigration names the copy after the first migration the database
+// is about to get. A copy of that name is replaced: after a rollback it holds a
+// state older than the one to keep.
+func backupBeforeMigration(ctx context.Context, conn *sql.Conn, dir string, applied int) error {
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		return err
+	}
+	name := fmt.Sprintf("before-migration-%03d.db", applied+1)
+	tmp := filepath.Join(dir, ".partial-"+name)
+	os.Remove(tmp)
+	if _, err := conn.ExecContext(ctx, "VACUUM INTO ?", tmp); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	if err := os.Rename(tmp, filepath.Join(dir, name)); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	return nil
+}
+
+// RemoveMigrationBackups touches nothing but the copies BackupBeforeMigrating
+// wrote. Erased data is in them, so they must not outlive the nightly backups.
+func RemoveMigrationBackups(dir string, before time.Time) (int, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return 0, err
+	}
+	removed := 0
+	for _, e := range entries {
+		if !e.Type().IsRegular() || !migrationBackupName.MatchString(e.Name()) {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil {
+			return removed, err
+		}
+		if !info.ModTime().Before(before) {
+			continue
+		}
+		if err := os.Remove(filepath.Join(dir, e.Name())); err != nil {
+			return removed, err
+		}
+		removed++
+	}
+	return removed, nil
 }
 
 // schemaBaseline is what 001_schema.sql writes to meta.schema_baseline. It

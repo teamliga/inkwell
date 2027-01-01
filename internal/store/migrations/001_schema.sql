@@ -6,8 +6,10 @@
 -- idempotent re-import. Times are RFC 3339 text, calendar days 'YYYY-MM-DD'.
 
 -- Server state: data_version (bumped by every Store.Write, so public ETags change),
--- cards_synced_at (Unix time of the last Lorcast sync), demo_seed (set only by the
--- demo seed, see store.SeedDemo) and schema_baseline (below).
+-- cards_synced_at (Unix time of the last Lorcast sync), notify_baseline (Unix time
+-- of the first notification run), schema_baseline (below) and, in a demo database
+-- only, demo_seed, demo_logins, demo_scenario and demo_guide (store.SeedDemo,
+-- store.ReplaceDemo; the last three hold text).
 CREATE TABLE meta (
     key   TEXT PRIMARY KEY,
     value INTEGER NOT NULL
@@ -106,10 +108,9 @@ CREATE TABLE players (
     image_path   TEXT,
     role         TEXT,
     source_id    TEXT UNIQUE,
-    -- Set when an admin uploads or
-    -- removes a player's photo: from then on the importer leaves image_path (and
-    -- the consent that goes with it) alone, so a photo removed at a player's
-    -- request doesn't come back with the next import run.
+    -- Set when an admin uploads or removes a player's photo: from then on the
+    -- importer leaves image_path alone, so a photo removed at a player's request
+    -- doesn't come back with the next import run.
     image_set_at TEXT,
     -- Erasing a player on request (DSGVO). Their results stay
     -- under a placeholder name; the importer leaves an erased player alone, so the
@@ -142,7 +143,8 @@ BEGIN
     WHERE season_id = NEW.season_id AND team_id = NEW.team_id;
 END;
 
--- Several places enter teams, so a team that is back gets its marker here.
+-- Several places enter teams, so a team that is back gets its
+-- roster_edited_at back from removed_season_teams here.
 CREATE TRIGGER season_teams_return AFTER INSERT ON season_teams
 WHEN EXISTS (SELECT 1 FROM removed_season_teams r JOIN teams t ON t.source_id = r.team_source_id
     WHERE r.season_id = NEW.season_id AND t.id = NEW.team_id)
@@ -154,6 +156,8 @@ BEGIN
         AND team_source_id = (SELECT source_id FROM teams WHERE id = NEW.team_id);
 END;
 
+-- Saison 1–3: one team per player and season. dach2027 seasons keep their
+-- rosters in roster_memberships instead.
 CREATE TABLE rosters (
     season_id INTEGER NOT NULL REFERENCES seasons(id),
     player_id INTEGER NOT NULL REFERENCES players(id),
@@ -264,6 +268,8 @@ BEGIN
     SELECT RAISE(ABORT, 'a transition fixture keeps its season, stage and format');
 END;
 
+-- A match's format is pinned once its room has events: changing it would
+-- replay them under the other rules.
 CREATE TRIGGER matches_format_pinned_by_room BEFORE UPDATE OF competition_format ON matches
 WHEN NEW.competition_format IS NOT OLD.competition_format
     AND EXISTS (SELECT 1 FROM room_events WHERE match_id = OLD.id)
@@ -334,7 +340,7 @@ CREATE TABLE games (
     match_id    INTEGER NOT NULL,
     table_no    INTEGER NOT NULL,
     game_no     INTEGER NOT NULL CHECK (game_no IN (1, 2)),
-    a_on_play   INTEGER,
+    a_on_play   INTEGER, -- NULL = not recorded: the original site never recorded who was on the play
     -- 'draw': still unfinished after the five overtime turns, so nobody wins it (§3.2 (9)).
     winner      TEXT NOT NULL CHECK (winner IN ('a', 'b', 'draw')),
     -- Counts for the result but wasn't played, so play/draw statistics leave it out.
@@ -347,6 +353,8 @@ CREATE TABLE games (
     FOREIGN KEY (match_id, table_no) REFERENCES pairings(match_id, table_no) ON DELETE CASCADE
 );
 
+-- Cards, synced from Lorcast by internal/cards. One row per printing: a card
+-- reprinted in a later set has a row for each set.
 CREATE TABLE sets (
     code        TEXT PRIMARY KEY, -- Lorcast's set code: '1'…'14', 'P1', 'D23', …
     lorcast_id  TEXT NOT NULL UNIQUE,
@@ -429,6 +437,9 @@ CREATE TABLE player_aliases (
     note  TEXT,
     CHECK (alias <> slug)
 ) WITHOUT ROWID;
+
+-- Accounts, sessions, page views, contact messages and team managers are not
+-- public data, so writes to them don't bump meta.data_version (Store.writeAuth).
 
 -- An account is created by an invite and has no password until the invite is
 -- used (/account-signup#<token>). A disabled account can't log in and its
@@ -727,10 +738,11 @@ CREATE TABLE team_billing (
     FOREIGN KEY (season_id, team_id) REFERENCES season_teams(season_id, team_id) ON DELETE CASCADE
 ) WITHOUT ROWID;
 
--- The live draft room. internal/draft replays a match's room_events
--- (after its last 'reset'); the rows a room writes elsewhere (deck approval,
--- pairings and games, matches.is_live/published) follow from them, so
--- /api/admin/reconstruct-drafts can write them again.
+-- The live rooms: the legacy draft room and the 2027 duel room
+-- (internal/draft/dach2027.go), each with its own event types. internal/draft
+-- replays a match's room_events (after its last 'reset'); the rows a room
+-- writes elsewhere (deck approval, pairings and games, matches.is_live/published)
+-- follow from them, so /api/admin/reconstruct-drafts can write them again.
 CREATE TABLE room_events (
     match_id   INTEGER NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
     seq        INTEGER NOT NULL CHECK (seq >= 1),
@@ -741,6 +753,7 @@ CREATE TABLE room_events (
         'escalation_taken', 'escalation_closed', 'captain', 'confirm', 'dispute', 'dispute_closed', 'no_show', 'no_show_void',
         'publish', 'reopen', 'concede', 'concede_void')),
     team_id    INTEGER REFERENCES teams(id),
+    -- NULL for the server's own events (roll_result, reveal, seated, …).
     account_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL,
     payload    TEXT NOT NULL DEFAULT '{}' CHECK (json_type(payload) = 'object'),
     created_at TEXT NOT NULL,
@@ -749,6 +762,8 @@ CREATE TABLE room_events (
 
 CREATE INDEX room_events_calls ON room_events (match_id, seq) WHERE type = 'escalate';
 
+-- The triggers keep each match's events to the types of its pinned format, so
+-- a legacy replay never meets a duel event and the other way round.
 CREATE TRIGGER room_events_duel_types BEFORE INSERT ON room_events
 WHEN (SELECT competition_format FROM matches WHERE id = NEW.match_id) = 'dach2027'
     AND NEW.type NOT IN ('open', 'lineup', 'check_in', 'observer', 'roll', 'roll_result', 'seat', 'table_start',
@@ -931,7 +946,13 @@ CREATE TABLE twitch_oauth_states (
     CHECK ((channel = 'own') = (streamer_id IS NOT NULL))
 ) WITHOUT ROWID;
 
--- season: the season whose qualifier relegation match the tournament decides.
+-- The qualifier tournament. Teams register on /qualifikation/anmelden; an
+-- admin approves a registration, which enters the team as a participant and
+-- invites its contact as the team's manager. The tournament is Swiss, team
+-- against team; in the legacy format each match is three tables best of two
+-- like a league match, so 6 games at most.
+--
+-- season_id: the season whose qualifier relegation match the tournament decides.
 CREATE TABLE tournaments (
     id                 INTEGER PRIMARY KEY,
     season_id          INTEGER REFERENCES seasons(id) ON DELETE SET NULL,
@@ -1547,6 +1568,10 @@ CREATE TABLE player_attestations (
     PRIMARY KEY (player_id, kind)
 ) WITHOUT ROWID;
 
+-- dach2027 rosters are dated memberships, because a player may change teams
+-- during the season and earlier lineups must keep naming the team they played
+-- for.
+--
 -- §9: a player's stint on a team's roster in a season. kind: 'initial' joined
 -- before the first matchday window, 'addition' and 'transfer' after it (both
 -- count against the team's two additions). effective_matchday is the first
@@ -1629,9 +1654,9 @@ CREATE TABLE qualifier_bo3_submissions (
     entered_by    INTEGER REFERENCES accounts(id) ON DELETE SET NULL,
     entered_at    TEXT NOT NULL,
     -- The sides of the pairing a submission was captured for, as the capture
-    -- checked the players against their rosters. Where they are NULL, the
-    -- players are judged by t_roster as it stands. They must be the pairing's
-    -- sides when entered, in its order.
+    -- checked the players against their rosters. Every capture sets them; a
+    -- row without them would be judged by t_roster as it stands. They must be
+    -- the pairing's sides when entered, in its order.
     participant_a INTEGER REFERENCES participants(id),
     participant_b INTEGER REFERENCES participants(id),
     UNIQUE (pairing_id, revision),

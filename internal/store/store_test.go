@@ -99,6 +99,9 @@ func TestOpenRefusesPreSquashDatabases(t *testing.T) {
 		// Migrated by the 49 files of the first squashed schema.
 		"before 2027": "CREATE TABLE meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL) WITHOUT ROWID;" +
 			"INSERT INTO meta VALUES ('data_version', 9), ('schema_baseline', 1); PRAGMA user_version = 49;",
+		// The first squashed schema alone: as many files applied as there are now.
+		"first squash": "CREATE TABLE meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL) WITHOUT ROWID;" +
+			"INSERT INTO meta VALUES ('data_version', 9), ('schema_baseline', 1); PRAGMA user_version = 1;",
 	} {
 		t.Run(name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "test.db")
