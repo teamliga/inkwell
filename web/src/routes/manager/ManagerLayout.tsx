@@ -31,7 +31,7 @@ const groups: SectionGroup[] = [
     label: t.sectionGroups.org,
     sections: [
       { to: "/manager/umfragen", label: t.sections.surveys },
-      { to: "/manager/beitrag", label: t.sections.billing },
+      { to: "/manager/kostenbeteiligung", label: t.sections.costShare },
       { to: "/manager/daten", label: t.sections.data },
     ],
   },

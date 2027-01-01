@@ -54,7 +54,6 @@ const defaults: SeasonSettings = {
   startElo: 1200,
   kFactor: 32,
   eloIncludesPlayoffs: true,
-  eloPrizes: [],
   matchesPerDay: 0,
 };
 
@@ -174,7 +173,7 @@ function SeasonTable({ seasons, dialog }: { seasons: AdminSeason[]; dialog: Dial
 }
 
 // The form keeps numbers as typed; they are checked on submit (and again by the API).
-type Form = Record<"name" | "startsOn" | "playoffDivisions" | "startElo" | "kFactor" | "prizes" | "matchesPerDay", string> & {
+type Form = Record<"name" | "startsOn" | "playoffDivisions" | "startElo" | "kFactor" | "matchesPerDay", string> & {
   directMoves: 1 | 2;
   eloIncludesPlayoffs: boolean;
   current: boolean;
@@ -189,27 +188,18 @@ const toForm = (s: SeasonSettings): Form => ({
   startElo: String(s.startElo),
   kFactor: String(s.kFactor),
   eloIncludesPlayoffs: s.eloIncludesPlayoffs,
-  prizes: s.eloPrizes.join(", "),
   matchesPerDay: String(s.matchesPerDay),
   current: false,
   competitionFormat: "competitionFormat" in s ? (s as AdminSeason).competitionFormat : "legacy",
 });
 
-const seasonFields = ["name", "startsOn", "playoffDivisions", "startElo", "kFactor", "eloPrizes", "matchesPerDay", "competitionFormat"];
-
-// parsePrizes reads "25, 15, 10" (spaces and semicolons allowed); null if a part isn't a whole number.
-function parsePrizes(text: string): number[] | null {
-  const parts = text.split(/[,;\s]+/).filter(Boolean);
-  if (!parts.every((p) => /^\d+$/.test(p))) return null;
-  return parts.map(Number);
-}
+const seasonFields = ["name", "startsOn", "playoffDivisions", "startElo", "kFactor", "matchesPerDay", "competitionFormat"];
 
 function SeasonDialog({ season, initial, onDone }: { season?: AdminSeason; initial: SeasonSettings; onDone: () => void }) {
   const createSeason = useCreateSeason();
   const updateSeason = useUpdateSeason();
   const toast = useToast();
   const [form, setForm] = useState<Form>(() => toForm(initial));
-  const [invalid, setInvalid] = useState<string>();
   const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((f) => ({ ...f, [key]: value }));
   const pending = createSeason.isPending || updateSeason.isPending;
   const err = season ? updateSeason.error : createSeason.error;
@@ -218,9 +208,6 @@ function SeasonDialog({ season, initial, onDone }: { season?: AdminSeason; initi
   const dach = form.competitionFormat === "dach2027";
 
   const save = () => {
-    const prizes = !dach ? parsePrizes(form.prizes) : season ? season.eloPrizes : [];
-    if (!prizes) return setInvalid(t.prizesInvalid);
-    setInvalid(undefined);
     const settings: SeasonSettings = {
       name: form.name,
       startsOn: form.startsOn,
@@ -229,7 +216,6 @@ function SeasonDialog({ season, initial, onDone }: { season?: AdminSeason; initi
       startElo: Number(form.startElo),
       kFactor: Number(form.kFactor),
       eloIncludesPlayoffs: form.eloIncludesPlayoffs,
-      eloPrizes: prizes,
       matchesPerDay: Number(form.matchesPerDay),
     };
     const done = (title: string) => () => {
@@ -325,16 +311,6 @@ function SeasonDialog({ season, initial, onDone }: { season?: AdminSeason; initi
               />
               {t.eloPlayoffsLabel}
             </label>
-          )}
-          {!dach && (
-            <Field
-              label={t.prizesLabel}
-              inputMode="numeric"
-              value={form.prizes}
-              error={invalid ?? fieldError(err, "eloPrizes")}
-              onChange={(e) => set("prizes", e.target.value)}
-              hint={t.prizesHint(de.levels(dach).one)}
-            />
           )}
         </fieldset>
         <Field

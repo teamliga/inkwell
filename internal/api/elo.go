@@ -33,8 +33,6 @@ type eloPlayer struct {
 	Draws      int    `json:"draws"`
 	TeamSlug   string `json:"teamSlug"`
 	DivisionNo int    `json:"divisionNo"`
-	// The prize for this rank, if the season has one.
-	Prize *int `json:"prize"`
 }
 
 type eloDivision struct {
@@ -51,7 +49,6 @@ type eloResponse struct {
 	AvailableSeasons []int64       `json:"availableSeasons"`
 	StartElo         int           `json:"startElo"`
 	KFactor          int           `json:"kFactor"`
-	Prizes           []int         `json:"prizes"`
 	IncludesPlayoffs bool          `json:"includesPlayoffs"`
 	Divisions        []eloDivision `json:"divisions"`
 	GeneratedAt      int64         `json:"generatedAt"`
@@ -113,7 +110,7 @@ func (a *API) eloRanking(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	cfg := e.cfg
-	resp.StartElo, resp.KFactor, resp.Prizes, resp.IncludesPlayoffs = cfg.Start, cfg.K, cfg.Prizes, cfg.IncludesPlayoffs
+	resp.StartElo, resp.KFactor, resp.IncludesPlayoffs = cfg.Start, cfg.K, cfg.IncludesPlayoffs
 	resp.Divisions = e.divisions
 	if e.format == league.FormatDACH2027 {
 		resp.Format, resp.RatingMethod, resp.Qualifier = string(e.format), "bo3", e.qualifier
@@ -207,16 +204,12 @@ func (a *API) eloSeason(ctx context.Context, seasonID int64) (eloSeasonRating, e
 		}
 		div := eloDivision{Division: label, DivisionNo: d, Players: make([]eloPlayer, 0, len(list))}
 		for i, p := range list {
-			ep := eloPlayer{
+			div.Players = append(div.Players, eloPlayer{
 				PlayerID: p.ID, Name: p.Name, TeamName: p.Team.Name, Slug: p.Slug, Division: div.Division, ImageURL: photoURL(p.Player),
 				Elo: int(math.Round(p.Rating.Rating)), Games: p.Games, Wins: p.Wins, Losses: p.Losses,
 				Peak: int(math.Round(p.Peak)), LogoSlug: logoSlug(p.Team), Rank: i + 1,
 				Draws: p.Draws, TeamSlug: p.Team.Slug, DivisionNo: d,
-			}
-			if i < len(cfg.Prizes) && d != eloQualifierDivision {
-				ep.Prize = &cfg.Prizes[i]
-			}
-			div.Players = append(div.Players, ep)
+			})
 		}
 		out.divisions = append(out.divisions, div)
 	}

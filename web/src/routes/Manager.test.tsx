@@ -334,7 +334,7 @@ test("the data page offers the download of everything stored about the account a
   fakeManager();
   render("/manager/daten");
   const panel = within(await screen.findByRole("region", { name: "Datenauskunft (DSGVO)" }));
-  expect(panel.getByText(/Konto, Kader, Beitrag, Termine/)).toBeInTheDocument();
+  expect(panel.getByText(/Konto, Kader, Kostenbeteiligung, Termine/)).toBeInTheDocument();
   const download = panel.getByRole("link", { name: "Datenauskunft herunterladen" });
   expect(download).toHaveAttribute("href", "/api/manager/team/glimmer-gang/export");
   expect(download).toHaveAttribute("download");

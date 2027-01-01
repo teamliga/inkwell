@@ -4,16 +4,15 @@ import (
 	"errors"
 	"net/http"
 
-	"inkwell/internal/league"
 	"inkwell/internal/store"
 )
 
-// A manager's surveys and fee on the dashboard (/manager/umfragen, /manager/beitrag).
+// A manager's surveys and cost share on the dashboard (/manager/umfragen, /manager/kostenbeteiligung).
 
 func (a *API) routeManagerSurveys(manager func(handlerFunc) http.Handler) {
 	a.mux.Handle("GET /api/manager/team/{slug}/surveys", manager(a.managerSurveys))
 	a.mux.Handle("POST /api/manager/team/{slug}/surveys/{id}", manager(a.mutationUpTo(256<<10, a.managerAnswerSurvey)))
-	a.mux.Handle("GET /api/manager/team/{slug}/billing", manager(a.managerBilling))
+	a.mux.Handle("GET /api/manager/team/{slug}/cost-share", manager(a.managerCostShare))
 }
 
 type managerSurveyJSON struct {
@@ -77,41 +76,34 @@ func (a *API) managerAnswerSurvey(w http.ResponseWriter, r *http.Request) error 
 	return nil
 }
 
-func (a *API) managerBilling(w http.ResponseWriter, r *http.Request) error {
+func (a *API) managerCostShare(w http.ResponseWriter, r *http.Request) error {
 	team, err := a.managedTeam(r)
 	if err != nil {
 		return err
 	}
-	out := struct {
+	var out struct {
 		Season      *managerSeasonJSON `json:"season"`
-		Format      string             `json:"format"`
-		Division    *int               `json:"division"`
-		Status      *string            `json:"status"`
 		AmountCents *int               `json:"amountCents"`
+		Status      *string            `json:"status"`
 		PaidOn      *string            `json:"paidOn"`
 		Note        *string            `json:"note"`
-		DueOn       *string            `json:"dueOn"`
-		Overdue     bool               `json:"overdue"`
-	}{Format: formatName(league.FormatLegacy)}
+	}
 	season, ok, err := a.store.CurrentSeason(r.Context())
 	if err != nil {
 		return err
 	}
 	if ok {
 		out.Season = &managerSeasonJSON{season.ID, season.Name}
-		format, err := a.store.SeasonCompetitionFormat(r.Context(), season.ID)
-		if err != nil {
+		if out.AmountCents, err = a.store.CostShareAmount(r.Context(), season.ID); err != nil {
 			return err
 		}
-		out.Format = formatName(format)
-		due, b, err := a.store.TeamBillingFor(r.Context(), season.ID, team, a.now())
+		c, err := a.store.TeamCostShareFor(r.Context(), season.ID, team)
 		switch {
 		case errors.Is(err, store.ErrNoEntry):
 		case err != nil:
 			return err
 		default:
-			out.Division, out.Status, out.AmountCents, out.PaidOn, out.Note, out.DueOn, out.Overdue =
-				&b.Division, &b.Status, &b.AmountCents, b.PaidOn, b.Note, due, b.Overdue
+			out.Status, out.PaidOn, out.Note = &c.Status, c.PaidOn, c.Note
 		}
 	}
 	writeJSON(w, out)

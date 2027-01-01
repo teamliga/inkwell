@@ -18,11 +18,11 @@
 -- Other tables include assorted overtime games, some of them drawn.
 -- Div 2 #10 (team 18) dropped out after Saison 1 (inactive); qualifier winner 21 joined Div 2.
 
--- Saison 1 counts only regular-season games for ELO and has no ELO prizes.
+-- Saison 1 counts only regular-season games for ELO.
 INSERT INTO seasons (id, name, starts_on, is_current, playoff_divisions, direct_moves,
-                     elo_includes_playoffs, elo_prizes) VALUES
-    (1, 'Saison 1', '2025-09-08', 0, 2, 1, 0, NULL),
-    (2, 'Saison 2', '2026-09-07', 1, 2, 2, 1, '[25,15,10]');
+                     elo_includes_playoffs) VALUES
+    (1, 'Saison 1', '2025-09-08', 0, 2, 1, 0),
+    (2, 'Saison 2', '2026-09-07', 1, 2, 2, 1);
 
 INSERT INTO teams (id, slug, name, short, active, discord, founded) VALUES
     (1, 'tintenfische-koeln', 'Tintenfische Köln', 'TFK', 1, 'https://discord.example/tintenfische', '2023'),

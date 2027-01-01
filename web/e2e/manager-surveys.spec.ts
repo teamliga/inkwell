@@ -4,6 +4,7 @@ import { adminState, managerState } from "./admin";
 
 const t = de.manager.surveys;
 const a = de.admin.surveys;
+const c = de.manager.costShare;
 const title = "Streaming und Termine in Saison 2";
 
 test.use({ storageState: managerState });
@@ -29,10 +30,15 @@ test("the manager answers the demo survey and the admin sees the response", asyn
   await expect(page.getByRole("region", { name: title }).getByRole("radio", { name: "Am Wochenende" })).toBeChecked();
 
   await page.goto("/manager");
-  await expect(page.getByRole("region", { name: de.manager.billing.overviewTitle }).getByText(de.manager.billing.noOpenSurvey)).toBeVisible();
-  await page.goto("/manager/beitrag");
-  await expect(page.getByRole("heading", { level: 1, name: de.manager.sections.billing })).toBeVisible();
-  await expect(page.getByText(de.manager.billing.statuses.invoiced, { exact: true })).toBeVisible();
+  const obligations = page.getByRole("region", { name: c.overviewTitle });
+  await expect(obligations.getByText(c.noOpenSurvey)).toBeVisible();
+  await expect(obligations.getByText(/Kostenbeteiligung offen: 10,00/)).toBeVisible();
+  await page.goto("/manager/kostenbeteiligung");
+  await expect(page.getByRole("heading", { level: 1, name: de.manager.sections.costShare })).toBeVisible();
+  const share = page.getByRole("region", { name: c.seasonTitle("Saison 2") });
+  await expect(share.getByText(c.statuses.open, { exact: true })).toBeVisible();
+  await expect(share.getByText(/10,00/)).toBeVisible();
+  await expect(share.getByText("Überweisung angekündigt.")).toBeVisible();
 
   const admin = await browser.newContext({ storageState: adminState });
   const adminPage = await admin.newPage();

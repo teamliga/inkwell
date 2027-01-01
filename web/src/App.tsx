@@ -55,7 +55,7 @@ const AdminJobs = lazyRoute(() => import("./routes/admin/Jobs"));
 const AdminIntegrations = lazyRoute(() => import("./routes/admin/Integrations"));
 const AdminInbox = lazyRoute(() => import("./routes/admin/Inbox"));
 const AdminSurveys = lazyRoute(() => import("./routes/admin/Surveys"));
-const AdminBilling = lazyRoute(() => import("./routes/admin/Billing"));
+const AdminCostShares = lazyRoute(() => import("./routes/admin/CostShares"));
 const AdminJudges = lazyRoute(() => import("./routes/admin/Judges"));
 const AdminJudgeTest = lazyRoute(() => import("./routes/admin/JudgeTest"));
 const AdminStreamers = lazyRoute(() => import("./routes/admin/Streamers"));
@@ -74,7 +74,7 @@ const ManagerDeckMatch = lazyRoute(() => import("./routes/manager/DeckMatch"));
 const ManagerSchedule = lazyRoute(() => import("./routes/manager/Schedule"));
 const ManagerScheduleMatch = lazyRoute(() => import("./routes/manager/ScheduleMatch"));
 const ManagerSurveys = lazyRoute(() => import("./routes/manager/Surveys"));
-const ManagerBilling = lazyRoute(() => import("./routes/manager/Billing"));
+const ManagerCostShare = lazyRoute(() => import("./routes/manager/CostShare"));
 const ManagerData = lazyRoute(() => import("./routes/manager/Data"));
 const ManagerQuali = lazyRoute(() => import("./routes/manager/Quali"));
 const Stellvertretung = lazyRoute(() => import("./routes/Stellvertretung"));
@@ -185,7 +185,7 @@ export default function App() {
               <Route path="termine" element={<ManagerSchedule />} />
               <Route path="termine/:id" element={<ManagerScheduleMatch />} />
               <Route path="umfragen" element={<ManagerSurveys />} />
-              <Route path="beitrag" element={<ManagerBilling />} />
+              <Route path="kostenbeteiligung" element={<ManagerCostShare />} />
               <Route path="daten" element={<ManagerData />} />
               <Route path="quali" element={<ManagerQuali />} />
             </Route>
@@ -228,7 +228,7 @@ export default function App() {
               <Route path="integrationen" element={<AdminIntegrations />} />
               <Route path="postfach" element={<AdminInbox />} />
               <Route path="umfragen" element={<AdminSurveys />} />
-              <Route path="beitraege" element={<AdminBilling />} />
+              <Route path="kostenbeteiligung" element={<AdminCostShares />} />
               <Route path="judges" element={<AdminJudges />} />
               <Route path="judge-test" element={<AdminJudgeTest />} />
               <Route path="streamer" element={<AdminStreamers />} />

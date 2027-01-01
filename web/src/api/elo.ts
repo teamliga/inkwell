@@ -20,7 +20,6 @@ export type EloPlayer = {
   draws: number;
   teamSlug: string;
   divisionNo: number;
-  prize: number | null;
 };
 
 export type EloDivision = { division: string; divisionNo: number; players: EloPlayer[] };
@@ -39,7 +38,6 @@ export type EloResponse = {
   availableSeasons: number[];
   startElo: number;
   kFactor: number;
-  prizes: number[] | null;
   includesPlayoffs: boolean;
   divisions: EloDivision[];
   seasonOptions: SeasonOption[];

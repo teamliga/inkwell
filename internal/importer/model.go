@@ -257,7 +257,6 @@ type EloRanking struct {
 	IsCurrent        bool          `json:"isCurrent"`
 	StartElo         int           `json:"startElo"`
 	KFactor          int           `json:"kFactor"`
-	Prizes           []float64     `json:"prizes"`
 	IncludesPlayoffs bool          `json:"includesPlayoffs"`
 	Divisions        []EloDivision `json:"divisions"`
 }

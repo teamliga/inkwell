@@ -1,29 +1,30 @@
 import { useId } from "react";
-import { useManagerBilling, type ManagerBilling } from "../../api/managerSurveys";
+import { useManagerCostShare, type ManagerCostShare } from "../../api/managerSurveys";
+import type { CostShareStatus } from "../../api/adminCostShares";
 import { de } from "../../i18n/de";
 import { formatDay } from "../../lib/format";
 import { formatEuro } from "../../lib/money";
 import { Badge, Card, CardBody, CardHeader, CardTitle, EmptyState, Query, Skeleton } from "../../ui";
 import { useManagerContext } from "./context";
 
-const t = de.manager.billing;
+const t = de.manager.costShare;
 
-const statusTone = { open: "warning", invoiced: "accent", paid: "success", waived: "neutral" } as const;
+const statusTone = { open: "warning", paid: "success", waived: "neutral" } as const;
 
-export default function Billing() {
+export default function CostShare() {
   const { slug } = useManagerContext();
-  const query = useManagerBilling(slug);
+  const query = useManagerCostShare(slug);
   return (
     <div className="flex flex-col gap-4">
-      {query.data && <p className="max-w-prose text-sm text-muted">{query.data.format === "dach2027" ? t.introDach : t.intro}</p>}
+      <p className="max-w-prose text-sm text-muted">{t.intro}</p>
       <Query query={query} loading={<Skeleton className="h-48" />}>
         {(data) =>
           !data.season ? (
             <EmptyState title={t.noSeason} />
-          ) : data.status === null || data.amountCents === null ? (
+          ) : data.status === null ? (
             <EmptyState title={t.notEntered(data.season.name)} />
           ) : (
-            <FeeCard data={data} season={data.season.name} status={data.status} cents={data.amountCents} />
+            <ShareCard data={data} season={data.season.name} status={data.status} />
           )
         }
       </Query>
@@ -31,33 +32,29 @@ export default function Billing() {
   );
 }
 
-function FeeCard({ data, season, status, cents }: { data: ManagerBilling; season: string; status: keyof typeof statusTone; cents: number }) {
+function ShareCard({ data, season, status }: { data: ManagerCostShare; season: string; status: CostShareStatus }) {
   const id = useId();
-  const day = (v: string) => formatDay(v) ?? v;
+  const nothingToShare = !data.amountCents && status === "open";
   return (
     <section aria-labelledby={id} className="max-w-xl">
       <Card>
         <CardHeader className="flex-wrap">
           <CardTitle id={id}>{t.seasonTitle(season)}</CardTitle>
-          <div className="flex items-center gap-2">
-            <Badge tone={statusTone[status]}>{t.statuses[status]}</Badge>
-            {data.overdue && <Badge tone="danger">{t.overdue}</Badge>}
-          </div>
+          {!nothingToShare && (
+            <Badge tone={statusTone[status]}>
+              <span className="sr-only">{t.status}: </span>
+              {t.statuses[status]}
+            </Badge>
+          )}
         </CardHeader>
         <CardBody>
           <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
             <dt className="text-muted">{t.amount}</dt>
-            <dd className="font-medium tabular-nums">{formatEuro(cents)}</dd>
-            {data.dueOn && (
-              <>
-                <dt className="text-muted">{t.dueOn}</dt>
-                <dd>{day(data.dueOn)}</dd>
-              </>
-            )}
+            {data.amountCents === null ? <dd>{t.noAmount}</dd> : <dd className="font-medium tabular-nums">{formatEuro(data.amountCents)}</dd>}
             {data.paidOn && (
               <>
                 <dt className="text-muted">{t.paidOn}</dt>
-                <dd>{day(data.paidOn)}</dd>
+                <dd>{formatDay(data.paidOn) ?? data.paidOn}</dd>
               </>
             )}
             {data.note && (
@@ -67,7 +64,6 @@ function FeeCard({ data, season, status, cents }: { data: ManagerBilling; season
               </>
             )}
           </dl>
-          {data.format !== "dach2027" && (status === "open" || status === "invoiced") && <p className="mt-4 text-sm text-muted">{t.dueHint}</p>}
         </CardBody>
       </Card>
     </section>

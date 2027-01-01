@@ -4,7 +4,7 @@ import { useAdminOverview, type AdminOverview, type OpenMatch, type SystemIssue 
 import { inSeason } from "../../features/admin/SeasonPicker";
 import { JudgeCalls } from "../../features/JudgeCalls";
 import { de } from "../../i18n/de";
-import { formatDateTime, formatDay } from "../../lib/format";
+import { formatDateTime } from "../../lib/format";
 import { Badge, Card, CardBody, CardHeader, CardTitle, Query, Skeleton } from "../../ui";
 
 const t = de.admin.overview;
@@ -157,15 +157,11 @@ function Cards({ data }: { data: AdminOverview }) {
       toLabel: t.toTeams,
     },
     {
-      title: t.fees,
-      hint: data.dach2027 ? t.feesHintDach : data.feeDueOn ? t.feesHint(formatDay(data.feeDueOn) ?? data.feeDueOn) : t.feesHintUndated,
-      items: data.unpaidFees.map((f) => ({
-        key: f.id,
-        label: f.name,
-        detail: f.overdue ? de.admin.billing.overdue : de.admin.billing.statuses[f.status],
-      })),
-      to: inSeason("/admin/beitraege", season),
-      toLabel: t.toFees,
+      title: t.costShares,
+      hint: t.costSharesHint,
+      items: data.openCostShares.map((x) => ({ key: x.id, label: x.name })),
+      to: inSeason("/admin/kostenbeteiligung", season),
+      toLabel: t.toCostShares,
     },
     {
       title: t.matchdays,

@@ -136,10 +136,9 @@ type ourEloPlayer struct {
 }
 
 type ourElo struct {
-	StartElo         int   `json:"startElo"`
-	KFactor          int   `json:"kFactor"`
-	Prizes           []int `json:"prizes"`
-	IncludesPlayoffs bool  `json:"includesPlayoffs"`
+	StartElo         int  `json:"startElo"`
+	KFactor          int  `json:"kFactor"`
+	IncludesPlayoffs bool `json:"includesPlayoffs"`
 	Divisions        []struct {
 		DivisionNo int            `json:"divisionNo"`
 		Players    []ourEloPlayer `json:"players"`
@@ -473,14 +472,10 @@ func (v *verifier) elo(season int) error {
 		v.fail("%s: missing here", where)
 		return nil
 	}
-	prizes := make([]int, len(orig.Prizes))
-	for i, p := range orig.Prizes {
-		prizes[i] = int(math.Round(p))
-	}
 	v.report.Checks++
 	for _, f := range []field{
 		{"startElo", ours.StartElo, orig.StartElo}, {"kFactor", ours.KFactor, orig.KFactor},
-		{"prizes", fmt.Sprint(ours.Prizes), fmt.Sprint(prizes)}, {"includesPlayoffs", ours.IncludesPlayoffs, orig.IncludesPlayoffs},
+		{"includesPlayoffs", ours.IncludesPlayoffs, orig.IncludesPlayoffs},
 	} {
 		if f.here != f.there {
 			v.fail("%s: %s %v here, %v on the original", where, f.name, f.here, f.there)

@@ -24,8 +24,7 @@ const emptyOverview: AdminOverview = {
   resultsMissing: [],
   unpublished: [],
   openMessages: [],
-  unpaidFees: [],
-  feeDueOn: null,
+  openCostShares: [],
   pendingRegistrations: [],
   system: [],
 };
@@ -146,11 +145,10 @@ test("/admin opens the overview, with what needs doing linked to its section", a
       resultsMissing: [{ id: 41, teamA: "Glimmer Gang", teamB: "Ink Crows", matchday: 3, stage: "regular" }],
       unpublished: [{ id: 50, teamA: "Ink Crows", teamB: "Glimmer Gang", matchday: 0, stage: "final" }],
       openMessages: [{ id: 3, name: "Lena", topic: "team" }],
-      unpaidFees: [
-        { id: 7, slug: "glimmer-gang", name: "Glimmer Gang", status: "open", overdue: true },
-        { id: 8, slug: "ink-crows", name: "Ink Crows", status: "invoiced", overdue: false },
+      openCostShares: [
+        { id: 7, slug: "glimmer-gang", name: "Glimmer Gang" },
+        { id: 8, slug: "ink-crows", name: "Ink Crows" },
       ],
-      feeDueOn: "2026-11-30",
       pendingRegistrations: [{ id: 4, teamName: "Neue Tinte", tournament: "Quali Saison 3" }],
       system: [{ kind: "imprint" }, { kind: "backup", at: "2026-11-08T02:00:00Z" }, { kind: "offsite" }, { kind: "job", job: "notify", at: "2026-11-09T10:00:00Z" }],
     },
@@ -184,11 +182,12 @@ test("/admin opens the overview, with what needs doing linked to its section", a
   expect(messages.getByText("Lena")).toBeInTheDocument();
   expect(messages.getByText("Team anmelden")).toBeInTheDocument();
 
-  const fees = within(screen.getByRole("heading", { name: "Beiträge offen" }).closest("div.frame")! as HTMLElement);
-  expect(fees.getByText(/am 30\. November 2026/)).toBeInTheDocument();
-  expect(fees.getByText("Glimmer Gang").nextElementSibling).toHaveTextContent("Überfällig");
-  expect(fees.getByText("Ink Crows").nextElementSibling).toHaveTextContent("In Rechnung gestellt");
-  expect(fees.getByRole("link", { name: "Zu den Beiträgen" })).toHaveAttribute("href", "/admin/beitraege?saison=2");
+  const costShares = within(screen.getByRole("heading", { name: "Kostenbeteiligung offen" }).closest("div.frame")! as HTMLElement);
+  expect(costShares.getByText("Glimmer Gang")).toBeInTheDocument();
+  expect(costShares.getByText("Ink Crows")).toBeInTheDocument();
+  expect(costShares.getByText("2")).toBeInTheDocument();
+  expect(costShares.getByRole("link", { name: "Zur Kostenbeteiligung" })).toHaveAttribute("href", "/admin/kostenbeteiligung?saison=2");
+  expect(costShares.queryByText(/fällig|Regelwerk|Ligakonzept/i)).not.toBeInTheDocument();
 
   const system = within(screen.getByRole("heading", { name: "Betrieb" }).closest("div.frame")! as HTMLElement);
   expect(system.getByRole("link", { name: "Impressum hat noch keinen Text" })).toHaveAttribute("href", "/admin/seiten");
@@ -200,11 +199,12 @@ test("/admin opens the overview, with what needs doing linked to its section", a
   expect(quali.getByRole("link", { name: "Zur Qualifikation" })).toHaveAttribute("href", "/admin/qualifikation");
 });
 
-test("the overview names no due day for fees in a season under the 2027 concept", async () => {
-  fakeAdmin({ overview: { ...emptyOverview, dach2027: true, unpaidFees: [{ id: 7, slug: "glimmer-gang", name: "Glimmer Gang", status: "open", overdue: false }] } });
+test("the overview has nothing open for the cost share when no team's share is open", async () => {
+  fakeAdmin();
   render("/admin");
-  expect(await screen.findByText(/ein Beitrag zu zahlen ist, ist noch nicht entschieden/)).toBeInTheDocument();
-  expect(screen.queryByText(/Fällig vor dem ersten Spieltag/)).not.toBeInTheDocument();
+  const costShares = within((await screen.findByRole("heading", { name: "Kostenbeteiligung offen" })).closest("div.frame")! as HTMLElement);
+  expect(costShares.getByText("Nichts offen")).toBeInTheDocument();
+  expect(costShares.getByRole("link", { name: "Zur Kostenbeteiligung" })).toHaveAttribute("href", "/admin/kostenbeteiligung");
 });
 
 test("without a season the overview asks for one first", async () => {

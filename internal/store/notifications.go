@@ -181,8 +181,6 @@ func (s *Store) PruneNotifications(ctx context.Context, now time.Time) (int64, e
 				WHEN kind = 'discord.news' THEN id NOT IN (SELECT id FROM news)
 				WHEN kind IN ('discord.result', 'discord.ruling', 'discord.score') THEN id NOT IN (SELECT id FROM open_matches)
 				WHEN kind = 'discord.recap' THEN id NOT IN (SELECT matchday_id FROM open_matches WHERE matchday_id IS NOT NULL)
-				WHEN kind IN ('fee.notice', 'fee.reminder') THEN id NOT IN (SELECT se.id FROM seasons se WHERE se.is_current
-					OR coalesce((SELECT min(date_from) FROM matchdays WHERE season_id = se.id), '9999') >= date(?1))
 				WHEN kind = 'twitch.title' THEN id NOT IN (SELECT id FROM open_matches UNION SELECT id FROM matches WHERE NOT has_result)
 				ELSE 0 END)`, stamp(now.Add(-NotifyWindow)), stamp(now.Add(-ResultNewsWindow)))
 		if err != nil {

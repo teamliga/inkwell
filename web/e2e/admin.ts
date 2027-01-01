@@ -26,7 +26,7 @@ export const adminPages = [
   { path: "/admin/jobs", title: de.admin.sections.jobs },
   { path: "/admin/integrationen", title: de.admin.sections.integrations },
   { path: "/admin/umfragen", title: de.admin.sections.surveys },
-  { path: "/admin/beitraege", title: de.admin.sections.billing },
+  { path: "/admin/kostenbeteiligung", title: de.admin.sections.costShares },
   { path: "/admin/judges", title: de.admin.sections.judges },
   { path: "/admin/judge-test", title: de.admin.sections.judgeTest },
   { path: "/admin/streamer", title: de.admin.sections.streamer },
@@ -52,7 +52,7 @@ export const managerPages = [
   { path: "/manager/termine", title: de.manager.sections.schedule },
   { path: "/manager/termine/132", title: de.manager.sections.schedule },
   { path: "/manager/umfragen", title: de.manager.sections.surveys },
-  { path: "/manager/beitrag", title: de.manager.sections.billing },
+  { path: "/manager/kostenbeteiligung", title: de.manager.sections.costShare },
   { path: "/manager/daten", title: de.manager.sections.data },
 ];
 

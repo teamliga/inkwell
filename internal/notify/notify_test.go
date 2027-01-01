@@ -173,7 +173,6 @@ func TestNotifyProposals(t *testing.T) {
 	if ids, err := s.BindDueProposalMatches(ctx, bindAt); err != nil || len(ids) != 1 {
 		t.Fatalf("bound %v, %v", ids, err)
 	}
-	exec(t, s, "INSERT INTO team_billing (season_id, team_id, status, updated_at) VALUES (1, 1, 'paid', ?1), (1, 2, 'waived', ?1)", t0.Format(time.RFC3339))
 	run(t, n, bindAt.Add(time.Minute))
 	sent = m.take()
 	if got := recipients(sent); !slices.Equal(got, []string{"a@example.org", "b@example.org"}) || sent[0].subject != "Inkwell: Termin steht fest" {
@@ -530,38 +529,6 @@ func TestNotifySurveys(t *testing.T) {
 	}
 }
 
-func TestNotifyFees(t *testing.T) {
-	s, _ := league(t)
-	m := &fakeMail{}
-	n := &Notifier{Store: s, Mail: m, PublicURL: "https://liga.example"}
-	run(t, n, t0)
-	exec(t, s, "INSERT INTO team_billing (season_id, team_id, status, updated_at) VALUES (1, 1, 'paid', ?)", t0.Format(time.RFC3339))
-	notice := time.Date(2026, 11, 16, 10, 0, 0, 0, time.UTC)
-	run(t, n, notice.Add(-24*time.Hour))
-	if len(m.take()) != 0 {
-		t.Fatal("fee notice too early")
-	}
-	run(t, n, notice)
-	sent := m.take()
-	if got := recipients(sent); !slices.Equal(got, []string{"b@example.org"}) || sent[0].subject != "Inkwell: Ligabeitrag" ||
-		!strings.Contains(sent[0].body, "200 € für Bramble Badgers in Saison 3") || !strings.Contains(sent[0].body, "bis zum 30.11.2026") {
-		t.Fatalf("fee notice to %v: %+v", got, sent)
-	}
-	run(t, n, notice.AddDate(0, 0, 1))
-	if len(m.take()) != 0 {
-		t.Fatal("fee notice twice")
-	}
-	run(t, n, time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC))
-	sent = m.take()
-	if got := recipients(sent); !slices.Equal(got, []string{"b@example.org"}) || sent[0].subject != "Inkwell: Erinnerung an den Ligabeitrag" {
-		t.Fatalf("fee reminder to %v: %+v", got, sent)
-	}
-	run(t, n, time.Date(2026, 11, 30, 10, 0, 0, 0, time.UTC))
-	if len(m.take()) != 0 {
-		t.Fatal("mailed on the due day")
-	}
-}
-
 func TestNotifyStreamsOfTheDay(t *testing.T) {
 	s, _ := league(t)
 	d, h := testDiscord(t, status(http.StatusNoContent, ""))
@@ -727,7 +694,7 @@ func TestNothingGoesOutTwiceAfterPruning(t *testing.T) {
 		if hour == 5*24+1 {
 			exec(t, s, "UPDATE matches SET has_result = 1, published = 1, score_a = 3, score_b = 3 WHERE id = 21")
 		}
-		// Switched off for a while with its results fresh and its first matchday ahead.
+		// Switched off for a while with its results fresh.
 		exec(t, s, "UPDATE seasons SET is_current = ?", hour != 10*24+11)
 		step(t0.Add(time.Duration(hour) * time.Hour))
 	}
@@ -739,7 +706,7 @@ func TestNothingGoesOutTwiceAfterPruning(t *testing.T) {
 		"b@example.org: Inkwell: neuer Terminvorschlag": 1, "a@example.org: Inkwell: Terminvorschlag abgelehnt": 1,
 	}
 	for _, to := range []string{"a@example.org", "b@example.org"} {
-		for _, subject := range []string{"neue Umfrage", "Umfrage endet bald", "Ligabeitrag", "Erinnerung an den Ligabeitrag"} {
+		for _, subject := range []string{"neue Umfrage", "Umfrage endet bald"} {
 			want[to+": Inkwell: "+subject] = 1
 		}
 	}
@@ -747,7 +714,7 @@ func TestNothingGoesOutTwiceAfterPruning(t *testing.T) {
 		t.Errorf("mails %v, want %v", mails, want)
 	}
 	if left := notifiedKinds(t, s); !maps.Equal(left, map[string]int{
-		"survey.reminder": 2, "discord.news": 1, "discord.result": 2, "discord.score": 2, "discord.recap": 1, "fee.notice": 2, "fee.reminder": 2,
+		"survey.reminder": 2, "discord.news": 1, "discord.result": 2, "discord.score": 2, "discord.recap": 1,
 		"discord.ruling": 1, "twitch.title": 1, "later.kind": 1,
 	}) {
 		t.Errorf("records left: %v", left)

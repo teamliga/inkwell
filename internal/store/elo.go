@@ -2,9 +2,6 @@ package store
 
 import (
 	"context"
-	"database/sql"
-	"encoding/json"
-	"fmt"
 
 	"inkwell/internal/league"
 )
@@ -14,27 +11,13 @@ type EloSettings struct {
 	Start            int
 	K                int
 	IncludesPlayoffs bool
-	// Prize amounts for the top places, best first; nil for none. Always nil in
-	// a dach2027 season: the 2027 concept has no prize pool (§12).
-	Prizes []int
 }
 
 func (s *Store) EloSettings(ctx context.Context, seasonID int64) (EloSettings, error) {
 	var e EloSettings
-	var prizes sql.NullString
-	err := s.db.QueryRowContext(ctx, `
-		SELECT start_elo, k_factor, elo_includes_playoffs, CASE WHEN competition_format = 'dach2027' THEN NULL ELSE elo_prizes END
-		FROM seasons WHERE id = ?`, seasonID).
-		Scan(&e.Start, &e.K, &e.IncludesPlayoffs, &prizes)
-	if err != nil {
-		return e, err
-	}
-	if prizes.Valid {
-		if err := json.Unmarshal([]byte(prizes.String), &e.Prizes); err != nil {
-			return e, fmt.Errorf("seasons.elo_prizes of season %d: %w", seasonID, err)
-		}
-	}
-	return e, nil
+	err := s.db.QueryRowContext(ctx, "SELECT start_elo, k_factor, elo_includes_playoffs FROM seasons WHERE id = ?", seasonID).
+		Scan(&e.Start, &e.K, &e.IncludesPlayoffs)
+	return e, err
 }
 
 // EloGame is one played game, with player ids and the winner ("a", "b" or "draw").

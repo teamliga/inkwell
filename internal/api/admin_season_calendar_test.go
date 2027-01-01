@@ -22,7 +22,7 @@ func TestAdminSeasonCompetitionFormat(t *testing.T) {
 		t.Fatalf("default %+v", list.Seasons[0])
 	}
 	body := `{"name":"Saison 4","startsOn":"2027-02-15","playoffDivisions":1,"directMoves":2,"startElo":1200,"kFactor":32,
-		"eloIncludesPlayoffs":true,"eloPrizes":[],"competitionFormat":"dach2027"}`
+		"eloIncludesPlayoffs":true,"competitionFormat":"dach2027"}`
 	rec := post(t, a, "/api/admin/seasons", body, c...)
 	wantStatus(t, rec, http.StatusOK, "")
 	created := decode[adminSeasonJSON](t, rec.Body.Bytes())

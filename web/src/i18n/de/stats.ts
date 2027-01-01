@@ -54,7 +54,6 @@ export const stats = {
       games: ["Games", "Gespielte Games"],
       record: ["S–N–R", "Siege–Niederlagen–Remis"],
     },
-    prize: (amount: number) => `Preis: ${amount} €`,
     how: "So wird gerechnet",
     rules: (start: number, k: number) => [
       `Alle starten in die Saison mit ${start} Punkten.`,
@@ -64,8 +63,6 @@ export const stats = {
     ],
     playoffs: (included: boolean) =>
       included ? "Playoffs zählen mit, die Relegation nicht." : "Nur die reguläre Saison zählt, Playoffs und Relegation nicht.",
-    prizes: (amounts: number[], level: string) =>
-      `Preise je ${level} für die Plätze 1 bis ${amounts.length}: ${amounts.map((a) => `${a} €`).join(", ")}.`,
     bo3: {
       intro: "Jedes einzelne Bo3 verändert die Wertung beider Spieler: Wer gegen Stärkere gewinnt, gewinnt mehr Punkte.",
       games: ["Bo3", "Gewertete Bo3s"],

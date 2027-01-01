@@ -125,7 +125,7 @@ func TestSurveyRequestIsChecked(t *testing.T) {
 	wantStatus(t, post(t, a, "/api/admin/surveys/7/open", `{}`, admin...), http.StatusNotFound, "not_found")
 }
 
-func TestDemoSurveyAndBilling(t *testing.T) {
+func TestDemoSurveyAndCostShares(t *testing.T) {
 	a, s := seeded(t)
 	_, session := loggedIn(t, s, "demo-admin@example.org", "admin")
 	admin := []string{"Cookie", cookie + "=" + session}
@@ -133,20 +133,20 @@ func TestDemoSurveyAndBilling(t *testing.T) {
 	if len(list.Surveys) != 1 || list.Surveys[0].State != "open" || len(list.Surveys[0].Questions) != 4 || list.Surveys[0].Audience != 20 {
 		t.Fatalf("demo surveys = %+v", list)
 	}
-	billing := decode[struct{ Teams []adminBillingJSON }](t, get(t, a, "/api/admin/billing", admin...).Body.Bytes())
-	paid, invoiced := 0, 0
-	for _, b := range billing.Teams {
-		switch b.Status {
-		case "paid":
+	shares := decode[struct {
+		AmountCents *int
+		Teams       []adminCostShareJSON
+	}](t, get(t, a, "/api/admin/cost-shares", admin...).Body.Bytes())
+	paid, noted := 0, 0
+	for _, c := range shares.Teams {
+		if c.Status == "paid" {
 			paid++
-		case "invoiced":
-			invoiced++
 		}
-		if b.AmountCents != map[int]int{1: 20000, 2: 6000}[b.Division] {
-			t.Fatalf("fee by division = %+v", b)
+		if c.Note != nil {
+			noted++
 		}
 	}
-	if paid != 1 || invoiced != 1 {
-		t.Fatalf("paid %d, invoiced %d", paid, invoiced)
+	if shares.AmountCents == nil || *shares.AmountCents != 1000 || len(shares.Teams) != 20 || paid != 1 || noted != 1 {
+		t.Fatalf("demo cost shares = %+v", shares)
 	}
 }

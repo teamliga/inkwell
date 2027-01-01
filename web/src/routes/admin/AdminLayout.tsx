@@ -25,7 +25,7 @@ const groups: SectionGroup[] = [
       { to: "/admin/teams", label: t.sections.teams },
       { to: "/admin/spieler", label: t.sections.players },
       { to: "/admin/umfragen", label: t.sections.surveys },
-      { to: "/admin/beitraege", label: t.sections.billing },
+      { to: "/admin/kostenbeteiligung", label: t.sections.costShares },
     ],
   },
   {

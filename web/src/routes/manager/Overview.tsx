@@ -1,7 +1,7 @@
 import { Check, Circle } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { useManagerBilling, useManagerSurveys } from "../../api/managerSurveys";
+import { useManagerCostShare, useManagerSurveys } from "../../api/managerSurveys";
 import { useTeamSchedule, type TeamSchedule } from "../../api/managerSchedule";
 import { useManagerTeam, useSetOnboarding, type ManagerMatch, type ManagerTeam, type OnboardingStep, type OnboardingStepName } from "../../api/manager";
 import { DecisionHint } from "../../features/DecisionHint";
@@ -168,31 +168,30 @@ function Checklist({ data, search }: { data: ManagerTeam; search: string }) {
 }
 
 function Obligations({ slug, search }: { slug: string; search: string }) {
-  const billing = useManagerBilling(slug);
+  const costShare = useManagerCostShare(slug).data;
   const surveys = useManagerSurveys(slug);
   const waiting = surveys.data?.surveys.filter((s) => s.state === "open" && !s.submittedAt).length ?? 0;
-  const fee = billing.data;
-  if (!fee?.status || fee.amountCents === null) return waiting === 0 ? null : <ObligationsPanel fee={null} waiting={waiting} search={search} />;
-  return <ObligationsPanel fee={{ status: fee.status, cents: fee.amountCents, overdue: fee.overdue }} waiting={waiting} search={search} />;
+  const openCents = costShare?.status === "open" && costShare.amountCents ? costShare.amountCents : null;
+  if (openCents === null && waiting === 0) return null;
+  return <ObligationsPanel openCents={openCents} waiting={waiting} search={search} />;
 }
 
-function ObligationsPanel({ fee, waiting, search }: { fee: { status: keyof typeof t.billing.statuses; cents: number; overdue: boolean } | null; waiting: number; search: string }) {
+function ObligationsPanel({ openCents, waiting, search }: { openCents: number | null; waiting: number; search: string }) {
   return (
-    <Panel title={t.billing.overviewTitle}>
+    <Panel title={t.costShare.overviewTitle}>
       <ul className="flex flex-col divide-y divide-border">
-        {fee && (
+        {openCents !== null && (
           <li className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
-            <p className="flex-1 font-medium">{t.billing.overviewFee(t.billing.statuses[fee.status], formatEuro(fee.cents))}</p>
-            {fee.overdue && <Badge tone="danger">{t.billing.overdue}</Badge>}
-            <Link to={`/manager/beitrag${search}`} className="text-sm">
-              {t.billing.toBilling}
+            <p className="flex-1 font-medium">{t.costShare.overviewOpen(formatEuro(openCents))}</p>
+            <Link to={`/manager/kostenbeteiligung${search}`} className="text-sm">
+              {t.costShare.toCostShare}
             </Link>
           </li>
         )}
         <li className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
-          <p className="flex-1">{waiting > 0 ? t.billing.openSurvey(waiting) : t.billing.noOpenSurvey}</p>
+          <p className="flex-1">{waiting > 0 ? t.costShare.openSurvey(waiting) : t.costShare.noOpenSurvey}</p>
           <Link to={`/manager/umfragen${search}`} className="text-sm">
-            {t.billing.toSurveys}
+            {t.costShare.toSurveys}
           </Link>
         </li>
       </ul>

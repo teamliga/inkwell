@@ -1,6 +1,5 @@
 -- Phase 3 step 4: one open survey for Saison 2, which no team has answered
--- yet, and fee status for two teams (the others stay "open" at the division's
--- fee).
+-- yet, and the cost share of two teams (the others stay "open").
 INSERT INTO surveys (season_id, title, intro, questions, opens_at, created_at, created_by)
 SELECT 2, 'Streaming und Termine in Saison 2',
        'Kurze Umfrage an alle Teams der Saison: Wir planen die Streams und Spieltage und brauchen eure Einschätzung.',
@@ -13,6 +12,6 @@ SELECT 2, 'Streaming und Termine in Saison 2',
            json_object('id', 'q4', 'kind', 'text', 'label', 'Was sollen wir an der Liga verbessern?', 'options', json_array(), 'required', json('false'))),
        '2026-11-02T10:00:00Z', '2026-11-02T10:00:00Z', (SELECT id FROM accounts WHERE email = 'admin@example.org');
 
-INSERT INTO team_billing (season_id, team_id, status, amount_cents, paid_on, note, updated_at, updated_by) VALUES
-    (2, 6, 'paid', NULL, '2026-09-01', NULL, '2026-09-02T09:00:00Z', (SELECT id FROM accounts WHERE email = 'admin@example.org')),
-    (2, 1, 'invoiced', NULL, NULL, 'Rechnung per Mail verschickt.', '2026-09-02T09:05:00Z', (SELECT id FROM accounts WHERE email = 'admin@example.org'));
+INSERT INTO team_cost_shares (season_id, team_id, status, paid_on, note, updated_at, updated_by) VALUES
+    (2, 6, 'paid', '2026-09-01', NULL, '2026-09-02T09:00:00Z', (SELECT id FROM accounts WHERE email = 'admin@example.org')),
+    (2, 1, 'open', NULL, 'Überweisung angekündigt.', '2026-09-02T09:05:00Z', (SELECT id FROM accounts WHERE email = 'admin@example.org'));

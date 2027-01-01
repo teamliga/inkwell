@@ -3,7 +3,7 @@ const names = (list: string[]) => (list.length < 2 ? list.join("") : `${list.sli
 export const manager = {
   title: "Teambereich",
   toManager: "Zum Teambereich",
-  sections: { overview: "Übersicht", profile: "Profil", roster: "Kader", decks: "Decks", schedule: "Termine", surveys: "Umfragen", billing: "Beitrag", data: "Daten" },
+  sections: { overview: "Übersicht", profile: "Profil", roster: "Kader", decks: "Decks", schedule: "Termine", surveys: "Umfragen", costShare: "Kostenbeteiligung", data: "Daten" },
   sectionGroups: { team: "Team", play: "Spielbetrieb", org: "Organisation" },
   forbidden: "Der Teambereich ist für Teammanager.",
   noTeams: "Noch kein Team verknüpft",
@@ -82,7 +82,7 @@ export const manager = {
   data: {
     title: "Datenauskunft (DSGVO)",
     intro:
-      "Eine Datei mit allem, was Inkwell zu deinem Konto und zu diesem Team an personenbezogenen Daten speichert: Konto, Kader, Beitrag, Termine, Chat-Nachrichten, Umfragen und Verwarnungen. Zum Nachprüfen, selbst oder durch jemand anderen.",
+      "Eine Datei mit allem, was Inkwell zu deinem Konto und zu diesem Team an personenbezogenen Daten speichert: Konto, Kader, Kostenbeteiligung, Termine, Chat-Nachrichten, Umfragen und Verwarnungen. Zum Nachprüfen, selbst oder durch jemand anderen.",
     download: "Datenauskunft herunterladen",
     hint: "Eine JSON-Datei. Jeder Abruf wird protokolliert.",
   },

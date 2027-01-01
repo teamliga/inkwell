@@ -38,10 +38,6 @@ const (
 	MaxAttempts = 3
 	// From this hour (German time) the day's streams are posted.
 	streamsHour = 9
-	// Fees: a notice from two weeks before the first matchday, a reminder in
-	// its last three days.
-	feeNoticeDays   = 14
-	feeReminderDays = 3
 	// Surveys: a reminder two days before they close.
 	surveyReminder = 48 * time.Hour
 	sendTimeout    = 30 * time.Second
@@ -227,7 +223,7 @@ func (n *Notifier) send(ctx context.Context, m message) (string, error) {
 func (n *Notifier) collect(ctx context.Context, now, since time.Time) ([]message, error) {
 	var out []message
 	for _, step := range []func(context.Context, time.Time, time.Time) ([]message, error){
-		n.proposals, n.surveys, n.fees, n.calls, n.league,
+		n.proposals, n.surveys, n.calls, n.league,
 	} {
 		msgs, err := step(ctx, now, since)
 		if err != nil {
@@ -379,54 +375,6 @@ func (n *Notifier) surveys(ctx context.Context, now, since time.Time) ([]message
 			out = append(out, mailTo("survey.open:"+id+":team:"+strconv.FormatInt(t.ID, 10), managers[t.ID],
 				"Inkwell: neue Umfrage", body)...)
 		}
-	}
-	return out, nil
-}
-
-func euros(cents int) string {
-	s := strconv.Itoa(cents/100) + "," + fmt.Sprintf("%02d", cents%100) + " €"
-	return strings.Replace(s, ",00 €", " €", 1)
-}
-
-func (n *Notifier) fees(ctx context.Context, now, since time.Time) ([]message, error) {
-	season, ok, err := n.Store.CurrentSeason(ctx)
-	if err != nil || !ok {
-		return nil, err
-	}
-	dueOn, billing, err := n.Store.SeasonBilling(ctx, season.ID, now)
-	if err != nil || dueOn == nil {
-		return nil, err
-	}
-	due, err := time.ParseInLocation(time.DateOnly, *dueOn, berlin)
-	if err != nil {
-		return nil, nil
-	}
-	today := now.In(berlin)
-	if !today.Before(due) || today.Before(due.AddDate(0, 0, -feeNoticeDays)) {
-		return nil, nil
-	}
-	kind, subject := "fee.notice", "Inkwell: Ligabeitrag"
-	if !today.Before(due.AddDate(0, 0, -feeReminderDays)) {
-		kind, subject = "fee.reminder", "Inkwell: Erinnerung an den Ligabeitrag"
-	}
-	var ids []int64
-	for _, b := range billing {
-		ids = append(ids, b.Team.ID)
-	}
-	managers, err := n.Store.TeamManagers(ctx, ids...)
-	if err != nil {
-		return nil, err
-	}
-	var out []message
-	for _, b := range billing {
-		if b.Status != "open" && b.Status != "invoiced" {
-			continue
-		}
-		body := fmt.Sprintf("der Ligabeitrag von %s für %s in %s ist vor dem ersten Spieltag fällig, also bis zum %s. "+
-			"Bei uns ist er noch nicht als bezahlt vermerkt.\n\nWie ihr zahlt, steht in eurem Dashboard:\n\n%s\n",
-			euros(b.AmountCents), b.Team.Name, season.Name, germanDay(*dueOn), n.link("/manager/beitrag", b.Team.Slug))
-		key := kind + ":" + strconv.FormatInt(season.ID, 10) + ":team:" + strconv.FormatInt(b.Team.ID, 10)
-		out = append(out, mailTo(key, managers[b.Team.ID], subject, body)...)
 	}
 	return out, nil
 }

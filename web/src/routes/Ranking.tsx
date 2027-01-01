@@ -1,10 +1,8 @@
-import { Trophy } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
 import { useElo, type EloDivision, type EloPlayer, type EloResponse } from "../api/elo";
 import { PlayerAvatar } from "../features/PlayerAvatar";
 import { TeamCrest } from "../features/TeamCrest";
 import { de } from "../i18n/de";
-import { cn } from "../lib/cn";
 import { useTitle } from "../lib/useTitle";
 import {
   Button,
@@ -23,7 +21,6 @@ import {
   TabsTrigger,
   TD,
   TH,
-  Tooltip,
   TR,
 } from "../ui";
 import { fold } from "../lib/fold";
@@ -43,20 +40,6 @@ function divisionParam(value: string | null) {
 }
 
 const isBo3 = (data: EloResponse) => data.ratingMethod === "bo3";
-
-const medal = ["text-ink-amber", "text-ink-steel", "text-ink-ruby"];
-
-function Rank({ p }: { p: EloPlayer }) {
-  if (p.prize === null) return <span className="text-muted">{p.rank}</span>;
-  return (
-    <Tooltip content={t.prize(p.prize)}>
-      <span tabIndex={0} aria-label={`${p.rank}, ${t.prize(p.prize)}`} className="inline-flex items-center gap-1 font-semibold">
-        <Trophy aria-hidden className={cn("size-4", medal[p.rank - 1] ?? "text-muted")} />
-        {p.rank}
-      </span>
-    </Tooltip>
-  );
-}
 
 function Abbr({ col }: { col: readonly [string, string] }) {
   return <abbr title={col[1]}>{col[0]}</abbr>;
@@ -93,7 +76,7 @@ function RankingTable({ division, words, bo3 }: { division: EloDivision; words: 
         {rows.map((p) => (
           <TR key={p.slug}>
             <TD align="left">
-              <Rank p={p} />
+              <span className="text-muted">{p.rank}</span>
             </TD>
             <TD align="left" wrap>
               <span className="flex min-w-0 items-center gap-2.5">
@@ -144,7 +127,6 @@ function Rules({ data }: { data: EloResponse }) {
             <li key={r}>{r}</li>
           ))}
           <li>{bo3 ? t.bo3.events : t.playoffs(data.includesPlayoffs)}</li>
-          {data.prizes && data.prizes.length > 0 && <li>{t.prizes(data.prizes, de.levels(bo3).one)}</li>}
         </ul>
       </CardBody>
     </Card>

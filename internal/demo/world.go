@@ -244,7 +244,7 @@ func (w *world) history() error {
 		"DELETE FROM streams WHERE match_id IN (SELECT id FROM matches WHERE NOT has_result)",
 		"UPDATE streamers SET active_match_id = NULL",
 		"UPDATE matches SET is_live = 0, featured = 0, scheduled_at = coalesce(scheduled_at, (SELECT date_to || 'T17:00:00Z' FROM matchdays WHERE id = matchday_id)) WHERE season_id = 2",
-		"INSERT OR REPLACE INTO team_billing (season_id, team_id, status, paid_on, updated_at) SELECT season_id, team_id, 'paid', (SELECT starts_on FROM seasons WHERE id = season_id), (SELECT starts_on || 'T10:00:00Z' FROM seasons WHERE id = season_id) FROM season_teams WHERE season_id = 2 AND NOT is_qualifier",
+		"INSERT OR REPLACE INTO team_cost_shares (season_id, team_id, status, paid_on, updated_at) SELECT season_id, team_id, 'paid', (SELECT starts_on FROM seasons WHERE id = season_id), (SELECT starts_on || 'T10:00:00Z' FROM seasons WHERE id = season_id) FROM season_teams WHERE season_id = 2 AND NOT is_qualifier",
 		"UPDATE accounts SET password_hash = NULL WHERE email <> 'admin@example.org'",
 	} {
 		if err := w.exec(q); err != nil {

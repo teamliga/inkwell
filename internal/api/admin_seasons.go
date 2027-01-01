@@ -36,8 +36,6 @@ const (
 	maxPlayoffDivisions = 10
 	maxStartElo         = 5000
 	maxKFactor          = 200
-	maxPrizes           = 10
-	maxPrize            = 100000
 )
 
 type adminSeasonJSON struct {
@@ -50,7 +48,6 @@ type adminSeasonJSON struct {
 	StartElo            int    `json:"startElo"`
 	KFactor             int    `json:"kFactor"`
 	EloIncludesPlayoffs bool   `json:"eloIncludesPlayoffs"`
-	EloPrizes           []int  `json:"eloPrizes"`
 	// How many matches managers may put on one day; 0 is no limit.
 	MatchesPerDay int `json:"matchesPerDay"`
 	// Imported from the original site; a later import run updates its settings
@@ -73,11 +70,8 @@ func toAdminSeason(se store.SeasonAdmin) adminSeasonJSON {
 		ID: se.ID, Name: se.Name, StartsOn: se.StartsOn, Current: se.Current,
 		PlayoffDivisions: se.PlayoffDivisions, DirectMoves: se.DirectMoves,
 		StartElo: se.StartElo, KFactor: se.KFactor, EloIncludesPlayoffs: se.EloIncludesPlayoffs,
-		EloPrizes: se.EloPrizes, MatchesPerDay: se.MatchesPerDay, Imported: se.Imported, Format: toDeckFormat(se.Format),
+		MatchesPerDay: se.MatchesPerDay, Imported: se.Imported, Format: toDeckFormat(se.Format),
 		CompetitionFormat: competitionName(se.CompetitionFormat),
-	}
-	if out.EloPrizes == nil {
-		out.EloPrizes = []int{}
 	}
 	out.Counts.Teams, out.Counts.Matchdays, out.Counts.Matches, out.Counts.News = se.Teams, se.Matchdays, se.Matches, se.News
 	return out
@@ -125,7 +119,6 @@ type seasonRequest struct {
 	StartElo            *int    `json:"startElo"`
 	KFactor             *int    `json:"kFactor"`
 	EloIncludesPlayoffs *bool   `json:"eloIncludesPlayoffs"`
-	EloPrizes           []int   `json:"eloPrizes"`
 	// Optional, for older clients: left out, an update keeps it and a new season has no limit.
 	MatchesPerDay *int `json:"matchesPerDay"`
 	// Create only: make the new season the current one.
@@ -145,7 +138,7 @@ func (req seasonRequest) settings() (store.SeasonSettings, error) {
 		Name: strings.TrimSpace(*req.Name), StartsOn: strings.TrimSpace(*req.StartsOn),
 		PlayoffDivisions: *req.PlayoffDivisions, DirectMoves: *req.DirectMoves,
 		StartElo: *req.StartElo, KFactor: *req.KFactor, EloIncludesPlayoffs: *req.EloIncludesPlayoffs,
-		EloPrizes: req.EloPrizes, MatchesPerDay: store.KeepMatchesPerDay,
+		MatchesPerDay: store.KeepMatchesPerDay,
 	}
 	if req.MatchesPerDay != nil {
 		se.MatchesPerDay = *req.MatchesPerDay
@@ -174,13 +167,6 @@ func (req seasonRequest) settings() (store.SeasonSettings, error) {
 		return se, BadRequest("Der ELO-Startwert muss zwischen 1 und " + strconv.Itoa(maxStartElo) + " liegen.").On("startElo")
 	case se.KFactor < 1 || se.KFactor > maxKFactor:
 		return se, BadRequest("Der K-Faktor muss zwischen 1 und " + strconv.Itoa(maxKFactor) + " liegen.").On("kFactor")
-	case len(se.EloPrizes) > maxPrizes:
-		return se, BadRequest("Höchstens " + strconv.Itoa(maxPrizes) + " Preise.").On("eloPrizes")
-	}
-	for _, p := range se.EloPrizes {
-		if p < 0 || p > maxPrize {
-			return se, BadRequest("Preise müssen zwischen 0 und " + strconv.Itoa(maxPrize) + " liegen.").On("eloPrizes")
-		}
 	}
 	return se, nil
 }

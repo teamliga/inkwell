@@ -107,7 +107,7 @@ func (w *world) recordTies(id int64) error {
 	return nil
 }
 
-// startSeason is Saison 4 up to its first matchday: teams, rosters, fees and
+// startSeason is Saison 4 up to its first matchday: teams, rosters, cost shares and
 // a schedule without dates.
 func (w *world) startSeason() ([]match, error) {
 	if err := w.history(); err != nil {
@@ -137,7 +137,7 @@ func (w *world) startSeason() ([]match, error) {
 			return nil, err
 		}
 	}
-	if err := w.fees(joined); err != nil {
+	if err := w.costShares(joined); err != nil {
 		return nil, err
 	}
 	for _, division := range []int{1, 2} {
@@ -175,18 +175,18 @@ func (w *world) regular() ([]match, error) {
 		WHERE m.season_id = ? AND m.stage = 'regular' ORDER BY md.no, m.id`, w.season)
 }
 
-func (w *world) fees(when time.Time) error {
+func (w *world) costShares(when time.Time) error {
+	share := 1000
+	if err := w.st.SetCostShareAmount(w.ctx, w.season, &share, &w.admin); err != nil {
+		return err
+	}
+	day := when.In(berlin).Format(time.DateOnly)
 	for i, t := range w.sorted() {
-		b := store.BillingSettings{Status: "paid"}
-		switch day := when.In(berlin).Format(time.DateOnly); {
-		case i%8 == 0:
-			b.Status = "open"
-		case i%5 == 0:
-			b.Status = "invoiced"
-		default:
-			b.PaidOn = &day
+		if i%5 == 0 {
+			continue
 		}
-		if _, err := w.st.SetBilling(w.ctx, w.season, t.id, b, &w.admin, when); err != nil {
+		c := store.CostShareSettings{Status: "paid", PaidOn: &day}
+		if _, err := w.st.SetCostShare(w.ctx, w.season, t.id, c, &w.admin, when); err != nil {
 			return err
 		}
 	}
@@ -360,11 +360,11 @@ func (w *world) midseason() error {
 	if err := w.nextQualifier("Qualifikation Saison 5"); err != nil {
 		return err
 	}
-	w.adminStep("Übersicht und offene Aufgaben", "Hier laufen fehlende Ergebnisse, offene Beiträge und neue Anmeldungen zusammen.", "/admin")
+	w.adminStep("Übersicht und offene Aufgaben", "Hier laufen fehlende Ergebnisse, offene Anteile an den Kosten und neue Anmeldungen zusammen.", "/admin")
 	w.adminStep("Anmeldung zur Qualifikation annehmen", "Zwei Teams warten auf eine Entscheidung. Danach lassen sich Runden starten.", "/admin/qualifikation")
 	w.adminStep("Verwarnung aussprechen", "Eine Verwarnung mit Punktabzug ändert sofort die Tabelle.", "/admin/verwarnungen")
 	w.adminStep("Kader prüfen und Wechsel eintragen", short.name+" ist unter sechs Personen gefallen und zur Prüfung markiert. Wechsel zwischen den Ligen trägt nur die Liga ein.", "/admin/kader")
-	w.adminStep("Beiträge abhaken", "Einige Teams haben noch nicht gezahlt.", "/admin/beitraege")
+	w.adminStep("Kostenbeteiligung eintragen", "Bei einigen Teams ist der Anteil an den laufenden Kosten noch offen.", "/admin/kostenbeteiligung")
 	return nil
 }
 
@@ -621,7 +621,7 @@ func (w *world) preseason() error {
 			return err
 		}
 	}
-	if err := w.fees(joined); err != nil {
+	if err := w.costShares(joined); err != nil {
 		return err
 	}
 	if err := w.relegate(transition, w.season, w.event(plan, calendar.KindRelegation).From, []int{0, 1}); err != nil {

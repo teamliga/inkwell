@@ -106,7 +106,7 @@ const recap: RecapResponse = {
       runnerUp: { team: "Night Owls", slug: "owls", logoSlug: null },
       third: { team: "Battle Bears", slug: "bears", logoSlug: null },
       topPlayers: [
-        { playerId: 1, name: "Zoe Weiß", teamName: "Ink Crows", slug: "zoe", division: "Division 1", imageUrl: null, elo: 1283, games: 6, wins: 6, losses: 0, peak: 1283, logoSlug: null, rank: 1, draws: 0, teamSlug: "crows", divisionNo: 1, prize: null },
+        { playerId: 1, name: "Zoe Weiß", teamName: "Ink Crows", slug: "zoe", division: "Division 1", imageUrl: null, elo: 1283, games: 6, wins: 6, losses: 0, peak: 1283, logoSlug: null, rank: 1, draws: 0, teamSlug: "crows", divisionNo: 1 },
       ],
     },
     { division: "Division 2", divisionNo: 2, hasPlayoffs: true, leader: null, champion: null, runnerUp: null, third: null, topPlayers: [] },
@@ -202,7 +202,7 @@ test("the front page shows the matchday, standings, news and top ELO", async () 
     "/api/table/2": table(2, [row(1, "Night Owls", "owls", 7)]),
     "/api/public/news": news,
     "/api/public/elo": {
-      season: 2, currentSeason: 2, isCurrent: true, availableSeasons: [2], startElo: 1200, kFactor: 32, prizes: null, includesPlayoffs: true,
+      season: 2, currentSeason: 2, isCurrent: true, availableSeasons: [2], startElo: 1200, kFactor: 32, includesPlayoffs: true,
       seasonOptions: seasons, generatedAt: 0,
       divisions: [{ division: "Division 1", divisionNo: 1, players: recap.divisions[0].topPlayers }],
     },

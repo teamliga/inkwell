@@ -8,7 +8,7 @@ import (
 )
 
 const season3 = `{"name":"Saison 3","startsOn":"2026-02-01","playoffDivisions":2,"directMoves":2,
-	"startElo":1200,"kFactor":32,"eloIncludesPlayoffs":true,"eloPrizes":[25,15,10]}`
+	"startElo":1200,"kFactor":32,"eloIncludesPlayoffs":true}`
 
 func TestAdminSeasonsOnlyForAdmins(t *testing.T) {
 	a, s := newTestAPI(t)
@@ -26,7 +26,7 @@ func TestAdminSeasonsCreateEditCurrentDelete(t *testing.T) {
 	rec := post(t, a, "/api/admin/seasons", strings.Replace(season3, `"name"`, `"current":true,"name"`, 1), c...)
 	wantStatus(t, rec, http.StatusOK, "")
 	s3 := decode[adminSeasonJSON](t, rec.Body.Bytes())
-	if !s3.Current || s3.StartsOn != "2026-02-01" || fmt.Sprint(s3.EloPrizes) != "[25 15 10]" || s3.Imported {
+	if !s3.Current || s3.StartsOn != "2026-02-01" || s3.Imported {
 		t.Fatalf("created = %+v", s3)
 	}
 
@@ -38,11 +38,11 @@ func TestAdminSeasonsCreateEditCurrentDelete(t *testing.T) {
 
 	// A second season with the same name (any case) is refused; another is fine.
 	wantStatus(t, post(t, a, "/api/admin/seasons", strings.Replace(season3, "Saison 3", " saison 3 ", 1), c...), http.StatusConflict, "conflict")
-	s4body := strings.NewReplacer("Saison 3", "Saison 4", "2026-02-01", "2026-09-01", "[25,15,10]", "[]").Replace(season3)
+	s4body := strings.NewReplacer("Saison 3", "Saison 4", "2026-02-01", "2026-09-01").Replace(season3)
 	rec = post(t, a, "/api/admin/seasons", s4body, c...)
 	wantStatus(t, rec, http.StatusOK, "")
 	s4 := decode[adminSeasonJSON](t, rec.Body.Bytes())
-	if s4.Current || len(s4.EloPrizes) != 0 {
+	if s4.Current {
 		t.Fatalf("second season = %+v", s4)
 	}
 
@@ -136,8 +136,6 @@ func TestAdminSeasonValidation(t *testing.T) {
 		{`"directMoves":2`, `"directMoves":3`},
 		{`"startElo":1200`, `"startElo":0`},
 		{`"kFactor":32`, `"kFactor":500`},
-		{`[25,15,10]`, `[-5]`},
-		{`[25,15,10]`, `[1,2,3,4,5,6,7,8,9,10,11]`},
 	} {
 		body := strings.Replace(season3, tc.from, tc.to, 1)
 		wantStatus(t, post(t, a, "/api/admin/seasons", body, c...), http.StatusBadRequest, "bad_request")

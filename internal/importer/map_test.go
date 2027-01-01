@@ -491,10 +491,9 @@ func TestMapMatchdays(t *testing.T) {
 
 func TestMapSeasons(t *testing.T) {
 	p := mapFixture(t, novaAlias)
-	prizes := "[25,15,10]"
 	want := []SeasonRow{
-		{1, "season:1", "Saison 1", p.Seasons[0].StartsOn, false, 1, 1, 1200, 32, true, nil},
-		{2, "season:2", "Saison 2", p.Seasons[1].StartsOn, true, 2, 2, 1200, 32, true, &prizes},
+		{1, "season:1", "Saison 1", p.Seasons[0].StartsOn, false, 1, 1, 1200, 32, true},
+		{2, "season:2", "Saison 2", p.Seasons[1].StartsOn, true, 2, 2, 1200, 32, true},
 	}
 	if !reflect.DeepEqual(p.Seasons, want) {
 		t.Errorf("seasons %+v", p.Seasons)

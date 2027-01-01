@@ -20,7 +20,7 @@ func TestAdminOverview(t *testing.T) {
 	// No season yet: only the photo list can have entries.
 	rec := get(t, a, "/api/admin/overview", c...)
 	wantStatus(t, rec, http.StatusOK, "")
-	if got := rec.Body.String(); got != `{"season":null,"teamsWithoutLogo":[],"shortRosters":[],"minRoster":5,"dach2027":false,"matchdaysWithoutDates":[],"resultsMissing":[],"unpublished":[],"openMessages":[],"unpaidFees":[],"feeDueOn":null,"pendingRegistrations":[],"system":[{"kind":"imprint"},{"kind":"privacy"},{"kind":"mail"}]}`+"\n" {
+	if got := rec.Body.String(); got != `{"season":null,"teamsWithoutLogo":[],"shortRosters":[],"minRoster":5,"dach2027":false,"matchdaysWithoutDates":[],"resultsMissing":[],"unpublished":[],"openMessages":[],"openCostShares":[],"pendingRegistrations":[],"system":[{"kind":"imprint"},{"kind":"privacy"},{"kind":"mail"}]}`+"\n" {
 		t.Fatalf("empty overview = %s", got)
 	}
 
@@ -39,7 +39,7 @@ func TestAdminOverview(t *testing.T) {
 		INSERT INTO contact_messages (id, created_at, topic, name, email, message, handled_at) VALUES
 			(1, '2026-09-02T10:00:00Z', 'team', 'Lena', 'lena@example.org', 'Wir möchten mitspielen.', NULL),
 			(2, '2026-09-01T10:00:00Z', 'press', 'Max', 'max@example.org', 'Eine Frage zur Liga.', '2026-09-03T10:00:00Z');
-		INSERT INTO team_billing (season_id, team_id, status, updated_at) VALUES (1, 1, 'paid', '2026-08-20T10:00:00Z')`)
+		INSERT INTO team_cost_shares (season_id, team_id, status, updated_at) VALUES (1, 1, 'paid', '2026-08-20T10:00:00Z')`)
 	a.now = func() time.Time { return time.Date(2026, 9, 10, 12, 0, 0, 0, time.UTC) }
 
 	got := decode[adminOverviewResponse](t, get(t, a, "/api/admin/overview", c...).Body.Bytes())
@@ -51,8 +51,7 @@ func TestAdminOverview(t *testing.T) {
 		ResultsMissing:        []openMatchJSON{{1, "Alpha", "Beta", 1, "regular"}},
 		Unpublished:           []openMatchJSON{{2, "Beta", "Alpha", 1, "regular"}},
 		OpenMessages:          []openMessageJSON{{1, "Lena", "team"}},
-		UnpaidFees:            []unpaidFeeJSON{{namedJSON{2, "b", "Beta"}, "open", true}},
-		FeeDueOn:              new("2026-09-01"),
+		OpenCostShares:        []namedJSON{},
 		PendingRegistrations:  []pendingRegistrationJSON{},
 		System:                []systemIssueJSON{{Kind: "imprint"}, {Kind: "privacy"}, {Kind: "mail"}},
 	}
@@ -62,6 +61,12 @@ func TestAdminOverview(t *testing.T) {
 	got.Season = nil
 	if g, w := mustJSON(t, got), mustJSON(t, want); g != w {
 		t.Fatalf("overview =\n%s\nwant\n%s", g, w)
+	}
+
+	exec(t, s, "UPDATE seasons SET cost_share_cents = 1000 WHERE id = 1")
+	got = decode[adminOverviewResponse](t, get(t, a, "/api/admin/overview", c...).Body.Bytes())
+	if len(got.OpenCostShares) != 1 || got.OpenCostShares[0] != (namedJSON{2, "b", "Beta"}) {
+		t.Fatalf("open cost shares once the season has an amount = %+v", got.OpenCostShares)
 	}
 
 	// Another season by ?season=.

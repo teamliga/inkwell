@@ -1,7 +1,6 @@
 package importer
 
 import (
-	"encoding/json"
 	"fmt"
 	"slices"
 	"time"
@@ -23,11 +22,6 @@ func (m *mapper) mapSeasons() {
 				row.KFactor = elo.KFactor
 			}
 			row.EloIncludesPlayoffs = elo.IncludesPlayoffs
-			if len(elo.Prizes) > 0 {
-				b, _ := json.Marshal(elo.Prizes)
-				prizes := string(b)
-				row.EloPrizes = &prizes
-			}
 		} else {
 			m.warn("%s has no ELO list, default ELO settings used", row.SourceID)
 		}

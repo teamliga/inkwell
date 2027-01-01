@@ -109,8 +109,8 @@ func (s *Store) ExportTeamData(ctx context.Context, accountID, teamID int64) (*D
 				p.edited_at AS editedAt
 				FROM ` + seasonRosters + ` r JOIN players p ON p.id = r.player_id JOIN seasons se ON se.id = r.season_id
 				WHERE r.team_id = ? AND p.erased_at IS NULL ORDER BY se.id, lower(p.name)`, []any{teamID}},
-			{"fees", `SELECT se.name AS season, b.status, b.amount_cents AS amountCents, b.paid_on AS paidOn, b.note, b.updated_at AS updatedAt
-				FROM team_billing b JOIN seasons se ON se.id = b.season_id WHERE b.team_id = ? ORDER BY se.id`, []any{teamID}},
+			{"costShares", `SELECT se.name AS season, c.status, se.cost_share_cents AS amountCents, c.paid_on AS paidOn, c.note, c.updated_at AS updatedAt
+				FROM team_cost_shares c JOIN seasons se ON se.id = c.season_id WHERE c.team_id = ? ORDER BY se.id`, []any{teamID}},
 			{"availability", `SELECT starts_at AS startsAt, ends_at AS endsAt, note, created_at AS createdAt
 				FROM schedule_slots WHERE team_id = ? ORDER BY starts_at`, []any{teamID}},
 			{"dateProposals", `SELECT p.match_id AS matchId, p.starts_at AS startsAt, p.status, p.by_default AS byDefault,
