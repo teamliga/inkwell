@@ -326,23 +326,6 @@ func TestDuelSeating(t *testing.T) {
 	}
 }
 
-// Rooms from when teams named observers still hold those events, whatever
-// they name. The player named for table 1 may sit there now.
-func TestDuelSkipsOldObserverEvents(t *testing.T) {
-	r := duelRoom("regular")
-	toSeating(t, r)
-	r.Events = append(r.Events, Event{Seq: r.Events[len(r.Events)-1].Seq + 1, Type: EvObserver, Team: ptr(int64(10)), At: rolling,
-		Payload: []byte(`{"team":"a","table":1,"observer":"player:1","player":1}`)})
-	r.Events = append(r.Events, Event{Seq: r.Events[len(r.Events)-1].Seq + 1, Type: EvObserver, Team: ptr(int64(10)), At: rolling,
-		Payload: []byte(`{"team":"a","table":9,"observer":"account:7"}`)})
-	duelMust(t, r, mgrA, rolling, seat(1))
-	for _, e := range ProjectDuel(*r, duelState(t, r, rolling), mgrA, rolling).Log {
-		if e.Type == EvObserver {
-			t.Errorf("observer event in the log: %+v", e)
-		}
-	}
-}
-
 func TestDuelTableStartAndClock(t *testing.T) {
 	r := duelRoom("regular")
 	toSeating(t, r)

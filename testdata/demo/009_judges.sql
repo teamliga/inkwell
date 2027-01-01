@@ -1,6 +1,6 @@
 -- Phase 5 step 1: judges. The demo judge (008_draft.sql) can judge on three
 -- evenings; the first covers Kartenkobolde v Die wandelnden Laternen (match
--- 127), which is open to claim. No shipping address: it needs the secret key.
+-- 127), which is open to claim.
 INSERT INTO judge_slots (account_id, starts_at, ends_at, note, created_at)
 SELECT id, s.starts_at, s.ends_at, s.note, '2026-11-08T14:00:00Z'
 FROM accounts, (SELECT '2026-11-17T17:00:00Z' AS starts_at, '2026-11-17T22:00:00Z' AS ends_at, NULL AS note

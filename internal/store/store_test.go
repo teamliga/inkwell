@@ -1,6 +1,7 @@
 package store
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
@@ -105,10 +106,8 @@ func TestOpenRefusesPreSquashDatabases(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "test.db")
-			if _, err := rawDB(t, path).Exec(setup); err != nil {
-				t.Fatal(err)
-			}
-			s, err := Open(path)
+			before := fileWith(t, path, setup)
+			s, err := Open(path, BackupBeforeMigrating(filepath.Join(filepath.Dir(path), "backups")))
 			if err == nil {
 				s.Close()
 				t.Fatal("opened a database migrated before the squash")
@@ -116,7 +115,78 @@ func TestOpenRefusesPreSquashDatabases(t *testing.T) {
 			if !errors.Is(err, ErrPreSquash) {
 				t.Fatalf("error = %v, want ErrPreSquash", err)
 			}
+			leftAlone(t, path, before)
 		})
+	}
+}
+
+// fileWith is a closed database file made by setup, and its bytes.
+func fileWith(t *testing.T, path, setup string) []byte {
+	t.Helper()
+	db := rawDB(t, path)
+	if _, err := db.Exec(setup); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func leftAlone(t *testing.T, path string, before []byte) {
+	t.Helper()
+	after, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(before, after) {
+		t.Error("the refused database file changed")
+	}
+	entries, err := os.ReadDir(filepath.Dir(path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 {
+		t.Errorf("%d files beside the refused database, want none", len(entries)-1)
+	}
+}
+
+func TestOpenRefusesWhatNoMigrationMade(t *testing.T) {
+	for name, c := range map[string]struct {
+		setup string
+		want  error
+	}{
+		"someone else's tables": {"CREATE TABLE notes (body TEXT); INSERT INTO notes VALUES ('keep me');", ErrNotInkwell},
+		"a meta table": {"CREATE TABLE meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL) WITHOUT ROWID; INSERT INTO meta VALUES ('schema_baseline', 2);",
+			ErrNotInkwell},
+		"a negative count": {"PRAGMA user_version = -1;", nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "test.db")
+			before := fileWith(t, path, c.setup)
+			s, err := Open(path)
+			if err == nil {
+				s.Close()
+				t.Fatal("opened it")
+			}
+			if c.want != nil && !errors.Is(err, c.want) {
+				t.Errorf("error = %v, want %v", err, c.want)
+			}
+			leftAlone(t, path, before)
+		})
+	}
+}
+
+func TestOpenSwitchesAnAcceptedDatabaseToWAL(t *testing.T) {
+	s := open(t, filepath.Join(t.TempDir(), "test.db"))
+	defer s.Close()
+	var mode string
+	if err := s.db.QueryRow("PRAGMA journal_mode").Scan(&mode); err != nil || mode != "wal" {
+		t.Fatalf("journal mode %q, %v", mode, err)
 	}
 }
 

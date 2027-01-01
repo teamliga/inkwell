@@ -36,7 +36,7 @@ func BackupBeforeMigrating(dir string) Option {
 
 func dsn(path string) string {
 	return "file:" + filepath.ToSlash(path) +
-		"?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_txlock=immediate"
+		"?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_txlock=immediate"
 }
 
 func Open(path string, opts ...Option) (*Store, error) {
@@ -55,6 +55,12 @@ func openFrom(path string, files fs.FS, opts ...Option) (*Store, error) {
 		opt(s)
 	}
 	if err := s.migrate(files); err != nil {
+		db.Close()
+		return nil, err
+	}
+	// Not in the DSN: the mode is stored in the file, and a database that is
+	// refused must stay as it was.
+	if _, err := db.Exec("PRAGMA journal_mode = WAL"); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -208,8 +214,16 @@ func (s *Store) migrate(files fs.FS) error {
 		if err := checkBaseline(ctx, conn); err != nil {
 			return err
 		}
+	} else if applied == 0 {
+		var objects int
+		if err := conn.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_master").Scan(&objects); err != nil {
+			return err
+		}
+		if objects > 0 {
+			return ErrNotInkwell
+		}
 	}
-	if applied > len(names) {
+	if applied < 0 || applied > len(names) {
 		return fmt.Errorf("database has %d migrations applied, this build only knows %d", applied, len(names))
 	}
 	if applied == len(names) {
@@ -293,6 +307,10 @@ const schemaBaseline = 2
 // its migration count means something else now, so its schema can't be trusted.
 var ErrPreSquash = errors.New("database was created before the migrations were squashed on 2027-01-01 (meta.schema_baseline); " +
 	"it held no real data then, so delete it (inkwell.db, -wal, -shm) and start again")
+
+// ErrNotInkwell is a file with tables in it that no migration made: the
+// schema would be written beside them, and a demo reset would replace the lot.
+var ErrNotInkwell = errors.New("database has content but no migrations applied: it is not an Inkwell database, so nothing is written to it")
 
 // checkBaseline makes sure a migrated database started from 001_schema.sql.
 func checkBaseline(ctx context.Context, conn *sql.Conn) error {

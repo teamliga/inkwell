@@ -1,5 +1,5 @@
--- Demo content (needs migration 007). The pages exist from the migration; this fills two of them
--- with demo text so the Markdown rendering can be seen. Posts: one pinned, one
+-- Demo content. The pages exist from the schema; this fills two of them with
+-- demo text so the Markdown rendering can be seen. Posts: one pinned, one
 -- per season, one scheduled for far ahead (never shown), one draft.
 UPDATE pages SET body = '## Demo-Inhalt
 

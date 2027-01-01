@@ -30,11 +30,13 @@ CREATE TABLE seasons (
     -- Teams per division boundary that move directly; the next one plays relegation
     -- (§2.4): 1 through the original's Saison 2, 2 from the end of Saison 3.
     direct_moves          INTEGER NOT NULL DEFAULT 2 CHECK (direct_moves IN (1, 2)),
-    -- ELO (/ranking): everyone starts at start_elo, and each game moves both ratings
-    -- by k_factor * (score - expected), a drawn overtime game scoring half.
+    -- ELO (/ranking): everyone starts at start_elo, and a rated result moves both
+    -- ratings by k_factor * (score - expected). The legacy format rates each game,
+    -- a drawn overtime game scoring half; dach2027 rates each individual Bo3.
     start_elo             INTEGER NOT NULL DEFAULT 1200 CHECK (start_elo > 0),
     k_factor              INTEGER NOT NULL DEFAULT 32 CHECK (k_factor > 0),
-    -- Playoff and relegation games count too.
+    -- Legacy format: playoff games count too; relegation games never do.
+    -- dach2027 doesn't read it (its rated stages are fixed in the code).
     elo_includes_playoffs INTEGER NOT NULL DEFAULT 1,
     -- What each team is asked to contribute to the league's running costs in
     -- this season, NULL until it is set. The league charges no fee.
@@ -742,16 +744,17 @@ CREATE TABLE team_cost_shares (
 
 -- The live rooms: the legacy draft room and the 2027 duel room
 -- (internal/draft/dach2027.go), each with its own event types. internal/draft
--- replays a match's room_events (after its last 'reset'); the rows a room
--- writes elsewhere (deck approval, pairings and games, matches.is_live/published)
--- follow from them, so /api/admin/reconstruct-drafts can write them again.
+-- replays a match's room_events (after its last 'reset'); the rows a legacy
+-- room writes elsewhere (deck approval, pairings and games,
+-- matches.is_live/published) follow from them, so /api/admin/reconstruct-drafts
+-- can write them again. It leaves duel rooms out.
 CREATE TABLE room_events (
     match_id   INTEGER NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
     seq        INTEGER NOT NULL CHECK (seq >= 1),
     type       TEXT NOT NULL CHECK (type IN ('open', 'deck_approve', 'deck_reject', 'deck_resubmit', 'deck_override',
         'roll', 'roll_result', 'pick', 'reveal', 'seated', 'game', 'game_void', 'table_end', 'decider_open',
         'decider_seated', 'warning', 'finish', 'reset',
-        'lineup', 'check_in', 'observer', 'seat', 'table_start', 'play_choice', 'time', 'escalate',
+        'lineup', 'check_in', 'seat', 'table_start', 'play_choice', 'time', 'escalate',
         'escalation_taken', 'escalation_closed', 'captain', 'confirm', 'dispute', 'dispute_closed', 'no_show', 'no_show_void',
         'publish', 'reopen', 'concede', 'concede_void')),
     team_id    INTEGER REFERENCES teams(id),
@@ -768,7 +771,7 @@ CREATE INDEX room_events_calls ON room_events (match_id, seq) WHERE type = 'esca
 -- a legacy replay never meets a duel event and the other way round.
 CREATE TRIGGER room_events_duel_types BEFORE INSERT ON room_events
 WHEN (SELECT competition_format FROM matches WHERE id = NEW.match_id) = 'dach2027'
-    AND NEW.type NOT IN ('open', 'lineup', 'check_in', 'observer', 'roll', 'roll_result', 'seat', 'table_start',
+    AND NEW.type NOT IN ('open', 'lineup', 'check_in', 'roll', 'roll_result', 'seat', 'table_start',
         'play_choice', 'game', 'game_void', 'time', 'escalate', 'escalation_taken', 'escalation_closed', 'captain',
         'confirm', 'dispute', 'dispute_closed', 'no_show', 'no_show_void', 'publish', 'reopen', 'reset', 'concede', 'concede_void')
 BEGIN
@@ -1645,7 +1648,8 @@ CREATE INDEX team_deputies_by_account ON team_deputies(account_id) WHERE revoked
 -- A submission is a pairing's complete set of tables. Corrections add a
 -- submission with the next revision and the revision they replace, so two
 -- concurrent ones conflict; earlier revisions stay for the audit trail (no ON
--- DELETE action on the pairing, players or accounts that entered them).
+-- DELETE action on the pairing or the players; the account that entered one
+-- may go, which sets entered_by NULL).
 CREATE TABLE qualifier_bo3_submissions (
     id            INTEGER PRIMARY KEY,
     pairing_id    INTEGER NOT NULL REFERENCES t_pairings(id),
@@ -1656,21 +1660,19 @@ CREATE TABLE qualifier_bo3_submissions (
     reason        TEXT CHECK (reason IS NULL OR (reason <> '' AND reason = trim(reason) AND length(reason) <= 1000)),
     entered_by    INTEGER REFERENCES accounts(id) ON DELETE SET NULL,
     entered_at    TEXT NOT NULL,
-    -- The sides of the pairing a submission was captured for, as the capture
-    -- checked the players against their rosters. Every capture sets them; a
-    -- row without them would be judged by t_roster as it stands. They must be
-    -- the pairing's sides when entered, in its order.
-    participant_a INTEGER REFERENCES participants(id),
-    participant_b INTEGER REFERENCES participants(id),
+    -- The sides of the pairing the submission was captured for, as the capture
+    -- checked the players against their rosters: the pairing's sides when
+    -- entered, in its order.
+    participant_a INTEGER NOT NULL REFERENCES participants(id),
+    participant_b INTEGER NOT NULL REFERENCES participants(id),
     UNIQUE (pairing_id, revision),
     CHECK (revision = 1 OR reason IS NOT NULL)
 );
 
 CREATE TRIGGER qualifier_bo3_submissions_bind_sides BEFORE INSERT ON qualifier_bo3_submissions
-WHEN (NEW.participant_a IS NULL) <> (NEW.participant_b IS NULL)
-  OR (NEW.participant_a IS NOT NULL AND NOT EXISTS (
-        SELECT 1 FROM t_pairings p WHERE p.id = NEW.pairing_id
-          AND p.a_participant = NEW.participant_a AND p.b_participant = NEW.participant_b))
+WHEN NOT EXISTS (
+    SELECT 1 FROM t_pairings p WHERE p.id = NEW.pairing_id
+      AND p.a_participant = NEW.participant_a AND p.b_participant = NEW.participant_b)
 BEGIN
     SELECT RAISE(ABORT, 'a qualifier submission must name its pairing''s sides in order');
 END;
@@ -1715,7 +1717,8 @@ CREATE INDEX qualifier_bo3_tables_by_player_b ON qualifier_bo3_tables(player_b);
 --
 -- A player has at most one account and an account at most one player. A link
 -- is never edited: revoking sets revoked_at, and a new link is a new row.
--- account_id is NULL only once the account is deleted; such rows are history.
+-- account_id is NULL only once the account is deleted or erased, or the
+-- player is erased; such rows are history.
 CREATE TABLE player_accounts (
     id          INTEGER PRIMARY KEY,
     player_id   INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,

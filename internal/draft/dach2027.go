@@ -44,10 +44,8 @@ const (
 // Duel event types beyond the shared open, roll, roll_result, game,
 // game_void and reset.
 const (
-	EvLineup  = "lineup"
-	EvCheckIn = "check_in"
-	// Written until teams stopped naming observers; replay skips it.
-	EvObserver         = "observer"
+	EvLineup           = "lineup"
+	EvCheckIn          = "check_in"
 	EvSeat             = "seat"
 	EvTableStart       = "table_start"
 	EvPlayChoice       = "play_choice"
@@ -72,7 +70,7 @@ const (
 )
 
 // DuelEventTypes is every type a duel room writes, for the room_events check.
-var DuelEventTypes = []string{EvOpen, EvLineup, EvCheckIn, EvObserver, EvRoll, EvRollResult, EvSeat, EvTableStart,
+var DuelEventTypes = []string{EvOpen, EvLineup, EvCheckIn, EvRoll, EvRollResult, EvSeat, EvTableStart,
 	EvPlayChoice, EvGame, EvGameVoid, EvTime, EvEscalate, EvEscalationTaken, EvEscalationClosed, EvCaptain, EvConfirm,
 	EvDispute, EvDisputeClosed, EvNoShow, EvNoShowVoid, EvPublish, EvReopen, EvReset, EvConcede, EvConcedeVoid}
 
@@ -636,7 +634,6 @@ func (s *DuelState) apply(e Event) error {
 			return err
 		}
 		s.CheckedIn[p.Team] = true
-	case EvObserver:
 	case EvRoll:
 		var p rollP
 		if err := decode(e, &p); err != nil {

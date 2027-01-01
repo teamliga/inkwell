@@ -234,14 +234,10 @@ func TestEloRankingDACH2027FlagsMissingQualifierBo3s(t *testing.T) {
 
 func TestEloRankingDACH2027FlagsInvalidQualifierBo3s(t *testing.T) {
 	a, s := dachQualifierEloAPI(t)
-	// Entered before capture evidence existed, naming a player who isn't on
-	// the Ducks' roster.
-	exec(t, s, `INSERT INTO t_pairings (id, tournament_id, round_no, table_no, a_participant, b_participant, games_a, games_b, status)
-			VALUES (3, 9, 2, 1, 93, 92, 2, 0, 'confirmed');
-		INSERT INTO qualifier_bo3_submissions (id, pairing_id, revision, base_revision, digest, entered_at)
-			VALUES (900, 3, 1, 0, 'legacy', '2027-02-06T14:00:00Z');
-		INSERT INTO qualifier_bo3_tables (submission_id, table_no, kind, status, player_a, player_b, games_a, games_b, outcome)
-			VALUES (900, 1, 'table', 'completed', 41, 11, 2, 0, 'a');`)
+	// A damaged database: the trigger is what keeps a captured pairing's
+	// sides, and without them the capture's evidence no longer fits.
+	exec(t, s, `DROP TRIGGER t_pairings_sides_fixed_after_capture;
+		UPDATE t_pairings SET a_participant = 92, b_participant = 91 WHERE id = 1;`)
 	resp := getJSON[eloResponse](t, a, "/api/public/elo")
 	if q := resp.Qualifier; q == nil || q.Status != "invalid" {
 		t.Fatalf("qualifier %+v", q)

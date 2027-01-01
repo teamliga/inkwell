@@ -27,13 +27,9 @@ func stakeholderLeague(t *testing.T) *Store {
 	return s
 }
 
-// linkAccount verifies the account as the player's, which deputy grants
-// need once player_accounts is migrated.
+// linkAccount verifies the account as the player's, which deputy grants need.
 func linkAccount(t *testing.T, s *Store, account, player int64) {
 	t.Helper()
-	if ok, err := stakeholderTable(context.Background(), s.db, "player_accounts"); err != nil || !ok {
-		return
-	}
 	mustExec(t, s, `INSERT INTO player_accounts (player_id, account_id, reason, verified_at) VALUES (?, ?, 'test', '2027-01-01T00:00:00Z')`, player, account)
 }
 

@@ -193,8 +193,7 @@ type storedQualifierRevision struct {
 	QualifierBo3Revision
 	pairing, tournament int64
 	digest              string
-	// The pairing's sides the capture checked the players against; 0 in rows
-	// stored without them.
+	// The pairing's sides the capture checked the players against.
 	participantA, participantB int64
 }
 
@@ -203,7 +202,7 @@ type storedQualifierRevision struct {
 func qualifierRevisions(ctx context.Context, q querier, where string, args ...any) ([]storedQualifierRevision, error) {
 	rows, err := q.QueryContext(ctx, `
 		SELECT s.id, s.pairing_id, p.tournament_id, s.revision, s.digest, s.reason, s.entered_by, s.entered_at,
-		       coalesce(s.participant_a, 0), coalesce(s.participant_b, 0), qt.table_no, qt.kind, qt.status, coalesce(qt.player_a, 0), coalesce(qt.player_b, 0),
+		       s.participant_a, s.participant_b, qt.table_no, qt.kind, qt.status, coalesce(qt.player_a, 0), coalesce(qt.player_b, 0),
 		       qt.games_a, qt.games_b, coalesce(qt.outcome, ''), coalesce(qt.forfeit_by, '')
 		FROM qualifier_bo3_submissions s
 		JOIN t_pairings p ON p.id = s.pairing_id
@@ -437,12 +436,11 @@ func auditQualifierTables(tables []QualifierBo3Table) []map[string]any {
 // DachQualifierBo3s makes the Store the DachQualifierBo3Source of the
 // entered Bo3s: every revision of every pairing of the tournaments. Rows
 // carry capture evidence for the sides stored with them, so a later roster
-// change doesn't unrate them; rows without sides carry none and are judged by
-// t_roster as it stands. A table
-// that an earlier revision had and the current one dropped comes again at
-// the current revision as pending, so the rating forgets it. Confirmed
-// pairings without any entry fail the call with *QualifierBo3sMissingError:
-// rating without them would silently leave them out.
+// change doesn't unrate them. A table that an earlier revision had and the
+// current one dropped comes again at the current revision as pending, so the
+// rating forgets it. Confirmed pairings without any entry fail the call with
+// *QualifierBo3sMissingError: rating without them would silently leave them
+// out.
 func (s *Store) DachQualifierBo3s(ctx context.Context, tournaments []int64) ([]DachQualifierBo3, error) {
 	out := []DachQualifierBo3{}
 	if len(tournaments) == 0 {
@@ -491,9 +489,7 @@ func (s *Store) DachQualifierBo3s(ctx context.Context, tournaments []int64) ([]D
 				Tournament: r.tournament, Pairing: r.pairing, Table: t.Table, Kind: t.Kind, Revision: r.Revision,
 				Status: t.Status, PlayerA: t.PlayerA, PlayerB: t.PlayerB, GamesA: t.GamesA, GamesB: t.GamesB, Winner: t.Winner,
 			}
-			if r.participantA != 0 && r.participantB != 0 {
-				row.Evidence = qualifierCaptureEvidence(row, r.participantA, r.participantB)
-			}
+			row.Evidence = qualifierCaptureEvidence(row, r.participantA, r.participantB)
 			out = append(out, row)
 		}
 		if i+1 < len(revs) && revs[i+1].pairing == r.pairing {

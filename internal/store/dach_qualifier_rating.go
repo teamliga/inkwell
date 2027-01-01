@@ -16,13 +16,11 @@ import (
 // confirmed, completed individual Bo3 of every Season 4 event is rated once,
 // draws included; forfeits, concessions and captain Bo1s are not).
 //
-// Inkwell records none of them yet. t_pairings holds a team pairing's game
-// totals only, and the original's qualifier (imported from
-// /api/public/tournament-current) has nothing else either: no players, no
-// tables. A Bo3 can't be read back from a total, so neither source is used.
-// Until the council decides the qualifier's format and something records its
-// individual results, DachQualifierBo3Source is the contract that recorder
-// must meet.
+// t_pairings holds a team pairing's game totals only, and the original's
+// qualifier (imported from /api/public/tournament-current) has nothing else
+// either: no players, no tables. A Bo3 can't be read back from a total, so
+// they are entered per pairing (qualifier_bo3s.go) and reach the rating
+// through DachQualifierBo3Source.
 //
 // A qualifier is rated for its rating_season_id, not its season_id, which
 // names the season whose relegation it decides.
@@ -55,9 +53,9 @@ type DachQualifierBo3 struct {
 	// Set for a completed Bo3 only; OutcomeDraw for one level when time ran
 	// out.
 	Winner elo.Outcome
-	// What the capture checked when it stored this revision; the zero value
-	// when it recorded nothing, so roster membership is judged by t_roster as
-	// it stands now.
+	// What the capture checked when it stored this revision. A source that
+	// checked nothing leaves the zero value, and roster membership is then
+	// judged by t_roster as it stands now.
 	Evidence QualifierCaptureEvidence
 }
 
@@ -79,8 +77,7 @@ type QualifierCaptureEvidence struct {
 // qualifierCaptureEvidence is for the capture's source only, and only for a
 // revision the capture stored after checking, in the same transaction, that
 // both players were on the rosters of participantA and participantB, the
-// pairing's sides at the time. Rows entered or imported without that check
-// get no evidence.
+// pairing's sides at the time.
 func qualifierCaptureEvidence(r DachQualifierBo3, participantA, participantB int64) QualifierCaptureEvidence {
 	return QualifierCaptureEvidence{
 		tournament: r.Tournament, pairing: r.Pairing, table: r.Table, kind: r.Kind, revision: r.Revision,
