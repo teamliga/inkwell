@@ -9,7 +9,7 @@ One image, one SQLite file, no other services. `compose.yaml` runs the app and i
 | `deploy/pangolin.yaml` | Joins the network of a [Pangolin](https://github.com/fosrl/pangolin) proxy and sets its labels. Needs `INSTANCE`, `PUBLIC_HOST` and `DATA_PATH`. |
 | `deploy/pangolin-password.yaml` | On top of it: a shared password (`SITE_PASSWORD`) next to Pangolin's login. |
 | `deploy/image.yaml` | Runs the image published for `main` instead of building from the checkout. |
-| `deploy/systemd/` | A timer that fetches that image and restarts the app when it changed. |
+| `deploy/systemd/` | A timer that fetches that image every night and restarts the app when it changed. |
 | `.doco-cd.yml` | The league's own staging stack. The only file with our hostnames and paths. |
 | `.env.example` | Every variable, for a plain Docker host. |
 
@@ -36,7 +36,7 @@ sudo cp deploy/systemd/inkwell-update.* /etc/systemd/system/
 sudo systemctl enable --now inkwell-update.timer
 ```
 
-- **What arrives on its own:** the image, every 15 minutes at the latest. That is the application with its dependencies and base images, so a security fix merged into `main` is live without anyone logging in.
+- **What arrives on its own:** the image, every night at 4:30 UTC, after the nightly backup. That is the application with its dependencies and base images, so a security fix merged into `main` is live the next morning without anyone logging in. The restart takes seconds but cuts off whoever is on the site, which is why it doesn't happen during the day. `sudo systemctl start inkwell-update` fetches the image right away.
 - **What doesn't:** `compose.yaml`, `deploy/` and `.env` on the server. They decide what the container may touch on the host, so they change only when somebody runs `git pull` there. Read the changes to these files before a pull.
 - **Migrations** run when the new image starts. Before they change the database, the server copies it to `backups/before-migration-NNN.db`, NNN being the first migration it is about to apply. If the copy can't be written, it doesn't migrate and doesn't start.
 - **To stay on a version or go back to one,** set `IMAGE=ghcr.io/teamliga/inkwell:<commit>` in `.env` and run `docker compose up -d`. The timer then finds nothing new. Going back across a migration also needs the database from before it ([Rollback](#rollback)).

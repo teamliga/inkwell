@@ -2,8 +2,10 @@
 Description=Look for a new Inkwell image
 
 [Timer]
-OnCalendar=*:0/15
-RandomizedDelaySec=120
+# Once a night, after the server's nightly jobs at 3:00: the restart takes
+# seconds, but it would cut off a match night.
+OnCalendar=*-*-* 04:30:00 UTC
+RandomizedDelaySec=600
 Persistent=true
 
 [Install]
