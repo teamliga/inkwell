@@ -84,9 +84,7 @@ func (t TableResult) validate() error {
 			return fmt.Errorf("%w: %s wins at %d–%d", ErrInvalidDuel, t.Winner, t.GamesA, t.GamesB)
 		}
 	case SideNone:
-		// A draw at 1–0 is no longer written; results from before 1–0 on
-		// time was a win keep it.
-		if t.GamesA >= gamesToWinTable || t.GamesB >= gamesToWinTable {
+		if t.GamesA != t.GamesB || t.GamesA >= gamesToWinTable {
 			return fmt.Errorf("%w: draw at %d–%d", ErrInvalidDuel, t.GamesA, t.GamesB)
 		}
 	default:

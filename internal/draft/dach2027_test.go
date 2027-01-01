@@ -431,27 +431,6 @@ func TestDuelGamesAfterTime(t *testing.T) {
 	}
 }
 
-// Rooms from when teams recorded each extra turn still hold those events.
-func TestDuelSkipsOldExtraTurnEvents(t *testing.T) {
-	timeUp := kickoff.Add(DuelTableTime)
-	r := duelRoom("regular")
-	toDuelPlaying(t, r)
-	for turn := 1; turn <= 5; turn++ {
-		r.Events = append(r.Events, Event{Seq: r.Events[len(r.Events)-1].Seq + 1, Type: EvExtraTurn, Account: ptr(mgrA.Account), At: timeUp,
-			Payload: fmt.Appendf(nil, `{"table":1,"turn":%d}`, turn)})
-	}
-	duelMust(t, r, mgrA, timeUp, DuelCommand{Type: ActTime, Table: 1})
-	s := duelState(t, r, timeUp)
-	if s.Tables[0].Outcome() != "draw" {
-		t.Errorf("table 1: %+v", s.Tables[0])
-	}
-	for _, e := range ProjectDuel(*r, s, mgrA, timeUp).Log {
-		if e.Type == EvExtraTurn {
-			t.Errorf("extra turn in the log: %+v", e)
-		}
-	}
-}
-
 func TestDuelGamesAndPlayChoice(t *testing.T) {
 	r := duelRoom("regular")
 	toDuelPlaying(t, r)

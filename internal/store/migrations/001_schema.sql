@@ -749,7 +749,7 @@ CREATE TABLE room_events (
     type       TEXT NOT NULL CHECK (type IN ('open', 'deck_approve', 'deck_reject', 'deck_resubmit', 'deck_override',
         'roll', 'roll_result', 'pick', 'reveal', 'seated', 'game', 'game_void', 'table_end', 'decider_open',
         'decider_seated', 'warning', 'finish', 'reset',
-        'lineup', 'check_in', 'observer', 'seat', 'table_start', 'play_choice', 'extra_turn', 'time', 'escalate',
+        'lineup', 'check_in', 'observer', 'seat', 'table_start', 'play_choice', 'time', 'escalate',
         'escalation_taken', 'escalation_closed', 'captain', 'confirm', 'dispute', 'dispute_closed', 'no_show', 'no_show_void',
         'publish', 'reopen', 'concede', 'concede_void')),
     team_id    INTEGER REFERENCES teams(id),
@@ -767,7 +767,7 @@ CREATE INDEX room_events_calls ON room_events (match_id, seq) WHERE type = 'esca
 CREATE TRIGGER room_events_duel_types BEFORE INSERT ON room_events
 WHEN (SELECT competition_format FROM matches WHERE id = NEW.match_id) = 'dach2027'
     AND NEW.type NOT IN ('open', 'lineup', 'check_in', 'observer', 'roll', 'roll_result', 'seat', 'table_start',
-        'play_choice', 'game', 'game_void', 'extra_turn', 'time', 'escalate', 'escalation_taken', 'escalation_closed', 'captain',
+        'play_choice', 'game', 'game_void', 'time', 'escalate', 'escalation_taken', 'escalation_closed', 'captain',
         'confirm', 'dispute', 'dispute_closed', 'no_show', 'no_show_void', 'publish', 'reopen', 'reset', 'concede', 'concede_void')
 BEGIN
     SELECT RAISE(ABORT, 'room_events.type is not a dach2027 duel event');
@@ -1517,7 +1517,8 @@ CREATE TABLE dach_result_tables (
     deck_b    INTEGER REFERENCES deck_submissions(id),
     games_a   INTEGER NOT NULL CHECK (games_a BETWEEN 0 AND 2),
     games_b   INTEGER NOT NULL CHECK (games_b BETWEEN 0 AND 2),
-    -- Explicit: a timed Bo3 is a draw even at 1–0.
+    -- The player ahead on games wins, also at 1–0 when the time ran out; level
+    -- is a draw. A forfeited table goes to the other side whatever its games.
     outcome   TEXT NOT NULL CHECK (outcome IN ('a', 'b', 'draw')),
     forfeit   TEXT CHECK (forfeit IN ('a', 'b')),
     PRIMARY KEY (result_id, table_no),
@@ -1691,7 +1692,8 @@ CREATE TABLE qualifier_bo3_tables (
     player_b      INTEGER REFERENCES players(id),
     games_a       INTEGER NOT NULL CHECK (games_a BETWEEN 0 AND 2),
     games_b       INTEGER NOT NULL CHECK (games_b BETWEEN 0 AND 2),
-    -- Explicit: a Bo3 level when time ran out is a draw even at 1–0.
+    -- The player ahead on games wins, also at 1–0 when the time ran out; level
+    -- is a draw.
     outcome       TEXT CHECK (outcome IN ('a', 'b', 'draw')),
     forfeit_by    TEXT CHECK (forfeit_by IN ('a', 'b', 'both')),
     PRIMARY KEY (submission_id, table_no),

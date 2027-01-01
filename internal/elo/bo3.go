@@ -57,8 +57,7 @@ const (
 	OutcomeNone Outcome = ""
 	OutcomeA    Outcome = "a"
 	OutcomeB    Outcome = "b"
-	// A Bo3 level when time ran out. A draw at 1–0 comes from before a lead on
-	// time won the table and is still accepted.
+	// A Bo3 level when time ran out.
 	OutcomeDraw Outcome = "draw"
 )
 
@@ -173,7 +172,7 @@ func (b Bo3) validateResult() error {
 	case OutcomeB:
 		ok = b.GamesB > b.GamesA
 	case OutcomeDraw:
-		ok = b.GamesA < gamesToWin && b.GamesB < gamesToWin
+		ok = b.GamesA == b.GamesB && b.GamesA < gamesToWin
 	}
 	if !ok {
 		return fmt.Errorf("%w: duel %d table %d winner %q at %d–%d", ErrInvalidBo3, b.Duel, b.Table, b.Winner, b.GamesA, b.GamesB)

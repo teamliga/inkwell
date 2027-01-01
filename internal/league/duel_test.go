@@ -108,11 +108,6 @@ func TestTableAheadOnTimeIsWon(t *testing.T) {
 	if err != nil || s.TablesA != 1 || s.DrawnTables != 3 || s.GamesA != 3 || s.GamesB != 2 || s.Winner != SideA {
 		t.Errorf("1–0 on time = %+v, %v", s, err)
 	}
-	// A result stored as a draw at 1–0, from before that was a win, still scores as stored.
-	s, err = ScoreDuel(Duel{TeamA: "x", TeamB: "y", Tables: []TableResult{{1, 0, SideNone, SideNone}, drawn1_1, drawn1_1, drawn0_0}})
-	if err != nil || s.TablesA != 0 || s.DrawnTables != 4 || s.Winner != SideA {
-		t.Errorf("old draw at 1–0 = %+v, %v", s, err)
-	}
 }
 
 func TestScoreDuelRejectsInvalidDuels(t *testing.T) {

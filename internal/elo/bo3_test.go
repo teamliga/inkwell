@@ -437,13 +437,11 @@ func TestBo3AheadOnTimeWins(t *testing.T) {
 		"1–0 won by the player behind": table(1, 1, 1, 2, 1, 0, OutcomeB),
 		"1–1 as a win":                 table(1, 1, 1, 2, 1, 1, OutcomeA),
 		"0–0 as a win":                 table(1, 1, 1, 2, 0, 0, OutcomeA),
+		"1–0 as a draw":                table(1, 1, 1, 2, 1, 0, OutcomeDraw),
 	} {
 		if _, err := Bo3Games([]Bo3{b}); !errors.Is(err, ErrInvalidBo3) {
 			t.Errorf("%s: err = %v, want ErrInvalidBo3", name, err)
 		}
-	}
-	if games, err := Bo3Games([]Bo3{table(1, 1, 1, 2, 1, 0, OutcomeDraw)}); err != nil || !slices.Equal(games, []Game{{1, 2, 0.5}}) {
-		t.Errorf("a draw at 1–0 from before the rule: %v, %v, want it rated as stored", games, err)
 	}
 }
 
