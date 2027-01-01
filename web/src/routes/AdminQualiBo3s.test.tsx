@@ -197,6 +197,32 @@ test("a missing capture is flagged, and the admin enters each Bo3 by hand, provi
   expect(await screen.findByText("Alle gespielten Begegnungen sind erfasst.")).toBeInTheDocument();
 });
 
+test("a Bo3 ahead 1:0 when the time ran out is entered as a win, not as a draw", async () => {
+  const { calls } = fake(bo3s());
+  const user = userEvent.setup();
+  render();
+  await user.click(await screen.findByRole("button", { name: "Einzelergebnisse: Wolkenschmiede Würzburg – Federkiel Freiburg" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Einzelergebnisse Wolkenschmiede Würzburg – Federkiel Freiburg" }));
+  await pick(user, dialog, "Tisch 1: Spieler Wolkenschmiede Würzburg", "Anna Amsel");
+  await pick(user, dialog, "Tisch 1: Spieler Federkiel Freiburg", "Cora Cedar");
+  await pick(user, dialog, "Tisch 1: Ausgang", "Gespielt");
+  await user.type(dialog.getByLabelText("Tisch 1: Spiele Wolkenschmiede Würzburg"), "1");
+  await user.type(dialog.getByLabelText("Tisch 1: Spiele Federkiel Freiburg"), "0");
+  await pick(user, dialog, "Tisch 1: Sieger", "Unentschieden (Zeit)");
+  await user.click(dialog.getByRole("button", { name: "Erfassen" }));
+  expect(await dialog.findByText(/es gewinnt, wer mehr Spiele hat, auch 1:0 nach Zeit/)).toBeInTheDocument();
+  expect(posts(calls)).toHaveLength(0);
+
+  await pick(user, dialog, "Tisch 1: Sieger", "Wolkenschmiede Würzburg");
+  await user.click(dialog.getByRole("button", { name: "Erfassen" }));
+  expect(await screen.findByText("Einzelergebnisse gespeichert (Version 1).")).toBeInTheDocument();
+  expect(posts(calls)).toEqual([
+    expect.objectContaining({
+      body: expect.objectContaining({ tables: [{ table: 1, kind: "table", status: "completed", playerA: 101, playerB: 201, gamesA: 1, gamesB: 0, winner: "a" }] }),
+    }),
+  ]);
+});
+
 test("a correction needs a reason, shows the history, and a stale save asks to reload", async () => {
   const later = { revision: 2, reason: "Spieler vertauscht", enteredBy: 2, enteredAt: "2027-02-07T09:00:00Z", tables: [{ ...table1, playerA: 102 }] };
   const server = fake(bo3s({ currentRevision: 1, revisions: [revision1] }), () => {

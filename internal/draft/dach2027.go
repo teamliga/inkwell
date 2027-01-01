@@ -22,11 +22,8 @@ const (
 	DuelCheckInBefore = 15 * time.Minute
 	DuelRollBefore    = 10 * time.Minute
 	DuelTableTime     = 60 * time.Minute
-	// Played after DuelTableTime (§4.1). The teams record each one as it
-	// begins (extra_turn), and only after the last may they call a draw.
-	DuelExtraTurns = 5
-	DuelLineupSize = 4
-	DuelTables     = 4
+	DuelLineupSize    = 4
+	DuelTables        = 4
 	// The captains' Bo1 that settles a championship duel level on matches and games.
 	DeciderTable = 5
 )
@@ -50,10 +47,11 @@ const (
 	EvLineup  = "lineup"
 	EvCheckIn = "check_in"
 	// Written until teams stopped naming observers; replay skips it.
-	EvObserver         = "observer"
-	EvSeat             = "seat"
-	EvTableStart       = "table_start"
-	EvPlayChoice       = "play_choice"
+	EvObserver   = "observer"
+	EvSeat       = "seat"
+	EvTableStart = "table_start"
+	EvPlayChoice = "play_choice"
+	// Written until the extra turns stopped being recorded; replay skips it.
 	EvExtraTurn        = "extra_turn"
 	EvTime             = "time"
 	EvEscalate         = "escalate"
@@ -86,7 +84,6 @@ const (
 	ActSeat            = "seat"
 	ActStart           = "start"
 	ActChoose          = "choose"
-	ActExtraTurn       = "extra_turn"
 	ActTime            = "time"
 	ActEscalate        = "escalate"
 	ActTakeEscalation  = "take_escalation"
@@ -102,7 +99,7 @@ const (
 )
 
 var duelActions = []string{ActOpen, ActLineup, ActCheckIn, ActRoll, ActSeat, ActStart, ActChoose, ActGame,
-	ActVoid, ActExtraTurn, ActTime, ActEscalate, ActTakeEscalation, ActCloseEscalation, ActCaptain, ActConfirm, ActDispute, ActCloseDispute,
+	ActVoid, ActTime, ActEscalate, ActTakeEscalation, ActCloseEscalation, ActCaptain, ActConfirm, ActDispute, ActCloseDispute,
 	ActNoShow, ActVoidNoShow, ActConcede, ActVoidConcession, ActReset}
 
 // Right is what a team member may do for their side; the store derives it
@@ -186,7 +183,7 @@ type DuelCommand struct {
 	Game   int
 	Winner string
 	OnPlay string
-	// The die for roll; for extra_turn the number of extra turns begun.
+	// The die for roll.
 	Value int
 	// The result revision the actor saw: confirm, no_show, void_no_show,
 	// concede and void_concession are refused with ErrRevision once it is
@@ -198,18 +195,17 @@ type DuelCommand struct {
 }
 
 var (
-	ErrLineup     = errors.New("draft: a lineup is four distinct eligible players, each with their own legal deck")
-	ErrLocked     = errors.New("draft: lineups are locked")
-	ErrBlocked    = errors.New("draft: both teams need a lineup and a check-in first")
-	ErrSeatTurn   = errors.New("draft: not this team's turn to seat")
-	ErrPlayer     = errors.New("draft: player can't take this place")
-	ErrStarted    = errors.New("draft: table already started")
-	ErrNotReady   = errors.New("draft: table can't start yet")
-	ErrChoice     = errors.New("draft: the loser of the previous game chooses play or draw first")
-	ErrTooEarly   = errors.New("draft: extra turns begin after the table's 60 minutes")
-	ErrExtraTurns = errors.New("draft: a table is drawn only after all five extra turns")
-	ErrRevision   = errors.New("draft: that result revision is no longer current")
-	ErrDisputed   = errors.New("draft: the result is disputed")
+	ErrLineup   = errors.New("draft: a lineup is four distinct eligible players, each with their own legal deck")
+	ErrLocked   = errors.New("draft: lineups are locked")
+	ErrBlocked  = errors.New("draft: both teams need a lineup and a check-in first")
+	ErrSeatTurn = errors.New("draft: not this team's turn to seat")
+	ErrPlayer   = errors.New("draft: player can't take this place")
+	ErrStarted  = errors.New("draft: table already started")
+	ErrNotReady = errors.New("draft: table can't start yet")
+	ErrChoice   = errors.New("draft: the loser of the previous game chooses play or draw first")
+	ErrTooEarly = errors.New("draft: a table ends on time only after its 60 minutes")
+	ErrRevision = errors.New("draft: that result revision is no longer current")
+	ErrDisputed = errors.New("draft: the result is disputed")
 	// One account confirms the result for one side at most, an admin's too.
 	ErrSameConfirmer = errors.New("draft: the other side's confirmation is by the same account")
 	ErrEscalation    = errors.New("draft: no such open escalation")
@@ -258,11 +254,6 @@ type choiceP struct {
 	Table  int    `json:"table"`
 	Game   int    `json:"game"`
 	OnPlay string `json:"onPlay"`
-}
-
-type extraTurnP struct {
-	Table int `json:"table"`
-	Turn  int `json:"turn"`
 }
 
 type concedeP struct {
@@ -315,8 +306,8 @@ type DuelTable struct {
 	Blind            string
 	PlayerA, PlayerB int64
 	StartedAt        *time.Time
-	// Extra turns begun after DuelTableTime, 0 to DuelExtraTurns.
-	ExtraTurns int
+	// The 60 minutes and the five extra turns (§4.1) ended the Bo3. The
+	// extra turns are played at the table, not recorded.
 	TimeCalled bool
 	// The side whose player conceded the Bo3, "" if none did.
 	Conceded string
@@ -382,7 +373,7 @@ func (t DuelTable) ScoredWins() (a, b int) {
 	return a, b
 }
 
-// Outcome is "a", "b", "draw" (time called without a Bo3 winner) or "".
+// Outcome is "a", "b", "draw" (level when time was called) or "".
 func (t DuelTable) Outcome() string {
 	if t.Conceded != "" {
 		return other(t.Conceded)
@@ -394,6 +385,9 @@ func (t DuelTable) Outcome() string {
 	case b >= t.target():
 		return SideB
 	case t.TimeCalled:
+		if w := league.TableWinner(a, b); w != league.SideNone {
+			return string(w)
+		}
 		return "draw"
 	}
 	return ""
@@ -440,6 +434,14 @@ type Escalation struct {
 	Taken  bool
 	By     int64
 	Closed bool
+}
+
+// Dispute is a team's objection to the result; Team is "" when its team
+// left the match.
+type Dispute struct {
+	At   time.Time
+	Team string
+	Note string
 }
 
 // DuelResult is a duel scored by league.ScoreDuel (§5): matches won decide,
@@ -521,8 +523,10 @@ type DuelState struct {
 	Confirmed map[string]int64
 	// The account of each side's confirm event at Revision, from the event
 	// the server stamped, never from a payload.
-	ConfirmedBy       map[string]int64
-	Disputed          bool
+	ConfirmedBy map[string]int64
+	Disputed    bool
+	// The open dispute while Disputed.
+	Dispute           Dispute
 	PublishedRevision int64
 	NoShow            string
 	Escalations       []Escalation
@@ -634,7 +638,7 @@ func (s *DuelState) apply(e Event) error {
 			return err
 		}
 		s.CheckedIn[p.Team] = true
-	case EvObserver:
+	case EvObserver, EvExtraTurn:
 	case EvRoll:
 		var p rollP
 		if err := decode(e, &p); err != nil {
@@ -759,19 +763,6 @@ func (s *DuelState) apply(e Event) error {
 		}
 		t.TimeCalled = true
 		s.revise(e.Seq)
-	case EvExtraTurn:
-		var p extraTurnP
-		if err := decode(e, &p); err != nil {
-			return err
-		}
-		t, err := tableOf(p.Table)
-		if err != nil {
-			return err
-		}
-		if p.Turn < 0 || p.Turn > DuelExtraTurns {
-			return ErrPayload
-		}
-		t.ExtraTurns = p.Turn
 	case EvConcede, EvConcedeVoid:
 		var p concedeP
 		if err := decode(e, &p); err != nil {
@@ -844,13 +835,21 @@ func (s *DuelState) apply(e Event) error {
 		s.Confirmed[p.Team] = p.Revision
 		s.ConfirmedBy[p.Team] = *e.Account
 	case EvDispute:
+		var p noteP
+		if err := decode(e, &p); err != nil {
+			return err
+		}
 		s.Disputed = true
+		s.Dispute = Dispute{At: e.At, Note: p.Note}
+		if e.Team != nil {
+			s.Dispute.Team = s.room.sideOf(*e.Team)
+		}
 		clear(s.Confirmed)
 		// A new revision: confirmations given before can't count once the
 		// dispute is closed, and each reconfirmation is its own record.
 		s.revise(e.Seq)
 	case EvDisputeClosed:
-		s.Disputed = false
+		s.Disputed, s.Dispute = false, Dispute{}
 	case EvNoShow:
 		var p sideP
 		if err := decode(e, &p); err != nil {
@@ -861,6 +860,8 @@ func (s *DuelState) apply(e Event) error {
 		s.noShowRevision = e.Seq
 	case EvNoShowVoid:
 		s.NoShow = ""
+		// The duel is played after all: an objection to the ruling is moot.
+		s.Disputed, s.Dispute = false, Dispute{}
 		s.revise(e.Seq)
 	case EvPublish:
 		var p publishP
@@ -1152,7 +1153,7 @@ func (s DuelState) allowed(act string, a DuelActor, now time.Time) error {
 			return need(RightReport, DuelPhasePlaying, DuelPhaseDecider, DuelPhaseReview, DuelPhasePublished)
 		}
 		return need(RightReport, DuelPhasePlaying, DuelPhaseDecider, DuelPhaseReview)
-	case ActExtraTurn, ActTime:
+	case ActTime:
 		return need(RightReport, DuelPhasePlaying)
 	case ActEscalate:
 		if a.Role != RoleTeam && !admin {
@@ -1447,25 +1448,6 @@ func (s DuelState) command(cmd DuelCommand, a DuelActor, now time.Time) (Event, 
 		return event(EvGameVoid, nil, by, now, voidP{t.No, cmd.Game}), nil
 	case ActConcede, ActVoidConcession:
 		return s.concession(cmd, a, now)
-	case ActExtraTurn:
-		t, err := tableOf(cmd.Table)
-		if err != nil {
-			return Event{}, err
-		}
-		switch {
-		case t.No > DuelTables:
-			// Whether the decider has a time limit at all is undecided.
-			return Event{}, ErrPolicy
-		case t.StartedAt == nil || t.Done():
-			return Event{}, ErrGame
-		case cmd.Value == t.ExtraTurns:
-			return Event{}, ErrUnchanged
-		case cmd.Value < 0 || cmd.Value > DuelExtraTurns || (cmd.Value != t.ExtraTurns+1 && cmd.Value != t.ExtraTurns-1):
-			return Event{}, ErrPayload
-		case a.Role != RoleAdmin && now.Before(t.StartedAt.Add(DuelTableTime)):
-			return Event{}, ErrTooEarly
-		}
-		return event(EvExtraTurn, nil, by, now, extraTurnP{t.No, cmd.Value}), nil
 	case ActTime:
 		t, err := tableOf(cmd.Table)
 		if err != nil {
@@ -1477,8 +1459,8 @@ func (s DuelState) command(cmd DuelCommand, a DuelActor, now time.Time) (Event, 
 			return Event{}, ErrPolicy
 		case t.StartedAt == nil || t.Done():
 			return Event{}, ErrGame
-		case t.ExtraTurns < DuelExtraTurns:
-			return Event{}, ErrExtraTurns
+		case a.Role != RoleAdmin && now.Before(t.StartedAt.Add(DuelTableTime)):
+			return Event{}, ErrTooEarly
 		}
 		return event(EvTime, nil, by, now, tableP{t.No}), nil
 	case ActEscalate:

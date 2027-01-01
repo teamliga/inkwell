@@ -18,7 +18,6 @@ export type DuelAction =
   | "choose"
   | "game"
   | "void"
-  | "extra_turn"
   | "time"
   | "escalate"
   | "take_escalation"
@@ -53,10 +52,6 @@ export type DuelTable = {
   startedAt: string | null;
   timeAt: string | null;
   overtime: boolean;
-  // Extra turns begun after the 60 minutes; total is 0 at the captains' Bo1,
-  // which has none.
-  extraTurns: number;
-  extraTurnsTotal: number;
   timeCalled: boolean;
   // The side whose player conceded; games stay as played, score counts the
   // concession (the other side two games in total).
@@ -86,6 +81,8 @@ export type DuelResult = {
   publishedRevision: number | null;
   confirmed: { a: number | null; b: number | null };
   disputed: boolean;
+  // Who disputed and why; only the room's participants get it.
+  dispute?: { at: string; team: DuelSide | null; note: string };
   // An admin's correction that is the official result in place of the room's.
   correction?: number;
 };

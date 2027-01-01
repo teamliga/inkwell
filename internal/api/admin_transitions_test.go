@@ -187,7 +187,7 @@ func TestAdminTransitionTieMatches(t *testing.T) {
 		}
 	}
 	publish(0, "Raum ausgefallen", dachBo3(1, 101, 105, "aa", "a"), dachBo3(2, 102, 106, "bb", "b"),
-		dachBo3(3, 103, 107, "a", "draw"), dachBo3(4, 104, 108, "b", "draw"))
+		dachBo3(3, 103, 107, "ab", "draw"), dachBo3(4, 104, 108, "ab", "draw"))
 	if m := tie("division2_qualifier").Match; m == nil || m.State != "ruling" || m.Revision != 1 {
 		t.Fatalf("level duel = %+v", m)
 	}

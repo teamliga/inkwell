@@ -137,6 +137,17 @@ function Cards({ data }: { data: AdminOverview }) {
       to: inSeason("/admin/ergebnisse", season, { status: "unveroeffentlicht" }),
       toLabel: t.toResults,
     },
+    ...(data.dach2027 || data.disputedResults.length > 0
+      ? [
+          {
+            title: t.disputed,
+            hint: t.disputedHint,
+            items: data.disputedResults.map((d) => ({ key: d.id, label: t.pairing(d.teamA, d.teamB), to: `/match/${d.id}`, detail: t.disputedBy(d.team) })),
+            to: inSeason("/admin/ergebnisse", season),
+            toLabel: t.toResults,
+          },
+        ]
+      : []),
     {
       title: t.rosters,
       hint: t.rostersHint(data.minRoster, !!data.dach2027),

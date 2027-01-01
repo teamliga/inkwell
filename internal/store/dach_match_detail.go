@@ -15,7 +15,7 @@ type DachTableDetail struct {
 	PlayerA, PlayerB *Player
 	InkA, InkB       *string
 	Games            []DachGame
-	// "a", "b" or "draw" (a timed Bo3).
+	// "a", "b" or "draw" (a Bo3 level when its time ran out).
 	Outcome string
 	// The side that conceded or forfeited, "" if played out.
 	Forfeit string

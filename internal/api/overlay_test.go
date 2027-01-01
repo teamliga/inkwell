@@ -86,7 +86,7 @@ func TestOverlayFollowsADuel(t *testing.T) {
 	}
 	got := timers()
 	if len(got) != 2 || !got[0].Running || got[0].ElapsedMs != (15*time.Minute).Milliseconds() || got[1].Table != 2 ||
-		got[1].ElapsedMs != (5*time.Minute).Milliseconds() || got[0].ExtraTurnsTotal != 5 {
+		got[1].ElapsedMs != (5*time.Minute).Milliseconds() {
 		t.Errorf("clocks of round 1: %+v", got)
 	}
 	do(f.mb, `{"type":"choose","table":1,"game":2,"onPlay":"b"}`)
@@ -157,7 +157,7 @@ func TestOverlayFollowsASemifinalToTheCaptainsGame(t *testing.T) {
 
 	do(f.ma, `{"type":"captain","player":1}`)
 	do(f.mb, `{"type":"captain","player":12}`)
-	if got := clocks("captains named", 5); got[0].Running || got[0].ExtraTurnsTotal != 0 {
+	if got := clocks("captains named", 5); got[0].Running {
 		t.Errorf("clock of the captains' game: %+v", got[0])
 	}
 	o := decode[duelOverlayResp](t, post(t, f.a, "/api/overlay", `{"secret":"inkwell-demo-overlay"}`).Body.Bytes())

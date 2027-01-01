@@ -91,8 +91,7 @@ func TestDachQualifierEloTablesRatesOnlyCompletedBo3s(t *testing.T) {
 	captain.Kind = elo.KindCaptainDecider
 	src := &fakeQualifierSource{rows: []DachQualifierBo3{
 		qb(1, 1, 1, elo.StatusCompleted, 11, 21, 2, 1, elo.OutcomeA),
-		// A timed Bo3 level on time is a draw even at 1–0.
-		qb(1, 2, 1, elo.StatusCompleted, 12, 22, 1, 0, elo.OutcomeDraw),
+		qb(1, 2, 1, elo.StatusCompleted, 12, 22, 1, 1, elo.OutcomeDraw),
 		qb(1, 3, 1, elo.StatusForfeit, 11, 22, 1, 0, elo.OutcomeNone),
 		qb(1, 4, 1, elo.StatusConceded, 12, 21, 0, 1, elo.OutcomeNone),
 		// Corrected from a win into a forfeit after play: not rated at all.
