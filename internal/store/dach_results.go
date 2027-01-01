@@ -50,8 +50,7 @@ type DachTable struct {
 	PlayerA, PlayerB *int64
 	DeckA, DeckB     *int64
 	Games            []DachGame
-	// "a", "b" or "draw". Explicit because a timed Bo3 is drawn whatever its
-	// games say.
+	// "a", "b" or "draw" (a Bo3 level when its time ran out).
 	Outcome string
 	// The side that conceded or forfeited the table, "" if it was played out.
 	// The outcome is then the other side. Games holds only the games played;
@@ -251,16 +250,11 @@ func validateDachTable(t DachTable) (dachTableRow, error) {
 	if t.PlayerA == nil || t.PlayerB == nil || *t.PlayerA == *t.PlayerB {
 		return row, invalid("table %d needs two different players", t.No)
 	}
-	ok := false
-	switch t.Outcome {
-	case "a":
-		ok = a == target
-	case "b":
-		ok = b == target
-	case "draw":
-		ok = target == 2 && a < target && b < target
+	want := leadingSide(a, b)
+	if want == "" && target == 2 {
+		want = "draw"
 	}
-	if !ok {
+	if want == "" || t.Outcome != want {
 		return row, invalid("table %d outcome %q at %d–%d", t.No, t.Outcome, a, b)
 	}
 	return row, nil

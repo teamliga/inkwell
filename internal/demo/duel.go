@@ -314,13 +314,7 @@ func (w *world) play(m match, do store.DuelDo, lineups map[*team]draft.DuelComma
 		for g, winner := range strings.Split(games, "") {
 			when := begin.Add(firstGame + time.Duration(g)*17*time.Minute)
 			if winner == "t" {
-				over := begin.Add(draft.DuelTableTime + time.Minute)
-				for turn := 1; turn <= draft.DuelExtraTurns; turn++ {
-					if err := act(draft.SideA, over, draft.DuelCommand{Type: draft.ActExtraTurn, Table: no, Value: turn}); err != nil {
-						return err
-					}
-				}
-				return act(draft.SideA, over.Add(5*time.Minute), draft.DuelCommand{Type: draft.ActTime, Table: no})
+				return act(draft.SideA, begin.Add(draft.DuelTableTime+6*time.Minute), draft.DuelCommand{Type: draft.ActTime, Table: no})
 			}
 			if g > 0 {
 				loser := st.Tables[no-1].Chooser(g + 1)
@@ -351,7 +345,7 @@ func (w *world) play(m match, do store.DuelDo, lineups map[*team]draft.DuelComma
 	case stageRound2:
 		return nil
 	case stageDisputed:
-		return act(draft.SideB, end, draft.DuelCommand{Type: draft.ActDispute, Note: "Tisch 4 war beim Aufruf der Zeit schon entschieden, bitte prüfen."})
+		return act(draft.SideB, end, draft.DuelCommand{Type: draft.ActDispute, Note: "Tisch 4 war schon entschieden, als die Zeit ablief. Bitte prüfen."})
 	}
 	confirm := draft.DuelCommand{Type: draft.ActConfirm, Revision: st.Revision}
 	if err := act(draft.SideB, end, confirm); err != nil || to == stageConfirm {

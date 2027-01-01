@@ -46,7 +46,7 @@ func TestBo3TimedDrawScoresHalf(t *testing.T) {
 	cfg := Config{Start: 1200, K: 32}
 	rows := []Bo3{
 		table(1, 1, 1, 2, 2, 0, OutcomeA),
-		table(2, 1, 1, 2, 0, 1, OutcomeDraw),
+		table(2, 1, 1, 2, 1, 1, OutcomeDraw),
 		table(3, 1, 3, 4, 0, 0, OutcomeDraw),
 	}
 	got, err := ReplayBo3(cfg, rows)
@@ -350,7 +350,7 @@ func TestBo3ForfeitCorrectedToResult(t *testing.T) {
 	cfg := Config{Start: 1200, K: 32}
 	rows := []Bo3{
 		forfeitAfter(1, 1, 1, 2, 1, 0),
-		rev(table(1, 1, 1, 2, 1, 0, OutcomeDraw), 1),
+		rev(table(1, 1, 1, 2, 1, 1, OutcomeDraw), 1),
 	}
 	got, err := RateBo3(cfg, rows)
 	if err != nil {
@@ -427,14 +427,21 @@ func TestBo3ConcessionMatchesForfeit(t *testing.T) {
 	}
 }
 
-func TestBo3TimedOneNilDraw(t *testing.T) {
-	rows := []Bo3{table(1, 1, 1, 2, 1, 0, OutcomeDraw), table(1, 2, 3, 4, 0, 1, OutcomeDraw)}
+func TestBo3AheadOnTimeWins(t *testing.T) {
+	rows := []Bo3{table(1, 1, 1, 2, 1, 0, OutcomeA), table(1, 2, 3, 4, 0, 1, OutcomeB), table(1, 3, 5, 6, 1, 1, OutcomeDraw)}
 	games, err := Bo3Games(rows)
-	if err != nil || !slices.Equal(games, []Game{{1, 2, 0.5}, {3, 4, 0.5}}) {
-		t.Fatalf("games = %v, err = %v, want two draws", games, err)
+	if err != nil || !slices.Equal(games, []Game{{1, 2, 1}, {3, 4, 0}, {5, 6, 0.5}}) {
+		t.Fatalf("games = %v, err = %v, want a win each way and a draw", games, err)
 	}
-	if _, err := Bo3Games([]Bo3{table(1, 1, 1, 2, 1, 0, OutcomeA)}); !errors.Is(err, ErrInvalidBo3) {
-		t.Errorf("1–0 as a win: err = %v, want ErrInvalidBo3", err)
+	for name, b := range map[string]Bo3{
+		"1–0 won by the player behind": table(1, 1, 1, 2, 1, 0, OutcomeB),
+		"1–1 as a win":                 table(1, 1, 1, 2, 1, 1, OutcomeA),
+		"0–0 as a win":                 table(1, 1, 1, 2, 0, 0, OutcomeA),
+		"1–0 as a draw":                table(1, 1, 1, 2, 1, 0, OutcomeDraw),
+	} {
+		if _, err := Bo3Games([]Bo3{b}); !errors.Is(err, ErrInvalidBo3) {
+			t.Errorf("%s: err = %v, want ErrInvalidBo3", name, err)
+		}
 	}
 }
 
@@ -448,7 +455,7 @@ func TestBo3SimultaneousTables(t *testing.T) {
 		at(table(1, 3, 1, 6, 1, 1, OutcomeDraw)),
 		at(forfeitAfter(1, 2, 3, 4, 1, 0)),
 		at(table(1, 1, 1, 2, 0, 2, OutcomeB)),
-		at(rev(table(2, 2, 2, 5, 1, 0, OutcomeDraw), 1)),
+		at(rev(table(2, 2, 2, 5, 1, 1, OutcomeDraw), 1)),
 	}
 	got := assertPermutationInvariant(t, rows)
 	want := []Game{{1, 2, 0}, {1, 6, 0.5}, {5, 6, 1}, {2, 5, 0.5}}

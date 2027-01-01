@@ -2,6 +2,7 @@ export const matchDach = {
   matchDach: {
     captainDecider: "Kapitäns-Bo1",
     timedDraw: "Remis (Zeit)",
+    timedWin: "Sieg nach Zeit",
     forfeit: (name: string) => `${name} hat aufgegeben`,
     noShow: (team: string) => `${team} ist nicht angetreten.`,
     noShowScore: (tables: number, games: number) => `Gewertet ${tables}:0 Matches und ${games}:0 Spiele, ohne Tische.`,

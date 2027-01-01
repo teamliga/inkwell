@@ -485,6 +485,8 @@ export type AdminOverview = {
   matchdaysWithoutDates: number[];
   resultsMissing: OpenMatch[];
   unpublished: OpenMatch[];
+  // Season 4 duels with an open dispute, and the team that disputed.
+  disputedResults: (OpenMatch & { team: string })[];
   // Contact messages not handled yet (all seasons).
   openMessages: { id: number; name: string; topic: string }[];
   // Teams whose share of the season's costs is open; empty while no amount is set.

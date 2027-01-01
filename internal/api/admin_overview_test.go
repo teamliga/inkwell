@@ -20,7 +20,7 @@ func TestAdminOverview(t *testing.T) {
 	// No season yet: only the photo list can have entries.
 	rec := get(t, a, "/api/admin/overview", c...)
 	wantStatus(t, rec, http.StatusOK, "")
-	if got := rec.Body.String(); got != `{"season":null,"teamsWithoutLogo":[],"shortRosters":[],"minRoster":5,"dach2027":false,"matchdaysWithoutDates":[],"resultsMissing":[],"unpublished":[],"openMessages":[],"openCostShares":[],"pendingRegistrations":[],"system":[{"kind":"imprint"},{"kind":"privacy"},{"kind":"mail"}]}`+"\n" {
+	if got := rec.Body.String(); got != `{"season":null,"teamsWithoutLogo":[],"shortRosters":[],"minRoster":5,"dach2027":false,"matchdaysWithoutDates":[],"resultsMissing":[],"unpublished":[],"disputedResults":[],"openMessages":[],"openCostShares":[],"pendingRegistrations":[],"system":[{"kind":"imprint"},{"kind":"privacy"},{"kind":"mail"}]}`+"\n" {
 		t.Fatalf("empty overview = %s", got)
 	}
 
@@ -50,6 +50,7 @@ func TestAdminOverview(t *testing.T) {
 		MatchdaysWithoutDates: []int{2},
 		ResultsMissing:        []openMatchJSON{{1, "Alpha", "Beta", 1, "regular"}},
 		Unpublished:           []openMatchJSON{{2, "Beta", "Alpha", 1, "regular"}},
+		DisputedResults:       []disputedResultJSON{},
 		OpenMessages:          []openMessageJSON{{1, "Lena", "team"}},
 		OpenCostShares:        []namedJSON{},
 		PendingRegistrations:  []pendingRegistrationJSON{},

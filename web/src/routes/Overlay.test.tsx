@@ -219,8 +219,6 @@ function duelTable(no: number, a: string, b: string, over: Partial<DuelTable> = 
     startedAt: null,
     timeAt: null,
     overtime: false,
-    extraTurns: 0,
-    extraTurnsTotal: 5,
     timeCalled: false,
     conceded: null,
     games: [],
@@ -349,7 +347,7 @@ test("the captains' game is all the overlays show while it decides", async () =>
     duelTable(2, "Bea", "Lu", { ...done, outcome: "a" }),
     duelTable(3, "Cem", "Mia", { ...done, outcome: "b" }),
     duelTable(4, "Dana", "Noa", { ...done, outcome: "b" }),
-    duelTable(5, "Anton", "Lu", { extraTurnsTotal: 0 }),
+    duelTable(5, "Anton", "Lu"),
   ];
   fake({ ...duelState({ phase: "decider", tables }), lore: [1, 2, 3, 4, 5].map((table) => ({ table, a: table, b: 0 })) });
   const decks = renderWithProviders(<App />, { route: "/overlay/decks#geheim" });
@@ -378,10 +376,10 @@ test("Season 4 decks and lore show the round being played, or one table", async 
 });
 
 test("a duel's timer shows each running table, or one", async () => {
-  const running = (table: number, elapsedMs: number, extraTurns = 0): TableTimer => ({ table, durationMs: 3_600_000, elapsedMs, running: false, extraTurns, extraTurnsTotal: 5 });
-  fake(duelState(), [running(1, 3_605_000, 2), running(2, 600_000)]);
+  const running = (table: number, elapsedMs: number): TableTimer => ({ table, durationMs: 3_600_000, elapsedMs, running: false });
+  fake(duelState(), [running(1, 3_605_000), running(2, 600_000)]);
   const both = renderWithProviders(<App />, { route: "/overlay/timer?match=127" });
-  expect(await screen.findByText("Tisch 1 · Zusatzzug 2 von 5")).toBeInTheDocument();
+  expect(await screen.findByText("Tisch 1 · Zeit abgelaufen")).toBeInTheDocument();
   expect(screen.getAllByRole("timer").map((x) => x.textContent)).toEqual(["+00:05", "50:00"]);
   both.unmount();
   renderWithProviders(<App />, { route: "/overlay/timer-zahl?tisch=2#geheim" });

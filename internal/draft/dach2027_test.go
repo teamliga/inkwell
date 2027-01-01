@@ -361,94 +361,73 @@ func TestDuelTableStartAndClock(t *testing.T) {
 	if next := s.NextChange(); next == nil || !next.Equal(kickoff.Add(DuelTableTime)) {
 		t.Errorf("next change %v, want the table's time", next)
 	}
-	extra := func(table, turn int) DuelCommand { return DuelCommand{Type: ActExtraTurn, Table: table, Value: turn} }
 	timeUp := kickoff.Add(DuelTableTime)
-	duelIs(t, duelDo(r, mgrA, timeUp.Add(-time.Second), extra(1, 1)), ErrTooEarly)
-	duelIs(t, duelDo(r, mgrA, timeUp, DuelCommand{Type: ActTime, Table: 1}), ErrExtraTurns)
+	callTime := func(table int) DuelCommand { return DuelCommand{Type: ActTime, Table: table} }
+	duelIs(t, duelDo(r, mgrA, timeUp.Add(-time.Second), callTime(1)), ErrTooEarly)
 	duelMust(t, r, mgrA, kickoff.Add(30*time.Minute), duelGame(1, 1, SideB))
 	v := ProjectDuel(*r, duelState(t, r, timeUp), viewer, timeUp)
-	if tj := v.Tables[0]; !tj.Overtime || tj.ExtraTurns != 0 || tj.ExtraTurnsTotal != DuelExtraTurns || tj.Chooser == nil ||
-		*tj.Chooser != SideA {
+	if tj := v.Tables[0]; !tj.Overtime || tj.Chooser == nil || *tj.Chooser != SideA {
 		t.Errorf("table 1 at time: %+v", tj)
 	}
-	duelIs(t, duelDo(r, viewer, timeUp, extra(1, 1)), ErrForbidden)
-	duelIs(t, duelDo(r, mgrA, timeUp, extra(1, 2)), ErrPayload)
-	duelIs(t, duelDo(r, mgrA, timeUp, extra(1, 0)), ErrUnchanged)
-	duelIs(t, duelDo(r, mgrA, timeUp, extra(3, 1)), ErrGame)
-	duelMust(t, r, reporterB, timeUp, extra(1, 1), extra(1, 2))
-	// A turn recorded by mistake is taken back one step at a time.
-	duelMust(t, r, mgrA, timeUp, extra(1, 1), extra(1, 2), extra(1, 3), extra(1, 4))
-	duelIs(t, duelDo(r, mgrA, timeUp, DuelCommand{Type: ActTime, Table: 1}), ErrExtraTurns)
-	duelMust(t, r, mgrA, timeUp, extra(1, 5))
-	duelIs(t, duelDo(r, mgrA, timeUp, extra(1, 6)), ErrPayload)
-	s = duelState(t, r, timeUp)
-	if tb := s.Tables[0]; tb.ExtraTurns != DuelExtraTurns || tb.Done() {
-		t.Fatalf("after five extra turns: %+v", tb)
-	}
-	duelMust(t, r, reporterB, timeUp, DuelCommand{Type: ActTime, Table: 1})
+	duelIs(t, duelDo(r, viewer, timeUp, callTime(1)), ErrForbidden)
+	duelIs(t, duelDo(r, mgrA, timeUp, callTime(3)), ErrGame)
+	duelMust(t, r, reporterB, timeUp, callTime(1))
 	s = duelState(t, r, timeUp)
 	tb := s.Tables[0]
-	if !tb.Done() || tb.Outcome() != "draw" {
+	if !tb.Done() || tb.Outcome() != SideB {
 		t.Fatalf("timed table: done %v outcome %q", tb.Done(), tb.Outcome())
 	}
+	// Ahead 1:0 at time wins the table, with the one game it played.
+	if res := s.Result(); res.MatchesA != 0 || res.MatchesB != 1 || res.MatchesDrawn != 0 || res.GamesA != 0 || res.GamesB != 1 {
+		t.Errorf("1:0 at time: %+v", res)
+	}
 	duelIs(t, duelDo(r, mgrA, timeUp, duelGame(1, 2, SideA)), ErrGame)
-	duelIs(t, duelDo(r, mgrA, timeUp, DuelCommand{Type: ActTime, Table: 1}), ErrGame)
-	duelIs(t, duelDo(r, mgrA, timeUp, extra(1, 4)), ErrGame)
+	duelIs(t, duelDo(r, mgrA, timeUp, callTime(1)), ErrGame)
 	duelMust(t, r, mgrA, timeUp, DuelCommand{Type: ActVoid, Table: 1})
-	if s := duelState(t, r, timeUp); s.Tables[0].TimeCalled || s.Tables[0].ExtraTurns != DuelExtraTurns {
-		t.Error("voiding the time call reopens the table and keeps its extra turns")
+	if s := duelState(t, r, timeUp); s.Tables[0].TimeCalled || s.Tables[0].Done() {
+		t.Error("voiding the end on time reopens the table")
+	}
+
+	// An admin corrects a table without waiting for its clock.
+	duelMust(t, r, duelAdmin, kickoff.Add(time.Minute), DuelCommand{Type: ActStart, Table: 2}, callTime(2))
+	s = duelState(t, r, kickoff.Add(time.Minute))
+	if res := s.Result(); s.Tables[1].Outcome() != "draw" || res.MatchesDrawn != 1 {
+		t.Errorf("admin's draw on time at 0:0: %+v, %+v", s.Tables[1], res)
 	}
 }
 
-func TestDuelExtraTurnWins(t *testing.T) {
-	extra := func(turn int) DuelCommand { return DuelCommand{Type: ActExtraTurn, Table: 1, Value: turn} }
+func TestDuelGamesAfterTime(t *testing.T) {
 	timeUp := kickoff.Add(DuelTableTime)
 	r := duelRoom("regular")
 	toDuelPlaying(t, r)
 	duelMust(t, r, mgrA, kickoff.Add(40*time.Minute), duelGame(1, 1, SideA))
-	duelMust(t, r, mgrB, timeUp, extra(1), extra(2), DuelCommand{Type: ActChoose, Table: 1, Game: 2, OnPlay: SideB})
-	// The game in progress at time is won in the second extra turn.
+	duelMust(t, r, mgrB, timeUp, DuelCommand{Type: ActChoose, Table: 1, Game: 2, OnPlay: SideB})
+	// The game in progress at time is won in the extra turns.
 	duelMust(t, r, mgrA, timeUp.Add(5*time.Minute), duelGame(1, 2, SideA))
 	s := duelState(t, r, timeUp.Add(5*time.Minute))
-	if tb := s.Tables[0]; tb.Outcome() != SideA || tb.ExtraTurns != 2 || tb.TimeCalled {
+	if tb := s.Tables[0]; tb.Outcome() != SideA || tb.TimeCalled {
 		t.Fatalf("won in extra turns: %+v", tb)
 	}
-	duelIs(t, duelDo(r, mgrA, timeUp.Add(5*time.Minute), extra(3)), ErrGame)
+	duelIs(t, duelDo(r, mgrA, timeUp.Add(5*time.Minute), DuelCommand{Type: ActTime, Table: 1}), ErrGame)
 
-	// Turn 5 begun: a win then still counts, only after it the table is drawn.
 	r = duelRoom("regular")
 	toDuelPlaying(t, r)
 	duelMust(t, r, mgrA, kickoff.Add(40*time.Minute), duelGame(1, 1, SideA))
 	duelMust(t, r, mgrB, timeUp, DuelCommand{Type: ActChoose, Table: 1, Game: 2, OnPlay: SideB})
-	for turn := 1; turn <= DuelExtraTurns; turn++ {
-		duelMust(t, r, mgrA, timeUp, extra(turn))
-	}
 	duelMust(t, r, mgrA, timeUp, duelGame(1, 2, SideB))
 	s = duelState(t, r, timeUp)
 	if tb := s.Tables[0]; tb.Done() || tb.Outcome() != "" {
-		t.Fatalf("1:1 after turn 5: %+v", tb)
+		t.Fatalf("1:1 at time: %+v", tb)
 	}
 	duelMust(t, r, mgrA, timeUp, DuelCommand{Type: ActTime, Table: 1})
 	s = duelState(t, r, timeUp)
 	tb := s.Tables[0]
 	if tb.Outcome() != "draw" || s.Revision != r.Events[len(r.Events)-1].Seq {
-		t.Fatalf("drawn after five: %+v rev %d", tb, s.Revision)
+		t.Fatalf("drawn on time: %+v rev %d", tb, s.Revision)
 	}
 	a, b := tb.Wins()
 	if a != 1 || b != 1 {
 		t.Errorf("games %d:%d", a, b)
-	}
-
-	// The progression replays from the log and shows in the projection.
-	v := ProjectDuel(*r, s, viewer, timeUp)
-	turns := 0
-	for _, e := range v.Log {
-		if e.Type == EvExtraTurn {
-			turns++
-		}
-	}
-	if turns != DuelExtraTurns || v.Tables[0].ExtraTurns != DuelExtraTurns || v.Tables[0].Overtime {
-		t.Errorf("projection: %d extra_turn entries, table %+v", turns, v.Tables[0])
 	}
 }
 
@@ -517,12 +496,25 @@ func TestDuelConfirmAndPublish(t *testing.T) {
 	rev = s.Revision
 	duelMust(t, r, mgrA, after, DuelCommand{Type: ActConfirm, Revision: rev})
 	duelMust(t, r, mgrB, after, DuelCommand{Type: ActDispute, Note: "Tisch 4 war 2:1"})
-	if s := duelState(t, r, after); len(s.Confirmed) != 0 {
+	s = duelState(t, r, after)
+	if len(s.Confirmed) != 0 {
 		t.Fatalf("a dispute keeps confirmations: %v", s.Confirmed)
+	}
+	// Both teams and the league see who disputed and why, spectators don't.
+	for _, a := range []DuelActor{mgrA, mgrB, duelAdmin} {
+		if d := ProjectDuel(*r, s, a, after).Result.Dispute; d == nil || d.Team == nil || *d.Team != SideB || d.Note != "Tisch 4 war 2:1" {
+			t.Errorf("dispute as %s sees it: %+v", a.Role, d)
+		}
+	}
+	if res := ProjectDuel(*r, s, viewer, after).Result; res == nil || !res.Disputed || res.Dispute != nil {
+		t.Errorf("dispute as a spectator sees it: %+v", res)
 	}
 	duelIs(t, duelDo(r, mgrA, after, DuelCommand{Type: ActConfirm, Revision: rev}), ErrDisputed)
 	duelIs(t, duelDo(r, mgrA, after, DuelCommand{Type: ActCloseDispute}), ErrForbidden)
 	duelMust(t, r, duelAdmin, after, DuelCommand{Type: ActCloseDispute, Note: "geklärt"})
+	if res := ProjectDuel(*r, duelState(t, r, after), mgrA, after).Result; res.Disputed || res.Dispute != nil {
+		t.Errorf("closed dispute: %+v", res)
+	}
 	// a confirmed before the dispute; closing it unchanged still needs both
 	// again, at the revision the dispute began.
 	duelIs(t, duelDo(r, mgrB, after, DuelCommand{Type: ActConfirm, Revision: rev}), ErrRevision)
@@ -1066,10 +1058,10 @@ func TestDuelScoring(t *testing.T) {
 		{"6", "wwdd", 2, 0, SideA, 6, 2, 3, true},
 		{"7 level", "wddl", 1, 1, "", 4, 4, 1, false},
 		{"7 by games", "WddL", 1, 1, "", 5, 5, 1, false},
-		{"7 by games won", "wdDl", 1, 1, SideA, 4, 3, 3, true},
+		{"7 by games (5:4)", "wddL", 1, 1, SideA, 5, 4, 3, true},
 		{"8", "wddd", 1, 0, SideA, 5, 3, 3, true},
 		{"9 level", "dddd", 0, 0, "", 4, 4, 1, false},
-		{"9 by games", "dddD", 0, 0, SideA, 4, 3, 3, true},
+		{"8 won 1:0 on time", "dddD", 1, 0, SideA, 4, 3, 3, true},
 	}
 	for _, c := range cases {
 		for _, mirrored := range []bool{false, true} {

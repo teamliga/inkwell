@@ -110,8 +110,8 @@ export type MatchTable = {
   b: TableSide;
   games: TableGame[];
   hasResult: boolean;
-  // A duel's table: "D" for a timed Bo3, drawn whatever its games say, and the
-  // side that conceded or forfeited it.
+  // A duel's table: "D" for a Bo3 level when its time ran out, and the side
+  // that conceded or forfeited it.
   outcome?: Side | "D";
   forfeit?: Side;
 };

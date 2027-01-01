@@ -51,7 +51,7 @@ func TestEloRankingDACH2027(t *testing.T) {
 	forfeit := store.DachTable{No: 4, PlayerA: ptrTo(int64(14)), PlayerB: ptrTo(int64(24)), Outcome: "b", Forfeit: "a",
 		Games: []store.DachGame{{No: 1, Winner: "a"}}}
 	for _, p := range []store.DachPublication{
-		confirmed(1, 7, dachBo3(1, 11, 21, "aba", "a"), dachBo3(2, 15, 22, "a", "draw"), dachBo3(3, 13, 23, "bb", "b"), forfeit),
+		confirmed(1, 7, dachBo3(1, 11, 21, "aba", "a"), dachBo3(2, 15, 22, "ab", "draw"), dachBo3(3, 13, 23, "b", "b"), forfeit),
 		// The final, level 2–2 and 4–4, goes to the captains: never rated.
 		confirmed(2, 3, dachBo3(1, 11, 21, "aa", "a"), dachBo3(2, 12, 22, "bb", "b"), dachBo3(3, 13, 23, "aa", "a"),
 			dachBo3(4, 14, 24, "bb", "b"), dachBo3(5, 11, 21, "b", "b")),

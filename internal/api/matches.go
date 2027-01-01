@@ -258,8 +258,8 @@ type matchTable struct {
 	Games     []tableGame `json:"games"`
 	HasResult bool        `json:"hasResult"`
 
-	// dach2027 only: "A", "B" or "D" for a timed Bo3, which is drawn whatever
-	// its games say, and the side that conceded or forfeited the table.
+	// dach2027 only: "A", "B" or "D" for a Bo3 level when its time ran out,
+	// and the side that conceded or forfeited the table.
 	Outcome string  `json:"outcome,omitempty"`
 	Forfeit *string `json:"forfeit,omitempty"`
 }
