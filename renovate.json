@@ -5,7 +5,9 @@
   "timezone": "Europe/Berlin",
   "schedule": ["before 8am on monday"],
   "prHourlyLimit": 0,
+  "prConcurrentLimit": 0,
   "automergeStrategy": "squash",
+  "platformAutomerge": false,
   "osvVulnerabilityAlerts": true,
   "vulnerabilityAlerts": {
     "description": "Security fixes merge themselves on both branches once CI is green. Renovate puts these settings on top of every packageRule, so enabled must be said here for the rule that keeps main quiet not to stop them.",
@@ -36,8 +38,7 @@
       "enabled": false
     },
     {
-      "description": "A rebuilt Go or runtime image is how fixes in Go's standard library and in the base system arrive: no alert announces them. They merge themselves on both branches.",
-      "matchFileNames": ["Dockerfile"],
+      "description": "A rebuilt Go or runtime image is how fixes in Go's standard library and in the base system arrive: no alert announces them. They merge themselves on both branches. No file is named, because CI pins the same Go image as the Dockerfile and both have to move in one pull request.",
       "matchDepNames": ["golang", "gcr.io/distroless/static-debian12"],
       "matchUpdateTypes": ["digest"],
       "enabled": true,
