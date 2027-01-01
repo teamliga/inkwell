@@ -10,7 +10,7 @@ export type AdminJudge = {
   status: JudgeStatus;
   upcoming: number;
   lastMatchAt: string | null;
-  // Matches of the current season judged to the end: a booster each.
+  // Matches of the current season judged to the end.
   judged: number;
   slots: number;
 };

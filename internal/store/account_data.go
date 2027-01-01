@@ -272,7 +272,6 @@ func eraseStreamer(ctx context.Context, tx *sql.Tx, accountID int64, now time.Ti
 		"DELETE FROM streamer_twitch WHERE streamer_id = ?1",
 		"DELETE FROM streamer_slots WHERE streamer_id = ?1",
 		"DELETE FROM streamer_onboarding WHERE streamer_id = ?1",
-		"UPDATE streamer_payouts SET note = NULL WHERE streamer_id = ?1",
 		"DELETE FROM caster_links WHERE match_id IN (" + upcoming + ")",
 		"DELETE FROM streams WHERE match_id IN (" + upcoming + ")",
 	} {
@@ -540,9 +539,6 @@ func (s *Store) ExportAccountData(ctx context.Context, id int64) (*AccountExport
 				s.stream_url AS streamUrl, s.discord, s.photo_path IS NOT NULL AS hasPhoto, s.created_at AS createdAt,
 				s.publish_consent_at AS publishConsentAt, st.login AS twitchLogin, st.connected_at AS twitchConnectedAt
 				FROM streamers s LEFT JOIN streamer_twitch st ON st.streamer_id = s.id WHERE s.account_id = ?`, []any{id}},
-			exportSection{"streamerPayouts", `SELECT se.name AS season, p.paid_cents AS paidCents, p.paid_at AS paidAt, p.note
-				FROM streamer_payouts p JOIN streamers s ON s.id = p.streamer_id JOIN seasons se ON se.id = p.season_id
-				WHERE s.account_id = ? ORDER BY p.paid_at`, []any{id}},
 		)
 		if err := collectSections(ctx, tx, d.Sections, sections); err != nil {
 			return err

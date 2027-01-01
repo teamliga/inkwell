@@ -14,19 +14,11 @@ export type AdminStreamer = {
   account: { id: number; email: string; status: AccountStatus } | null;
   upcoming: number;
   streams: number;
-  statsMissing: number;
-  dueCents: number;
-  paidCents: number;
-  paidAt: string | null;
   onboarding: { done: number; total: number };
   callDone: boolean;
 };
 
 export type AdminStreamers = {
-  // The season with the rate and pay: during a dach2027 season the one before
-  // it. paid is false once there is nothing left to show from that one.
-  season: { id: number; name: string; rateCents: number } | null;
-  paid: boolean;
   streamers: AdminStreamer[];
 };
 
@@ -93,13 +85,6 @@ export const useUploadStreamerPhotoAdmin = () => useListMutation((v: { id: numbe
 export const useDeleteStreamerPhotoAdmin = () => useListMutation((id: number) => postJSON<AdminStreamers>(`${path(id)}/photo/delete`, {}));
 
 export const useSetCallDone = () => useListMutation((v: { id: number; done: boolean }) => postJSON<AdminStreamers>(`${path(v.id)}/call`, { done: v.done }));
-
-export const useRecordPayout = () =>
-  useListMutation((v: { id: number; paidCents: number; note?: string }) => postJSON<AdminStreamers>(`${path(v.id)}/payout`, { paidCents: v.paidCents, note: v.note }));
-
-export const useDeletePayout = () => useListMutation((id: number) => postJSON<AdminStreamers>(`${path(id)}/payout/delete`, {}));
-
-export const useSetStreamRate = () => useListMutation((rateCents: number) => postJSON<AdminStreamers>("/api/admin/streamers/rate", { rateCents }));
 
 export function useAdminStreams() {
   return useQuery({ queryKey: streamsKey, queryFn: ({ signal }) => getJSON<AdminStreams>("/api/admin/streams", signal) });

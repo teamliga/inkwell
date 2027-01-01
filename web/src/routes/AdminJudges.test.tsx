@@ -105,7 +105,7 @@ test("/admin/judges lists every judge with matches and windows, under Personal",
   const jo = (await screen.findByText("Jo Judge")).closest("tr")!;
   expect(within(jo).getByText("Aktiv")).toBeInTheDocument();
   expect(within(jo).getByText("2 anstehend")).toBeInTheDocument();
-  expect(within(jo).getByText("4 betreut in dieser Saison (4 Booster)")).toBeInTheDocument();
+  expect(within(jo).getByText("4 betreut in dieser Saison")).toBeInTheDocument();
   expect(within(jo).getByText("zuletzt 28.10.2026, 19:30")).toBeInTheDocument();
   expect(within(jo).getByText("3 Zeitfenster")).toBeInTheDocument();
   const neu = screen.getByText("Neu").closest("tr")!;

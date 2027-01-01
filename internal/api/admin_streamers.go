@@ -11,13 +11,12 @@ import (
 )
 
 // The admin's streamer pages (/admin/streamer): the profiles with their
-// accounts, onboarding and pay, the season's rate per stream, and the season's
-// streams with their stats (also as CSV).
+// accounts and onboarding, and the season's streams with their stats (also as
+// CSV).
 
 func (a *API) routeAdminStreamers(admin func(handlerFunc) http.Handler) {
 	a.mux.Handle("GET /api/admin/streamers", admin(a.adminStreamers))
 	a.mux.Handle("POST /api/admin/streamers", admin(a.mutation(a.adminCreateStreamer)))
-	a.mux.Handle("POST /api/admin/streamers/rate", admin(a.mutation(a.adminStreamRate)))
 	a.mux.Handle("POST /api/admin/streamers/{id}", admin(a.mutation(a.adminUpdateStreamer)))
 	a.mux.Handle("POST /api/admin/streamers/{id}/delete", admin(a.mutation(a.adminDeleteStreamer)))
 	a.mux.Handle("POST /api/admin/streamers/{id}/link", admin(a.mutation(a.adminLinkStreamer)))
@@ -25,8 +24,6 @@ func (a *API) routeAdminStreamers(admin func(handlerFunc) http.Handler) {
 	a.mux.Handle("POST /api/admin/streamers/{id}/photo", admin(a.upload(a.adminUploadStreamerPhoto)))
 	a.mux.Handle("POST /api/admin/streamers/{id}/photo/delete", admin(a.mutation(a.adminDeleteStreamerPhoto)))
 	a.mux.Handle("POST /api/admin/streamers/{id}/call", admin(a.mutation(a.adminStreamerCall)))
-	a.mux.Handle("POST /api/admin/streamers/{id}/payout", admin(a.mutation(a.adminStreamerPayout)))
-	a.mux.Handle("POST /api/admin/streamers/{id}/payout/delete", admin(a.mutation(a.adminDeleteStreamerPayout)))
 	a.mux.Handle("GET /api/admin/streams", admin(a.adminStreams))
 	a.mux.Handle("POST /api/admin/streams/{matchId}", admin(a.mutation(a.adminAssignStream)))
 	a.mux.Handle("GET /api/admin/streams.csv", admin(a.adminStreamsCSV))
@@ -39,53 +36,30 @@ type adminStreamerAccountJSON struct {
 }
 
 type adminStreamerJSON struct {
-	ID           int64                     `json:"id"`
-	Slug         string                    `json:"slug"`
-	Name         string                    `json:"name"`
-	Public       bool                      `json:"public"`
-	Account      *adminStreamerAccountJSON `json:"account"`
-	Upcoming     int                       `json:"upcoming"`
-	Streams      int                       `json:"streams"`
-	StatsMissing int                       `json:"statsMissing"`
-	DueCents     int                       `json:"dueCents"`
-	PaidCents    int                       `json:"paidCents"`
-	PaidAt       *string                   `json:"paidAt"`
-	Onboarding   struct {
+	ID         int64                     `json:"id"`
+	Slug       string                    `json:"slug"`
+	Name       string                    `json:"name"`
+	Public     bool                      `json:"public"`
+	Account    *adminStreamerAccountJSON `json:"account"`
+	Upcoming   int                       `json:"upcoming"`
+	Streams    int                       `json:"streams"`
+	Onboarding struct {
 		Done  int `json:"done"`
 		Total int `json:"total"`
 	} `json:"onboarding"`
 	CallDone bool `json:"callDone"`
 }
 
-type adminStreamerSeasonJSON struct {
-	ID        int64  `json:"id"`
-	Name      string `json:"name"`
-	RateCents int    `json:"rateCents"`
-}
-
 // adminStreamersJSON carries an invite link after a create or link that
 // needed one, like adminManagerAddResponse.
 type adminStreamersJSON struct {
-	// The season with the rate and pay; null without a running one. Paid is
-	// false while the running season pays nothing and no earlier one did.
-	Season    *adminStreamerSeasonJSON `json:"season"`
-	Paid      bool                     `json:"paid"`
-	Streamers []adminStreamerJSON      `json:"streamers"`
-	Link      string                   `json:"link,omitempty"`
-	Mailed    bool                     `json:"mailed,omitempty"`
+	Streamers []adminStreamerJSON `json:"streamers"`
+	Link      string              `json:"link,omitempty"`
+	Mailed    bool                `json:"mailed,omitempty"`
 }
 
 func (a *API) streamerList(r *http.Request) (adminStreamersJSON, error) {
 	out := adminStreamersJSON{Streamers: []adminStreamerJSON{}}
-	pay, err := a.store.StreamPaySeason(r.Context())
-	switch {
-	case err == nil:
-		out.Season, out.Paid = &adminStreamerSeasonJSON{pay.ID, pay.Name, pay.RateCents}, true
-	case errors.Is(err, store.ErrNoCurrentSeason):
-		out.Paid = true
-	case !errors.Is(err, store.ErrStreamsUnpaid):
-		return out, err
-	}
 	list, err := a.store.StreamerSummaries(r.Context(), a.now())
 	if err != nil {
 		return out, err
@@ -93,7 +67,6 @@ func (a *API) streamerList(r *http.Request) (adminStreamersJSON, error) {
 	for _, x := range list {
 		j := adminStreamerJSON{
 			ID: x.ID, Slug: x.Slug, Name: x.Name, Public: x.Public, Upcoming: x.Upcoming, Streams: x.Streams,
-			StatsMissing: x.StatsMissing, DueCents: x.DueCents(), PaidCents: x.PaidCents, PaidAt: x.PaidAt,
 			CallDone: x.ManualDone["call"],
 		}
 		if x.Account != nil {
@@ -280,72 +253,6 @@ func (a *API) adminStreamerCall(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	if err := a.store.SetStreamerStep(r.Context(), id, "call", done, &accountFrom(r).ID, a.now()); err != nil {
-		return adminStreamerError(err)
-	}
-	return a.adminStreamers(w, r)
-}
-
-const (
-	maxPayoutCents = 100_000_00
-	maxPayoutNote  = 200
-)
-
-func centsRequest(v *int, field string) (int, error) {
-	if v == nil || *v < 0 || *v > maxPayoutCents {
-		return 0, BadRequest("Der Betrag muss zwischen 0 und " + strconv.Itoa(maxPayoutCents/100) + " Euro liegen.").On(field)
-	}
-	return *v, nil
-}
-
-func (a *API) adminStreamerPayout(w http.ResponseWriter, r *http.Request) error {
-	id, err := pathStreamer(r)
-	if err != nil {
-		return err
-	}
-	var req struct {
-		PaidCents *int    `json:"paidCents"`
-		Note      *string `json:"note"`
-	}
-	if err := decodeBody(r, &req); err != nil {
-		return err
-	}
-	cents, err := centsRequest(req.PaidCents, "paidCents")
-	if err != nil {
-		return err
-	}
-	note := optionalText(req.Note)
-	if tooLong(note, maxPayoutNote) {
-		return BadRequest("Die Notiz ist zu lang (höchstens " + strconv.Itoa(maxPayoutNote) + " Zeichen).").On("note")
-	}
-	if err := a.store.SetStreamerPayout(r.Context(), id, cents, note, &accountFrom(r).ID, a.now()); err != nil {
-		return adminStreamerError(err)
-	}
-	return a.adminStreamers(w, r)
-}
-
-func (a *API) adminDeleteStreamerPayout(w http.ResponseWriter, r *http.Request) error {
-	id, err := pathStreamer(r)
-	if err != nil {
-		return err
-	}
-	if err := a.store.DeleteStreamerPayout(r.Context(), id, &accountFrom(r).ID); err != nil {
-		return adminStreamerError(err)
-	}
-	return a.adminStreamers(w, r)
-}
-
-func (a *API) adminStreamRate(w http.ResponseWriter, r *http.Request) error {
-	var req struct {
-		RateCents *int `json:"rateCents"`
-	}
-	if err := decodeBody(r, &req); err != nil {
-		return err
-	}
-	cents, err := centsRequest(req.RateCents, "rateCents")
-	if err != nil {
-		return err
-	}
-	if err := a.store.SetStreamRate(r.Context(), cents, &accountFrom(r).ID); err != nil {
 		return adminStreamerError(err)
 	}
 	return a.adminStreamers(w, r)

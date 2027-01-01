@@ -49,7 +49,7 @@ Published rules and guides must mark these items as pending.
 - The 11 windows with their reporting Sundays (Europe/Berlin), four DLC weeks and both Easter weeks stay playable. 15 to 21 November is for makeups.
 - Each window is locked to the set valid when it opens. Duels without a date after day seven are flagged for the league and never dated automatically.
 - One single round robin per division with 66 pairs, six per matchday, 11 per team, published only after both relegation duels. The season starts on 15 February, the first reporting deadline is 21 February.
-- Streams run on personal channels only, without viewer numbers, pay or title jobs. Season 3 can still be paid out.
+- Streams run on personal channels only, without viewer numbers or title jobs. Nobody is paid for a stream, in any season.
 
 ## 5. Finish and rollover (§§6–7, 13)
 

@@ -31,8 +31,8 @@ export type JudgeMatch = {
 };
 
 // mine and open feed the overview and the claim list; all is the current
-// season's whole calendar, judged how many of its matches the judge saw through.
-export type JudgeMatches = { mine: JudgeMatch[]; open: JudgeMatch[]; all: JudgeMatch[]; judged: number };
+// season's whole calendar.
+export type JudgeMatches = { mine: JudgeMatch[]; open: JudgeMatch[]; all: JudgeMatch[] };
 
 export type JudgeSlot = { id: number; startsAt: string; endsAt: string; note: string | null };
 

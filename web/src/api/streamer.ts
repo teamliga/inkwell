@@ -30,8 +30,6 @@ export type StreamerProfile = StreamerLinks & {
   // The streamer's own Twitch channel for the stream buttons; enabled while
   // the league has a Twitch app.
   twitchConnection: { enabled: boolean; login: string | null; connectedAt: string | null };
-  // False once streams earn nothing (dach2027) and nothing from before is on record.
-  paid: boolean;
 };
 
 export type ProfileSettings = StreamerLinks & { name: string; bio: string; discord: string; public: boolean };
@@ -51,7 +49,7 @@ export type StreamStats = {
 
 export type StreamMatch = {
   id: number;
-  // Set for a dach2027 match only: streamed on the own channel, without stats or pay.
+  // Set for a dach2027 match only: streamed on the own channel, without stats.
   format?: "dach2027";
   stage: Stage;
   matchday: string | null;
@@ -72,15 +70,6 @@ export type StreamMatch = {
 };
 
 export type StreamMatches = { mine: StreamMatch[]; open: StreamMatch[] };
-
-export type Compensation = {
-  season: { id: number; name: string } | null;
-  rateCents: number;
-  streams: number;
-  dueCents: number;
-  paidCents: number;
-  paidAt: string | null;
-};
 
 export type OverlaySecret = { secret: string; urls: { scoreboard: string; decks: string; lore: string; timer: string; timerNumber: string } };
 
@@ -135,8 +124,7 @@ export function useStreamMatches(sel: string) {
   return useQuery({ queryKey: matchesKey(sel), queryFn: ({ signal }) => getJSON<StreamMatches>(`/api/streamer/matches${query(sel)}`, signal) });
 }
 
-// A stream shows on the public stream list and the match, and its stats count
-// for the compensation, so the rest refetches.
+// A stream shows on the public stream list and the match, so the rest refetches.
 function useMatchMutation<V extends { id: number }>(sel: string, action: string, body: (v: V) => unknown = () => ({})) {
   const client = useQueryClient();
   return useMutation({
@@ -177,10 +165,6 @@ function useSlotMutation<V>(sel: string, fn: (vars: V, q: string) => Promise<Jud
 export const useCreateStreamerSlot = (sel: string) => useSlotMutation(sel, (v: NewJudgeSlot, q) => postJSON<JudgeSlot[]>(`/api/streamer/slots${q}`, v));
 
 export const useDeleteStreamerSlot = (sel: string) => useSlotMutation(sel, (id: number, q) => postJSON<JudgeSlot[]>(`/api/streamer/slots/${id}/delete${q}`, {}));
-
-export function useCompensation(sel: string) {
-  return useQuery({ queryKey: ["streamer", sel, "compensation"], queryFn: ({ signal }) => getJSON<Compensation>(`/api/streamer/compensation${query(sel)}`, signal) });
-}
 
 // The secret only comes back from this call; the profile then says one exists.
 export function useRotateOverlaySecret(sel: string) {

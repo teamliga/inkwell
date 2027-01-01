@@ -13,10 +13,9 @@ import (
 )
 
 type judgeMatchesResp struct {
-	Mine   []judgeMatchResp `json:"mine"`
-	Open   []judgeMatchResp `json:"open"`
-	All    []judgeMatchResp `json:"all"`
-	Judged int              `json:"judged"`
+	Mine []judgeMatchResp `json:"mine"`
+	Open []judgeMatchResp `json:"open"`
+	All  []judgeMatchResp `json:"all"`
 }
 
 type judgeMatchResp struct {
@@ -51,8 +50,8 @@ func (r judgeMatchesResp) inAll(id int64) *judgeMatchResp {
 	return nil
 }
 
-// The board lists the whole season: who judges and streams what, which
-// matches are still to claim, and the judge's count for the compensation.
+// The board lists the whole season: who judges and streams what, and which
+// matches are still to claim.
 func TestJudgeBoard(t *testing.T) {
 	a, s, judge, _, _ := judgeAPI(t)
 	list := judgeMatches(t, a, judge)
@@ -75,11 +74,8 @@ func TestJudgeBoard(t *testing.T) {
 	if !streamed {
 		t.Fatal("no match on the board names its streamer")
 	}
-	other, session := loggedInAt(t, s, judgeNow, "judge2@example.org", "judge")
-	exec(t, s, "UPDATE matches SET judge_id = "+strconv.FormatInt(other.ID, 10)+" WHERE id IN (121, 127)")
-	if got := judgeMatches(t, a, cookieOf(session)); got.Judged != 1 {
-		t.Fatalf("judged = %d, want 1 (121 is played, 127 isn't)", got.Judged)
-	}
+	other, _ := loggedInAt(t, s, judgeNow, "judge2@example.org", "judge")
+	exec(t, s, "UPDATE matches SET judge_id = "+strconv.FormatInt(other.ID, 10)+" WHERE id = 127")
 	if m := judgeMatches(t, a, judge).inAll(127); m.Judge == nil || m.Judge.Mine || m.Judge.Name == nil || m.Claimable {
 		t.Fatalf("match 127 claimed by another judge = %+v", m)
 	}

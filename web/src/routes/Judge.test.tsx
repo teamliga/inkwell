@@ -73,7 +73,6 @@ function initial(): State {
         match(140, { teamA: kartenkobolde, teamB: { slug: "lore-owls", name: "Lore Owls" }, scheduledAt: "2026-12-05T15:00:00Z", fits: true, division: 2, claimable: true }),
         match(142, { teamA: { slug: "lore-owls", name: "Lore Owls" }, scheduledAt: null, matchday: "Spieltag 9" }),
       ],
-      judged: 3,
     },
     slots: [{ id: 5, startsAt: "2026-12-05T13:00:00Z", endsAt: "2026-12-05T19:00:00Z", note: "Samstag frei" }],
     warnings: [
@@ -355,13 +354,6 @@ test("the season's calendar shows who judges and streams each match, and every m
   const played = (await screen.findByText("Judge: Conny")).closest("li")!;
   expect(within(played).getByRole("link", { name: "Aufzeichnung" })).toHaveAttribute("href", "https://www.twitch.tv/videos/1");
   expect(screen.queryByText("Judge: du")).not.toBeInTheDocument();
-});
-
-test("the overview says how many matches count for the compensation", async () => {
-  fake();
-  render("/judge");
-  const panel = within(await screen.findByRole("region", { name: "Aufwandsentschädigung" }));
-  expect(panel.getByText(/In dieser Saison hast du 3 Matches bis zum Ende betreut/)).toBeInTheDocument();
 });
 
 test("all warnings are listed with who issued them, revoked ones marked, and can be narrowed to mine", async () => {

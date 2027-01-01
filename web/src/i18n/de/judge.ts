@@ -28,9 +28,6 @@ export const judge = {
     toRoom: "Zum Draft-Raum",
     played: "Gespielt",
     locked: "Freigeben geht nur bis 60 Minuten vor Beginn. Danach hilft die Ligaleitung.",
-    compensationTitle: "Aufwandsentschädigung",
-    compensation: (n: number) =>
-      `Für jedes betreute Match gibt es einen Booster. In dieser Saison hast du ${n === 1 ? "1 Match" : `${n} Matches`} bis zum Ende betreut.`,
     release: "Freigeben",
     releaseConfirm: "Match freigeben?",
     releaseHint: (pairing: string, when: string | null) =>

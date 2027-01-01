@@ -98,20 +98,11 @@ func (s *Store) JudgeMatches(ctx context.Context, judgeID int64, now time.Time) 
 }
 
 // JudgeBoard is every match of the current season, by date and undated last,
-// with who judges and streams it, and how many of them the judge has judged
-// to the end: the league pays a booster for each.
-func (s *Store) JudgeBoard(ctx context.Context, judgeID int64) (all []JudgeMatch, judged int, err error) {
-	if all, err = judgeMatches(ctx, s.db, judgeMatchQuery+`
+// with who judges and streams it.
+func (s *Store) JudgeBoard(ctx context.Context, judgeID int64) ([]JudgeMatch, error) {
+	return judgeMatches(ctx, s.db, judgeMatchQuery+`
 		JOIN seasons se ON se.id = m.season_id AND se.is_current
-		ORDER BY m.scheduled_at NULLS LAST, m.id`, judgeID); err != nil {
-		return nil, 0, err
-	}
-	for _, m := range all {
-		if m.HasResult && m.JudgeID != nil && *m.JudgeID == judgeID {
-			judged++
-		}
-	}
-	return all, judged, nil
+		ORDER BY m.scheduled_at NULLS LAST, m.id`, judgeID)
 }
 
 func judgeMatches(ctx context.Context, q querier, query string, args ...any) ([]JudgeMatch, error) {
@@ -256,7 +247,7 @@ type JudgeSummary struct {
 	Status      string
 	Upcoming    int
 	LastMatchAt *string
-	// Matches of the current season judged to the end: a booster each.
+	// Matches of the current season judged to the end.
 	Judged int
 	Slots  int
 }

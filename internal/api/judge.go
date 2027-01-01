@@ -82,13 +82,11 @@ type judgeRefJSON struct {
 }
 
 // judgeMatchesJSON: mine and open as the overview and the claim list use
-// them; all is the current season's whole calendar, and judged how many of
-// its matches the caller judged to the end (a booster each).
+// them; all is the current season's whole calendar.
 type judgeMatchesJSON struct {
-	Mine   []judgeMatchJSON `json:"mine"`
-	Open   []judgeMatchJSON `json:"open"`
-	All    []judgeMatchJSON `json:"all"`
-	Judged int              `json:"judged"`
+	Mine []judgeMatchJSON `json:"mine"`
+	Open []judgeMatchJSON `json:"open"`
+	All  []judgeMatchJSON `json:"all"`
 }
 
 func (a *API) toJudgeMatches(list []store.JudgeMatch, judgeID int64) []judgeMatchJSON {
@@ -120,11 +118,11 @@ func (a *API) judgeMatches(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	all, judged, err := a.store.JudgeBoard(r.Context(), id)
+	all, err := a.store.JudgeBoard(r.Context(), id)
 	if err != nil {
 		return err
 	}
-	writeJSON(w, judgeMatchesJSON{a.toJudgeMatches(mine, id), a.toJudgeMatches(open, id), a.toJudgeMatches(all, id), judged})
+	writeJSON(w, judgeMatchesJSON{a.toJudgeMatches(mine, id), a.toJudgeMatches(open, id), a.toJudgeMatches(all, id)})
 	return nil
 }
 

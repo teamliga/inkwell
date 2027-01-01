@@ -123,7 +123,6 @@ export const streamerPages = [
   { path: "/streamer/verfuegbarkeit", title: de.streamer.sections.slots },
   { path: "/streamer/overlay", title: de.streamer.sections.overlay },
   { path: "/streamer/profil", title: de.streamer.sections.profile },
-  { path: "/streamer/verguetung", title: de.streamer.sections.compensation },
   { path: "/streamer/briefing/127", title: de.streamer.sections.overview },
 ];
 

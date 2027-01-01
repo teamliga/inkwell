@@ -60,7 +60,7 @@ Rechtsgrundlage ist im Übrigen deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO).
 
 ## Konten
 
-Konten gibt es nur auf Einladung: für Teammanagement, Judges, Streamer und Ligaleitung sowie für Spielerinnen und Spieler, die ihr Team als Stellvertretung mitverwalten. Wir speichern E-Mail-Adresse, Name, Rollen und einen Hash des Passworts. Dazu kommen je nach Rolle Termine und Verfügbarkeiten, Nachrichten im Match-Chat, Antworten in Umfragen, der Status des Ligabeitrags, ausgesprochene Verwarnungen, die Verknüpfung mit dem eigenen Spielerprofil und bei Streamern der Discord-Name, gemeldete Zuschauerzahlen und erhaltene Aufwandsentschädigungen. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.
+Konten gibt es nur auf Einladung: für Teammanagement, Judges, Streamer und Ligaleitung sowie für Spielerinnen und Spieler, die ihr Team als Stellvertretung mitverwalten. Wir speichern E-Mail-Adresse, Name, Rollen und einen Hash des Passworts. Dazu kommen je nach Rolle Termine und Verfügbarkeiten, Nachrichten im Match-Chat, Antworten in Umfragen, der Status des Ligabeitrags, ausgesprochene Verwarnungen, die Verknüpfung mit dem eigenen Spielerprofil und bei Streamern der Discord-Name und gemeldete Zuschauerzahlen. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.
 
 Deine E-Mail-Adresse sieht nur die Ligaleitung. Deinen Namen sehen andere angemeldete Personen dort, wo ihr zusammenarbeitet, etwa im Match-Chat, im eigenen Team oder als Judge eines Matches.
 

@@ -85,7 +85,7 @@ func TestCommunityMigrationDropsItsTablesAndKeepsTheCalendar(t *testing.T) {
 	}
 }
 
-func TestRaffleAndAddressMigrationDropsItsTables(t *testing.T) {
+func TestRaffleAddressAndPayMigrationDropsItsTables(t *testing.T) {
 	s := openMigratedFrom(t, 48, `
 		INSERT INTO accounts (id, email, name, created_at) VALUES (1, 'judge@example.org', 'Jo', '2026-09-01T10:00:00Z');
 		INSERT INTO teams (id, slug, name) VALUES (1, 'crows', 'Crows');
@@ -95,19 +95,23 @@ func TestRaffleAndAddressMigrationDropsItsTables(t *testing.T) {
 		INSERT INTO contests (id, slug, title, starts_at, ends_at, created_at)
 			VALUES (1, 'winterlos', 'Winterlos', '2026-11-01T00:00:00Z', '2027-01-31T23:00:00Z', '2026-11-01T00:00:00Z');
 		INSERT INTO contest_entries (contest_id, name, email, created_at) VALUES (1, 'A', 'a@example.org', '2026-11-03T09:00:00Z');
+		INSERT INTO seasons (id, name, is_current, stream_rate_cents) VALUES (1, 'Saison 3', 1, 1500);
+		INSERT INTO streamers (id, slug, name, created_at) VALUES (1, 'funkenfee', 'Funkenfee', '2026-09-01T10:00:00Z');
+		INSERT INTO streamer_payouts (streamer_id, season_id, paid_cents, paid_at) VALUES (1, 1, 1500, '2026-12-01T10:00:00Z');
 		INSERT INTO calendar_events (id, title, starts_on, kind, url, created_at) VALUES
 			(7, 'Verlosung', '2026-12-21', 'league', '/gewinnspiel/winterlos', '2026-11-01T10:00:00Z'),
 			(8, 'Alle Verlosungen', '2026-12-22', 'league', '/gewinnspiel', '2026-11-01T10:00:00Z'),
 			(9, 'Finale', '2027-06-01', 'league', '/tabelle', '2026-11-01T10:00:00Z')`)
 	if got := rows(t, s, `SELECT type, name FROM sqlite_master
-		WHERE tbl_name IN ('contests', 'contest_entries', 'kit_addresses', 'team_addresses')
-			OR sql LIKE '%contest%' OR sql LIKE '%\_addresses%' ESCAPE '\'`); got != "" {
-		t.Errorf("left of raffles and addresses:\n%s", got)
+		WHERE tbl_name IN ('contests', 'contest_entries', 'kit_addresses', 'team_addresses', 'streamer_payouts')
+			OR sql LIKE '%contest%' OR sql LIKE '%\_addresses%' ESCAPE '\' OR sql LIKE '%payout%' OR sql LIKE '%stream_rate%'`); got != "" {
+		t.Errorf("left of raffles, addresses and pay:\n%s", got)
 	}
 	if got := rows(t, s, "SELECT id, title, url FROM calendar_events ORDER BY id"); got != "7 Verlosung <nil>\n8 Alle Verlosungen <nil>\n9 Finale /tabelle" {
 		t.Errorf("calendar entries after the migration: %q", got)
 	}
-	if got := rows(t, s, "SELECT (SELECT count(*) FROM accounts), (SELECT count(*) FROM teams)"); got != "1 1" {
-		t.Errorf("accounts and teams after the migration: %q", got)
+	if got := rows(t, s, `SELECT (SELECT count(*) FROM accounts), (SELECT count(*) FROM teams),
+		(SELECT count(*) FROM streamers), (SELECT name FROM seasons WHERE is_current)`); got != "1 1 1 Saison 3" {
+		t.Errorf("accounts, teams, streamers and the season after the migration: %q", got)
 	}
 }

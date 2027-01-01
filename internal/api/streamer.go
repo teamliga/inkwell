@@ -13,7 +13,7 @@ import (
 )
 
 // The streamer dashboard (/streamer, Phase 5): the public profile and its
-// photo, onboarding, availability, compensation and the OBS overlay secret.
+// photo, onboarding, availability and the OBS overlay secret.
 // Admins pass and pick a profile with ?streamer=<slug>.
 
 func (a *API) routeStreamer() {
@@ -27,7 +27,6 @@ func (a *API) routeStreamer() {
 	a.mux.Handle("GET /api/streamer/slots", streamer(a.streamerSlots))
 	a.mux.Handle("POST /api/streamer/slots", streamer(a.mutation(a.streamerCreateSlot)))
 	a.mux.Handle("POST /api/streamer/slots/{id}/delete", streamer(a.mutation(a.streamerDeleteSlot)))
-	a.mux.Handle("GET /api/streamer/compensation", streamer(a.streamerCompensation))
 	a.mux.Handle("POST /api/streamer/overlay/secret", streamer(a.mutation(a.streamerOverlaySecret)))
 	a.routeStreamerMatches(streamer)
 	a.mux.Handle("POST /api/overlay", a.mutation(a.overlay))
@@ -64,12 +63,6 @@ func streamerError(err error) error {
 		return BadRequest("In dieser Saison streamt ihr nur auf eurem eigenen Kanal.").On("channel")
 	case errors.Is(err, store.ErrNoStreamStats):
 		return Conflict("In dieser Saison werden keine Stream-Zahlen eingetragen.")
-	case errors.Is(err, store.ErrStreamsUnpaid):
-		return Conflict("In dieser Saison gibt es keine Vergütung für Streams.")
-	case errors.Is(err, store.ErrNoCurrentSeason):
-		return Conflict("Es gibt gerade keine laufende Saison.")
-	case errors.Is(err, store.ErrNoPayout):
-		return NotFound("Für diese Saison ist keine Auszahlung eingetragen.")
 	}
 	return judgeError(err)
 }
@@ -120,7 +113,6 @@ type streamerProfileJSON struct {
 		Login       *string `json:"login"`
 		ConnectedAt *string `json:"connectedAt"`
 	} `json:"twitchConnection"`
-	Paid bool `json:"paid"`
 }
 
 // streamerPhotoURL is /media/streamers/{slug} with the photo's content hash
@@ -156,12 +148,6 @@ func (a *API) writeStreamerProfile(w http.ResponseWriter, r *http.Request, id in
 	if tw, err := a.store.StreamerTwitch(r.Context(), id); err == nil {
 		out.TwitchConnection.Login, out.TwitchConnection.ConnectedAt = &tw.Login, &tw.ConnectedAt
 	} else if !errors.Is(err, store.ErrNoTwitch) {
-		return err
-	}
-	switch _, err := a.store.StreamerCompensation(r.Context(), id); {
-	case err == nil, errors.Is(err, store.ErrNoCurrentSeason):
-		out.Paid = true
-	case !errors.Is(err, store.ErrStreamsUnpaid):
 		return err
 	}
 	for i, step := range store.StreamerSteps {
@@ -387,37 +373,6 @@ func (a *API) streamerDeleteSlot(w http.ResponseWriter, r *http.Request) error {
 		return streamerError(err)
 	}
 	return a.streamerSlots(w, r)
-}
-
-type seasonRefJSON struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
-}
-
-type compensationJSON struct {
-	Season    *seasonRefJSON `json:"season"`
-	RateCents int            `json:"rateCents"`
-	Streams   int            `json:"streams"`
-	DueCents  int            `json:"dueCents"`
-	PaidCents int            `json:"paidCents"`
-	PaidAt    *string        `json:"paidAt"`
-}
-
-func (a *API) streamerCompensation(w http.ResponseWriter, r *http.Request) error {
-	st, err := a.currentStreamer(r)
-	if err != nil {
-		return err
-	}
-	c, err := a.store.StreamerCompensation(r.Context(), st.ID)
-	if errors.Is(err, store.ErrNoCurrentSeason) || errors.Is(err, store.ErrStreamsUnpaid) {
-		writeJSON(w, compensationJSON{})
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	writeJSON(w, compensationJSON{&seasonRefJSON{c.SeasonID, c.SeasonName}, c.RateCents, c.Streams, c.DueCents(), c.PaidCents, c.PaidAt})
-	return nil
 }
 
 func (a *API) overlayURL(kind, secret string) string {

@@ -19,13 +19,9 @@ type adminStreamerResp struct {
 		Email  string `json:"email"`
 		Status string `json:"status"`
 	} `json:"account"`
-	Upcoming     int     `json:"upcoming"`
-	Streams      int     `json:"streams"`
-	StatsMissing int     `json:"statsMissing"`
-	DueCents     int     `json:"dueCents"`
-	PaidCents    int     `json:"paidCents"`
-	PaidAt       *string `json:"paidAt"`
-	Onboarding   struct {
+	Upcoming   int `json:"upcoming"`
+	Streams    int `json:"streams"`
+	Onboarding struct {
 		Done  int `json:"done"`
 		Total int `json:"total"`
 	} `json:"onboarding"`
@@ -33,12 +29,6 @@ type adminStreamerResp struct {
 }
 
 type adminStreamersResp struct {
-	Season *struct {
-		ID        int64  `json:"id"`
-		Name      string `json:"name"`
-		RateCents int    `json:"rateCents"`
-	} `json:"season"`
-	Paid      bool                `json:"paid"`
 	Streamers []adminStreamerResp `json:"streamers"`
 	Link      string              `json:"link"`
 	Mailed    bool                `json:"mailed"`
@@ -60,15 +50,15 @@ func TestAdminStreamers(t *testing.T) {
 	wantStatus(t, get(t, a, "/api/admin/streamers", manager...), http.StatusForbidden, "forbidden")
 
 	list := decode[adminStreamersResp](t, get(t, a, "/api/admin/streamers", admin...).Body.Bytes())
-	if list.Season == nil || list.Season.RateCents != 1500 || len(list.Streamers) != 2 {
+	if len(list.Streamers) != 2 {
 		t.Fatalf("list = %+v", list)
 	}
 	d := list.find("demo-streamer")
 	if d.Account == nil || d.Account.Email != "streamer@example.org" || d.Account.Status != "active" || d.Upcoming != 1 || d.Streams != 2 ||
-		d.StatsMissing != 0 || d.DueCents != 1500 || d.Onboarding.Total != 7 || d.Onboarding.Done != 3 || d.CallDone {
+		d.Onboarding.Total != 7 || d.Onboarding.Done != 3 || d.CallDone {
 		t.Fatalf("demo streamer = %+v", d)
 	}
-	if f := list.find("funkenfee"); f.Account != nil || f.Streams != 1 || f.StatsMissing != 1 {
+	if f := list.find("funkenfee"); f.Account != nil || f.Streams != 1 {
 		t.Fatalf("funkenfee = %+v", f)
 	}
 
@@ -136,16 +126,6 @@ func TestAdminStreamers(t *testing.T) {
 		t.Fatal("deleted streamer still listed")
 	}
 	wantStatus(t, post(t, a, path+"/delete", `{}`, admin...), http.StatusNotFound, "not_found")
-
-	rec = post(t, a, "/api/admin/streamers/rate", `{"rateCents":2000}`, admin...)
-	wantStatus(t, rec, http.StatusOK, "")
-	if u := decode[adminStreamersResp](t, rec.Body.Bytes()); u.Season.RateCents != 2000 || u.find("demo-streamer").DueCents != 2000 {
-		t.Fatalf("after the rate = %+v", u)
-	}
-	wantStatus(t, post(t, a, "/api/admin/streamers/rate", `{"rateCents":-1}`, admin...), http.StatusBadRequest, "bad_request")
-	if hasAudit(t, s, "season.stream_rate") == nil {
-		t.Fatal("no rate audit")
-	}
 
 	a.WithDataDir(t.TempDir())
 	rec = postImage(t, a, "/api/admin/streamers/2/photo", "image/png", pngBytes(t, 8, 8), admin...)

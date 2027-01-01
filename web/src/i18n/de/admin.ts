@@ -328,13 +328,11 @@ export const admin = {
       "streamer.consent_withdraw": "hat die Zustimmung zur Veröffentlichung eines Streamer-Profils zurückgezogen",
       "streamer.link": "hat ein Streamer-Profil mit einem Konto verknüpft",
       "streamer.onboarding": "hat einen Streamer-Einrichtungsschritt geändert",
-      "streamer.payout": "hat eine Streamer-Vergütung eingetragen",
       "stream.claim": "hat ein Match zum Streamen übernommen",
       "stream.release": "hat einen Stream freigegeben",
       "stream.update": "hat einen Stream geändert",
       "stream.stats": "hat Stream-Zahlen eingetragen",
       "stream.assign": "hat einen Stream zugeteilt",
-      "season.stream_rate": "hat den Stream-Satz der Saison geändert",
       "caster_link.create": "hat einen Caster-Link angelegt",
       "caster_link.delete": "hat einen Caster-Link gelöscht",
       "twitch.connect": "hat einen Twitch-Kanal verbunden",
@@ -362,7 +360,7 @@ export const admin = {
       "recruit.invite": "hat eine Bewerbung angenommen und eingeladen",
       "recruit.decline": "hat eine Bewerbung abgelehnt",
       "recruit.delete": "hat eine Bewerbung gelöscht",
-      // Raffles and postal addresses are gone, but the audit log keeps what was done with them.
+      // Raffles, postal addresses and streamer pay are gone, but the audit log keeps what was done with them.
       "kit.viewed": "hat eine Versandadresse angesehen",
       "kit.shipped": "hat ein Kit als versendet markiert",
       "team.address_save": "hat eine Adresse des Teams gespeichert",
@@ -377,6 +375,8 @@ export const admin = {
       "contest.notify": "hat Gewinner benachrichtigt",
       "contest.address_viewed": "hat eine Gewinner-Adresse angesehen",
       "contest.shipped": "hat einen Gewinn als versendet markiert",
+      "streamer.payout": "hat eine Streamer-Vergütung eingetragen",
+      "season.stream_rate": "hat den Stream-Satz der Saison geändert",
       // The Community area is gone, but the audit log keeps what was done in it.
       "community.store_create": "hat einen Laden angelegt",
       "community.store_update": "hat einen Laden geändert",

@@ -32,7 +32,7 @@ type adminJudgeJSON struct {
 	Status      string  `json:"status"`
 	Upcoming    int     `json:"upcoming"`
 	LastMatchAt *string `json:"lastMatchAt"`
-	// Matches of the current season judged to the end, for the compensation.
+	// Matches of the current season judged to the end.
 	Judged int `json:"judged"`
 	Slots  int `json:"slots"`
 }

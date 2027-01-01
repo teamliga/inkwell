@@ -110,7 +110,6 @@ const StreamerMatches = lazyRoute(() => import("./routes/streamer/Matches"));
 const StreamerSlots = lazyRoute(() => import("./routes/streamer/Slots"));
 const StreamerOwnProfile = lazyRoute(() => import("./routes/streamer/Profile"));
 const StreamerOverlay = lazyRoute(() => import("./routes/streamer/Overlay"));
-const StreamerCompensation = lazyRoute(() => import("./routes/streamer/Compensation"));
 const StreamerBriefing = lazyRoute(() => import("./routes/streamer/Briefing"));
 
 const showKit = import.meta.env.DEV || import.meta.env.VITE_KIT === "1";
@@ -203,7 +202,6 @@ export default function App() {
               <Route path="verfuegbarkeit" element={<StreamerSlots />} />
               <Route path="profil" element={<StreamerOwnProfile />} />
               <Route path="overlay" element={<StreamerOverlay />} />
-              <Route path="verguetung" element={<StreamerCompensation />} />
               <Route path="briefing/:matchId" element={<StreamerBriefing />} />
             </Route>
             <Route path="/caster" element={<Caster />} />

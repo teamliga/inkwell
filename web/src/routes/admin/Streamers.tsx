@@ -7,21 +7,17 @@ import {
   useAdminTwitch,
   useAssignStream,
   useCreateStreamer,
-  useDeletePayout,
   useDeleteStreamer,
   useDeleteStreamerPhotoAdmin,
   useDisconnectTwitch,
   useLinkStreamer,
-  useRecordPayout,
   useSetCallDone,
-  useSetStreamRate,
   useUnlinkStreamer,
   useUpdateStreamer,
   useUploadStreamerPhotoAdmin,
   type AccountStatus,
   type AdminStream,
   type AdminStreamer,
-  type AdminStreamers,
   type TwitchChannel,
 } from "../../api/adminStreamers";
 import { fieldError, formError } from "../../api/client";
@@ -33,7 +29,6 @@ import { DialogSwitch, useDialog } from "../../features/admin/useDialog";
 import { onSubmit } from "../../features/AuthCard";
 import { de } from "../../i18n/de";
 import { formatDateTime } from "../../lib/format";
-import { euroInput, formatEuro, parseEuro } from "../../lib/money";
 import {
   Badge,
   Button,
@@ -80,16 +75,14 @@ type Dialogs = {
   link: AdminStreamer;
   unlink: AdminStreamer;
   photo: AdminStreamer;
-  payout: AdminStreamer;
-  payoutDelete: AdminStreamer;
   remove: AdminStreamer;
 };
 
 type View = "profiles" | "streams";
 
 // Streamers is /admin/streamer: the streamer profiles with their account,
-// onboarding, streams and pay; the season's rate; the league's Twitch
-// channels; and, in ?ansicht=streams, the season's streams.
+// onboarding and streams; the league's Twitch channels; and, in
+// ?ansicht=streams, the season's streams.
 export default function Streamers() {
   const [params, setParams] = useSearchParams();
   const view: View = params.get("ansicht") === "streams" ? "streams" : "profiles";
@@ -141,8 +134,7 @@ function Profiles() {
       <Query query={query} loading={<Skeleton className="h-64" />}>
         {(data) => (
           <>
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2 lg:items-start">
-              {data.paid && <RateCard key={data.season?.rateCents ?? "none"} season={data.season} />}
+            <div className="lg:w-1/2">
               <TwitchCard />
             </div>
             <div className="flex justify-end">
@@ -154,7 +146,7 @@ function Profiles() {
             {data.streamers.length === 0 ? (
               <EmptyState title={t.empty} />
             ) : (
-              <StreamerTable data={data} onOpen={(kind, s) => dialog.open(kind, s)} onCall={toggleCall} />
+              <StreamerTable streamers={data.streamers} onOpen={(kind, s) => dialog.open(kind, s)} onCall={toggleCall} />
             )}
           </>
         )}
@@ -167,8 +159,6 @@ function Profiles() {
           link: (s) => <LinkDialog streamer={s} onDone={dialog.close} />,
           unlink: (s) => <UnlinkDialog streamer={s} onDone={dialog.close} />,
           photo: (s) => <PhotoDialog streamer={s} />,
-          payout: (s) => <PayoutDialog streamer={s} season={query.data?.season?.name ?? ""} onDone={dialog.close} />,
-          payoutDelete: (s) => <PayoutDeleteDialog streamer={s} onDone={dialog.close} />,
           remove: (s) => <DeleteDialog streamer={s} onDone={dialog.close} />,
         }}
       />
@@ -178,7 +168,7 @@ function Profiles() {
 
 type RowDialog = Exclude<keyof Dialogs, "create">;
 
-function StreamerTable({ data, onOpen, onCall }: { data: AdminStreamers; onOpen: (kind: RowDialog, s: AdminStreamer) => void; onCall: (s: AdminStreamer) => void }) {
+function StreamerTable({ streamers, onOpen, onCall }: { streamers: AdminStreamer[]; onOpen: (kind: RowDialog, s: AdminStreamer) => void; onCall: (s: AdminStreamer) => void }) {
   return (
     <AdminTable
       head={
@@ -190,16 +180,11 @@ function StreamerTable({ data, onOpen, onCall }: { data: AdminStreamers; onOpen:
           <TH align="left" className="max-sm:hidden">
             {t.streamsCol}
           </TH>
-          {data.paid && (
-            <TH align="left" className="max-lg:hidden">
-              {t.moneyCol}
-            </TH>
-          )}
         </>
       }
     >
       <tbody>
-        {data.streamers.map((s) => (
+        {streamers.map((s) => (
           <TR key={s.id}>
             <TD align="left" wrap>
               <div className="flex flex-wrap items-center gap-2">
@@ -222,18 +207,7 @@ function StreamerTable({ data, onOpen, onCall }: { data: AdminStreamers; onOpen:
             <TD align="left" wrap className="text-sm max-sm:hidden">
               <div className="tabular-nums">{t.upcoming(s.upcoming)}</div>
               <div className="text-xs text-muted tabular-nums">{t.streams(s.streams)}</div>
-              {data.paid && s.statsMissing > 0 && (
-                <Badge tone="warning" className="mt-1">
-                  {t.statsMissing(s.statsMissing)}
-                </Badge>
-              )}
             </TD>
-            {data.paid && (
-              <TD align="left" wrap className="text-sm max-lg:hidden">
-                <div className="tabular-nums">{t.due(formatEuro(s.dueCents))}</div>
-                <div className="text-xs text-muted tabular-nums">{t.paid(formatEuro(s.paidCents))}</div>
-              </TD>
-            )}
             <TD>
               <RowMenu label={common.actionsFor(s.name)}>
                 <DropdownMenuItem asChild>
@@ -248,13 +222,6 @@ function StreamerTable({ data, onOpen, onCall }: { data: AdminStreamers; onOpen:
                 )}
                 <DropdownMenuItem onSelect={() => onCall(s)}>{s.callDone ? t.unmarkCall : t.markCall}</DropdownMenuItem>
                 <DropdownMenuSeparator />
-                {data.paid && (
-                  <DropdownMenuItem disabled={data.season === null} onSelect={() => onOpen("payout", s)}>
-                    {t.payout}
-                  </DropdownMenuItem>
-                )}
-                {s.paidAt && <DropdownMenuItem onSelect={() => onOpen("payoutDelete", s)}>{t.payoutDelete}</DropdownMenuItem>}
-                {(data.paid || s.paidAt) && <DropdownMenuSeparator />}
                 <DangerItem blocked={s.upcoming + s.streams > 0 ? t.deleteBlocked : undefined} onSelect={() => onOpen("remove", s)}>
                   {t.delete}
                 </DangerItem>
@@ -264,49 +231,6 @@ function StreamerTable({ data, onOpen, onCall }: { data: AdminStreamers; onOpen:
         ))}
       </tbody>
     </AdminTable>
-  );
-}
-
-function RateCard({ season }: { season: AdminStreamers["season"] }) {
-  const save = useSetStreamRate();
-  const toast = useToast();
-  const [text, setText] = useState(season ? euroInput(season.rateCents) : "");
-  const [invalid, setInvalid] = useState(false);
-  const submit = () => {
-    const cents = parseEuro(text);
-    setInvalid(cents === null);
-    if (cents !== null) save.mutate(cents, { onSuccess: () => toast({ title: t.rateSaved, tone: "success" }) });
-  };
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t.rateTitle}</CardTitle>
-      </CardHeader>
-      <CardBody>
-        {!season ? (
-          <p className="text-sm text-muted">{t.noSeason}</p>
-        ) : (
-          <form className="flex flex-col gap-3" onSubmit={onSubmit(submit)}>
-            <p className="text-sm text-muted">{t.rateIntro(season.name)}</p>
-            <div className="flex flex-wrap items-end gap-3">
-              <Field
-                label={t.rateLabel}
-                inputMode="decimal"
-                required
-                className="w-full sm:w-40"
-                value={text}
-                error={invalid ? t.rateInvalid : fieldError(save.error, "rateCents")}
-                onChange={(e) => setText(e.target.value)}
-              />
-              <Button type="submit" variant="secondary" disabled={save.isPending} className={invalid || save.error ? "sm:mb-5" : undefined}>
-                {t.rateSave}
-              </Button>
-            </div>
-            <FormError>{formError(save.error, ["rateCents"])}</FormError>
-          </form>
-        )}
-      </CardBody>
-    </Card>
   );
 }
 
@@ -555,74 +479,6 @@ function PhotoDialog({ streamer }: { streamer: AdminStreamer }) {
         )}
       </Query>
     </DialogContent>
-  );
-}
-
-function PayoutDialog({ streamer, season, onDone }: { streamer: AdminStreamer; season: string; onDone: () => void }) {
-  const record = useRecordPayout();
-  const toast = useToast();
-  const initial = { amount: euroInput(streamer.paidAt ? streamer.paidCents : streamer.dueCents), note: "" };
-  const [form, setForm] = useState(initial);
-  const [invalid, setInvalid] = useState(false);
-  const dirty = form.amount !== initial.amount || form.note !== initial.note;
-  const submit = () => {
-    const cents = parseEuro(form.amount);
-    setInvalid(cents === null);
-    if (cents === null) return;
-    const note = form.note.trim();
-    record.mutate(
-      { id: streamer.id, paidCents: cents, ...(note ? { note } : {}) },
-      {
-        onSuccess: () => {
-          toast({ title: t.payoutSaved, tone: "success" });
-          onDone();
-        },
-      },
-    );
-  };
-  return (
-    <DialogContent title={t.payoutTitle(streamer.name)} description={t.payoutIntro(season, formatEuro(streamer.dueCents), formatEuro(streamer.paidCents))} dirty={dirty}>
-      <form className="flex flex-col gap-4" onSubmit={onSubmit(submit)}>
-        <Field
-          label={t.payoutLabel}
-          inputMode="decimal"
-          required
-          value={form.amount}
-          error={invalid ? t.rateInvalid : fieldError(record.error, "paidCents")}
-          onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))}
-        />
-        <Field label={t.payoutNote} maxLength={200} hint={t.payoutNoteHint} value={form.note} error={fieldError(record.error, "note")} onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))} />
-        <FormError>{formError(record.error, ["paidCents", "note"])}</FormError>
-        <div className="flex justify-end gap-2">
-          <DialogCancel>{common.cancel}</DialogCancel>
-          <Button type="submit" disabled={record.isPending} aria-busy={record.isPending || undefined}>
-            {t.payout}
-          </Button>
-        </div>
-      </form>
-    </DialogContent>
-  );
-}
-
-function PayoutDeleteDialog({ streamer, onDone }: { streamer: AdminStreamer; onDone: () => void }) {
-  const remove = useDeletePayout();
-  const toast = useToast();
-  return (
-    <ConfirmDialog
-      title={t.payoutDeleteConfirm(streamer.name)}
-      description={t.payoutDeleteHint}
-      action={t.payoutDelete}
-      pending={remove.isPending}
-      error={remove.error?.message}
-      onConfirm={() =>
-        remove.mutate(streamer.id, {
-          onSuccess: () => {
-            toast({ title: t.payoutDeleted, tone: "success" });
-            onDone();
-          },
-        })
-      }
-    />
   );
 }
 
