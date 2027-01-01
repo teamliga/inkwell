@@ -117,7 +117,7 @@ func main() {
 	if err := os.MkdirAll(cfg.dataDir, 0o755); err != nil {
 		log.Fatal(err)
 	}
-	st, err := store.Open(filepath.Join(cfg.dataDir, "inkwell.db"))
+	st, err := store.Open(filepath.Join(cfg.dataDir, "inkwell.db"), store.BackupBeforeMigrating(cfg.backupDir))
 	if err != nil {
 		log.Fatal(err)
 	}

@@ -139,7 +139,7 @@ Go + SQLite + React: one static binary and one SQLite file on the shared arm64 V
 
 ## Data model
 
-The schema is `001_schema.sql`, squashed on 2026-11-05 before any real data existed; a database migrated by the old files is refused (`ErrPreSquash`). New migrations are numbered files in `internal/store/migrations/`. The runner counts applied files, so numbers must land in order, and a deployed migration never changes. Imported rows keep `source_id` (unique) for idempotent re-import. Times are RFC 3339 text in UTC, calendar days `YYYY-MM-DD`.
+The schema is `001_schema.sql`, squashed on 2026-11-05 before any real data existed; a database migrated by the old files is refused (`ErrPreSquash`). New migrations are numbered files in `internal/store/migrations/`. The runner counts applied files, so numbers must land in order, and a deployed migration never changes. Before it migrates a database that already has a schema, the server copies it to `before-migration-NNN.db` in the backup directory (`store.BackupBeforeMigrating`) and refuses to migrate if it can't. Imported rows keep `source_id` (unique) for idempotent re-import. Times are RFC 3339 text in UTC, calendar days `YYYY-MM-DD`.
 
 The list ends at 022. Later files say at their top what they are for.
 

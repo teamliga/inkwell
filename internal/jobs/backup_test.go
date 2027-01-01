@@ -30,6 +30,9 @@ func TestBackupKeepsTheNewest(t *testing.T) {
 		put(t, dir, name, time.Now())
 	}
 	start := time.Date(2026, 11, 1, 3, 0, 0, 0, time.UTC)
+	put(t, dir, "before-migration-047.db", start.AddDate(0, 0, -1))
+	put(t, dir, "before-migration-048.db", start.AddDate(0, 0, 1))
+	others = append(others, "before-migration-048.db")
 	var names []string
 	for i := range 4 {
 		name, _, err := Backup(ctx, st, dir, start.AddDate(0, 0, i), 3)

@@ -7,9 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
+	"time"
 
 	_ "modernc.org/sqlite"
 )
@@ -19,6 +22,17 @@ var migrations embed.FS
 
 type Store struct {
 	db *sql.DB
+	// Where a database is copied to before migrations change it; "": nowhere.
+	migrationBackups string
+}
+
+type Option func(*Store)
+
+// BackupBeforeMigrating makes Open copy a database with migrations pending
+// into dir first. Updates arrive unattended, migrations only go forward, and
+// the nightly backup may be a day old.
+func BackupBeforeMigrating(dir string) Option {
+	return func(s *Store) { s.migrationBackups = dir }
 }
 
 func dsn(path string) string {
@@ -26,12 +40,15 @@ func dsn(path string) string {
 		"?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_txlock=immediate"
 }
 
-func Open(path string) (*Store, error) {
+func Open(path string, opts ...Option) (*Store, error) {
 	db, err := sql.Open("sqlite", dsn(path))
 	if err != nil {
 		return nil, err
 	}
 	s := &Store{db: db}
+	for _, opt := range opts {
+		opt(s)
+	}
 	if err := s.migrate(); err != nil {
 		db.Close()
 		return nil, err
@@ -200,6 +217,11 @@ func (s *Store) migrateFirst(n int) error {
 	if applied == len(names) {
 		return nil
 	}
+	if applied > 0 && s.migrationBackups != "" {
+		if err := backupBeforeMigration(ctx, conn, s.migrationBackups, applied); err != nil {
+			return fmt.Errorf("backup before migrating: %w", err)
+		}
+	}
 
 	if _, err := conn.ExecContext(ctx, "PRAGMA foreign_keys = OFF"); err != nil {
 		return err
@@ -211,6 +233,57 @@ func (s *Store) migrateFirst(n int) error {
 		}
 	}
 	return nil
+}
+
+var migrationBackupName = regexp.MustCompile(`^before-migration-\d{3}\.db$`)
+
+// backupBeforeMigration copies the database to dir/before-migration-NNN.db,
+// NNN being the first migration it is about to get. A copy of that name is
+// replaced: after a rollback it holds a state older than the one to keep.
+func backupBeforeMigration(ctx context.Context, conn *sql.Conn, dir string, applied int) error {
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		return err
+	}
+	name := fmt.Sprintf("before-migration-%03d.db", applied+1)
+	tmp := filepath.Join(dir, ".partial-"+name)
+	os.Remove(tmp)
+	if _, err := conn.ExecContext(ctx, "VACUUM INTO ?", tmp); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	if err := os.Rename(tmp, filepath.Join(dir, name)); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	return nil
+}
+
+// RemoveMigrationBackups deletes the copies BackupBeforeMigrating wrote into
+// dir before the given time, and nothing else. Erased data is in them, so they
+// must not outlive the nightly backups.
+func RemoveMigrationBackups(dir string, before time.Time) (int, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return 0, err
+	}
+	removed := 0
+	for _, e := range entries {
+		if !e.Type().IsRegular() || !migrationBackupName.MatchString(e.Name()) {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil {
+			return removed, err
+		}
+		if !info.ModTime().Before(before) {
+			continue
+		}
+		if err := os.Remove(filepath.Join(dir, e.Name())); err != nil {
+			return removed, err
+		}
+		removed++
+	}
+	return removed, nil
 }
 
 // ErrPreSquash is a database migrated by the files before the 2026-11-05 squash:

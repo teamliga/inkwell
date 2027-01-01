@@ -1,0 +1,21 @@
+# Fetches the image named in deploy/image.yaml and restarts the app if it
+# changed. Only the image is fetched: compose.yaml, deploy/ and .env on the
+# server change when somebody changes them there (docs/deployment.md).
+[Unit]
+Description=Update Inkwell to the published image
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Without a limit, one hanging download would block every later run.
+TimeoutStartSec=15min
+# The checkout with compose.yaml and .env; COMPOSE_FILE in .env names the overlays.
+WorkingDirectory=/opt/inkwell
+# A stack somebody stopped or removed stays that way: started in the middle of
+# a restore, the server would run on a half-replaced data directory.
+ExecCondition=/bin/sh -c 'docker compose ps --all --format "{{.State}}" app | grep -qvx exited'
+ExecStart=/usr/bin/docker compose pull --quiet app
+ExecStart=/usr/bin/docker compose up --detach app
+# Replaced images of this repository, and nothing else on the host.
+ExecStartPost=/usr/bin/docker image prune --force --filter label=org.opencontainers.image.source=https://github.com/teamliga/inkwell
