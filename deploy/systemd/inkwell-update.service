@@ -12,10 +12,13 @@ Type=oneshot
 TimeoutStartSec=15min
 # The checkout with compose.yaml and .env; COMPOSE_FILE in .env names the overlays.
 WorkingDirectory=/opt/inkwell
+StateDirectory=inkwell-update
 # A stack somebody stopped or removed stays that way: started in the middle of
-# a restore, the server would run on a half-replaced data directory.
-ExecCondition=/bin/sh -c 'docker compose ps --all --format "{{.State}}" app | grep -qvx exited'
+# a restore, the server would run on a half-replaced data directory. An update
+# that was cut off after it stopped the old container looks the same, so it
+# leaves a marker, and the next run finishes it.
+ExecCondition=/bin/sh -c 'test -e %S/inkwell-update/unfinished || docker compose ps --all --format "{{.State}}" app | grep -qvx exited'
 ExecStart=/usr/bin/docker compose pull --quiet app
-ExecStart=/usr/bin/docker compose up --detach app
-# Replaced images of this repository, and nothing else on the host.
-ExecStartPost=/usr/bin/docker image prune --force --filter label=org.opencontainers.image.source=https://github.com/teamliga/inkwell
+ExecStart=/bin/sh -c 'touch %S/inkwell-update/unfinished && docker compose up --detach app && rm %S/inkwell-update/unfinished'
+# Only images of this repository. A failed cleanup is no failed update.
+ExecStartPost=-/usr/bin/docker image prune --force --filter label=org.opencontainers.image.source=https://github.com/teamliga/inkwell

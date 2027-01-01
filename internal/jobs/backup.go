@@ -22,10 +22,8 @@ var backupName = regexp.MustCompile(`^inkwell-\d{8}T\d{6}Z\.db$`)
 
 // Backup writes a copy of the database to dir as inkwell-<UTC time>.db
 // (VACUUM INTO, through a temporary name, so a half-written copy never looks
-// like a backup) and deletes all but the newest keep backups. The copies from
-// before a migration (store.BackupBeforeMigrating) go once they are keep days
-// old: with one backup a night, nothing then holds erased data for longer. It
-// returns the new file's name and how many old files it deleted.
+// like a backup) and deletes all but the newest keep backups. It returns the
+// new file's name and how many old files it deleted.
 func Backup(ctx context.Context, st *store.Store, dir string, now time.Time, keep int) (string, int, error) {
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return "", 0, err
@@ -49,6 +47,8 @@ func Backup(ctx context.Context, st *store.Store, dir string, now time.Time, kee
 	if err != nil {
 		return name, removed, err
 	}
+	// One backup a night makes keep backups keep days: the copies from before a
+	// migration must not hold erased data for longer than that.
 	copies, err := store.RemoveMigrationBackups(dir, now.AddDate(0, 0, -keep))
 	return name, removed + copies, err
 }

@@ -18,7 +18,6 @@ func openMigratedFrom(t *testing.T, n int, seed string) *Store {
 	return s
 }
 
-// migratedFile is a database file with only the first n migrations and seed.
 func migratedFile(t *testing.T, n int, seed string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "test.db")
@@ -169,11 +168,13 @@ func TestOldMigrationCopiesAreRemovedAndNothingElse(t *testing.T) {
 	dir := t.TempDir()
 	cutoff := time.Date(2027, 1, 15, 3, 0, 0, 0, time.UTC)
 	files := map[string]time.Time{
-		"before-migration-047.db":     cutoff.Add(-time.Hour),
-		"before-migration-048.db":     cutoff.Add(time.Hour),
-		"before-migration-048.db.bak": cutoff.Add(-time.Hour),
-		"inkwell-20270101T030000Z.db": cutoff.Add(-time.Hour),
-		"notes.txt":                   cutoff.Add(-time.Hour),
+		"before-migration-047.db":          cutoff.Add(-time.Hour),
+		".partial-before-migration-046.db": cutoff.Add(-time.Hour),
+		"before-migration-048.db":          cutoff.Add(time.Hour),
+		".partial-before-migration-048.db": cutoff.Add(time.Hour),
+		"before-migration-048.db.bak":      cutoff.Add(-time.Hour),
+		"inkwell-20270101T030000Z.db":      cutoff.Add(-time.Hour),
+		"notes.txt":                        cutoff.Add(-time.Hour),
 	}
 	for name, at := range files {
 		path := filepath.Join(dir, name)
@@ -188,7 +189,7 @@ func TestOldMigrationCopiesAreRemovedAndNothingElse(t *testing.T) {
 		t.Fatal(err)
 	}
 	removed, err := RemoveMigrationBackups(dir, cutoff)
-	if err != nil || removed != 1 {
+	if err != nil || removed != 2 {
 		t.Fatalf("removed %d, %v", removed, err)
 	}
 	entries, _ := os.ReadDir(dir)
@@ -196,7 +197,7 @@ func TestOldMigrationCopiesAreRemovedAndNothingElse(t *testing.T) {
 	for _, e := range entries {
 		left = append(left, e.Name())
 	}
-	want := []string{"before-migration-001.db", "before-migration-048.db", "before-migration-048.db.bak", "inkwell-20270101T030000Z.db", "notes.txt"}
+	want := []string{".partial-before-migration-048.db", "before-migration-001.db", "before-migration-048.db", "before-migration-048.db.bak", "inkwell-20270101T030000Z.db", "notes.txt"}
 	if !slices.Equal(left, want) {
 		t.Fatalf("left %v, want %v", left, want)
 	}

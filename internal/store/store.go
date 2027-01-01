@@ -21,8 +21,7 @@ import (
 var migrations embed.FS
 
 type Store struct {
-	db *sql.DB
-	// Where a database is copied to before migrations change it; "": nowhere.
+	db               *sql.DB
 	migrationBackups string
 }
 
@@ -235,11 +234,13 @@ func (s *Store) migrateFirst(n int) error {
 	return nil
 }
 
-var migrationBackupName = regexp.MustCompile(`^before-migration-\d{3}\.db$`)
+// The half-written copy of a server killed in the middle counts too: it holds
+// the same data.
+var migrationBackupName = regexp.MustCompile(`^(\.partial-)?before-migration-\d{3}\.db$`)
 
-// backupBeforeMigration copies the database to dir/before-migration-NNN.db,
-// NNN being the first migration it is about to get. A copy of that name is
-// replaced: after a rollback it holds a state older than the one to keep.
+// backupBeforeMigration names the copy after the first migration the database
+// is about to get. A copy of that name is replaced: after a rollback it holds a
+// state older than the one to keep.
 func backupBeforeMigration(ctx context.Context, conn *sql.Conn, dir string, applied int) error {
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return err
@@ -258,9 +259,8 @@ func backupBeforeMigration(ctx context.Context, conn *sql.Conn, dir string, appl
 	return nil
 }
 
-// RemoveMigrationBackups deletes the copies BackupBeforeMigrating wrote into
-// dir before the given time, and nothing else. Erased data is in them, so they
-// must not outlive the nightly backups.
+// RemoveMigrationBackups touches nothing but the copies BackupBeforeMigrating
+// wrote. Erased data is in them, so they must not outlive the nightly backups.
 func RemoveMigrationBackups(dir string, before time.Time) (int, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
