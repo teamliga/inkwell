@@ -92,7 +92,7 @@ func (a *API) decks(w http.ResponseWriter, r *http.Request) error {
 }
 
 // decklistsStatus is the original's switch for showing decklists. Seasons get
-// their own setting with the content tables (007); until then they are public.
+// their own setting with the content tables; until then they are public.
 func (a *API) decklistsStatus(w http.ResponseWriter, r *http.Request) error {
 	writeJSON(w, struct {
 		Enabled bool `json:"enabled"`

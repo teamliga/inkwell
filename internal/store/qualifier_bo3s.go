@@ -18,7 +18,7 @@ import (
 )
 
 // Admin capture of a dach2027 qualifier pairing's individual Bo3s, the
-// recorder DachQualifierBo3Source waits for (migration 030). Provisional
+// recorder DachQualifierBo3Source waits for. Provisional
 // pending the council (season-4.md): it records what was played and fixes no
 // format, so a pairing has as many tables as the admin enters.
 
@@ -193,7 +193,7 @@ type storedQualifierRevision struct {
 	pairing, tournament int64
 	digest              string
 	// The pairing's sides the capture checked the players against; 0 in rows
-	// stored before migration 032.
+	// stored without them.
 	participantA, participantB int64
 }
 
@@ -437,9 +437,9 @@ func auditQualifierTables(tables []QualifierBo3Table) []map[string]any {
 
 // DachQualifierBo3s makes the Store the DachQualifierBo3Source of the
 // entered Bo3s: every revision of every pairing of the tournaments. Rows
-// captured since migration 032 carry capture evidence for the sides stored
-// with them, so a later roster change doesn't unrate them; earlier rows carry
-// none and are judged by t_roster as it stands. A table
+// carry capture evidence for the sides stored with them, so a later roster
+// change doesn't unrate them; rows without sides carry none and are judged by
+// t_roster as it stands. A table
 // that an earlier revision had and the current one dropped comes again at
 // the current revision as pending, so the rating forgets it. Confirmed
 // pairings without any entry fail the call with *QualifierBo3sMissingError:

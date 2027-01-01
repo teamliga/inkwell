@@ -96,6 +96,9 @@ func TestOpenRefusesPreSquashDatabases(t *testing.T) {
 		// Migrated up to the old 007: meta without the baseline.
 		"phase 1": "CREATE TABLE meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL) WITHOUT ROWID;" +
 			"INSERT INTO meta VALUES ('data_version', 9); PRAGMA user_version = 7;",
+		// Migrated by the 49 files of the first squashed schema.
+		"before 2027": "CREATE TABLE meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL) WITHOUT ROWID;" +
+			"INSERT INTO meta VALUES ('data_version', 9), ('schema_baseline', 1); PRAGMA user_version = 49;",
 	} {
 		t.Run(name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "test.db")
@@ -131,7 +134,7 @@ func TestOpenStartsFromTheBaseline(t *testing.T) {
 		}
 		got[k] = v
 	}
-	if fmt.Sprint(got) != "map[cards_synced_at:0 data_version:1 schema_baseline:1]" {
+	if fmt.Sprint(got) != "map[cards_synced_at:0 data_version:1 schema_baseline:2]" {
 		t.Fatalf("meta = %v", got)
 	}
 	var pages int

@@ -68,6 +68,7 @@ The password is `SITE_PASSWORD` in the VM's `/opt/doco-cd/secrets/inkwell-stagin
 A demo site offers these accounts for switching with one click, on the login page and in the bar at the top of every page. The bar names the account that is logged in with its team, and offers the other accounts of the test step on the open page and the account used before. The buttons send the email and password to the normal login; nothing logs in without a password. The logins are data, not code (`meta.demo_logins`), and the site offers them only if both are true: the server runs with `SEED=demo` or `SEED=season-4`, and the seed filled this very database. The seed leaves a database with seasons, teams or accounts alone, so neither the wrong setting nor a restored backup of staging is enough on its own. It isn't behind a build flag on purpose: staging would then test a different build than production runs.
 
 - **Start over:** as the demo admin on `/demo`. If the site doesn't come up: `docker compose -p inkwell-staging stop`, `sudo rm /opt/apps/inkwell/staging/inkwell.db*`, `docker compose -p inkwell-staging start`.
+- **A database from before a squash of the migrations** is refused at start (`ErrPreSquash` in the log). It held no real data, so delete it the same way; the demo league is built again at the next start.
 - **Test a migration on real data:** stop the staging stack, `sudo rsync -a --delete /opt/apps/inkwell/data/ /opt/apps/inkwell/staging/`, and start it.
 - **Remove it:** `docker compose -p inkwell-staging down`.
 

@@ -280,27 +280,3 @@ test("every new audit action has a German label", () => {
     expect(actions[a], a).toBeTruthy();
   }
 });
-
-test("audit entries about the removed raffles, addresses and streamer pay keep their German labels", () => {
-  const actions: Record<string, string> = de.admin.activity.actions;
-  for (const a of [
-    "kit.viewed",
-    "kit.shipped",
-    "team.address_save",
-    "team.address_delete",
-    "team.address_viewed",
-    "contest.create",
-    "contest.update",
-    "contest.delete",
-    "contest.entry_disqualified",
-    "contest.entry_requalified",
-    "contest.draw",
-    "contest.notify",
-    "contest.address_viewed",
-    "contest.shipped",
-    "streamer.payout",
-    "season.stream_rate",
-  ]) {
-    expect(actions[a], a).toBeTruthy();
-  }
-});

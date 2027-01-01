@@ -9,7 +9,7 @@ import (
 	"inkwell/internal/league"
 )
 
-// EloSettings is a season's ELO configuration (006).
+// EloSettings is a season's ELO configuration.
 type EloSettings struct {
 	Start            int
 	K                int

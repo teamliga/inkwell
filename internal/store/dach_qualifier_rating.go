@@ -25,7 +25,7 @@ import (
 // must meet.
 //
 // A qualifier is rated for its rating_season_id, not its season_id, which
-// names the season whose relegation it decides (migration 032).
+// names the season whose relegation it decides.
 
 var (
 	ErrInvalidQualifierBo3 = errors.New("invalid qualifier Bo3")

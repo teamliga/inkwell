@@ -288,8 +288,8 @@ func TestCapturedSidesAreBound(t *testing.T) {
 	}
 }
 
-// Rows stored before migration 032 have no sides, so no evidence: their
-// players are judged by the rosters as they stand.
+// Rows stored without sides have no evidence: their players are judged by
+// the rosters as they stand.
 func TestUncapturedRowsGetNoEvidence(t *testing.T) {
 	s := qualifierRatingStore(t)
 	ctx := context.Background()

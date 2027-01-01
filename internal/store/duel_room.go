@@ -22,7 +22,7 @@ import (
 
 var (
 	ErrNotDuel = errors.New("match is not a dach2027 duel")
-	// The dach2027 roster tables (migration 029) are missing: nobody's
+	// The dach2027 roster tables are missing: nobody's
 	// eligibility or deputy rights can be known.
 	ErrDuelRosterUnavailable = errors.New("dach2027 rosters are not set up")
 	// A published result has to be reopened (ReopenDachResult) before the

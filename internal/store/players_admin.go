@@ -317,8 +317,7 @@ const ErasedName = "Gelöschte Person"
 // and slug become placeholders, and their nickname, Discord name, photo, old
 // slugs, account links (revokeErasedPlayerLinks) and the activity log's
 // mentions of them go. Rosters, tables and decks stay, as they are the teams'
-// results. Log entries from before migration 005 carry no player and keep the
-// name. It returns the photo file, which the
+// results. Log entries without a player keep the name. It returns the photo file, which the
 // caller removes at once if no other player uses it.
 func (s *Store) ErasePlayer(ctx context.Context, id int64, by *int64) (photo *string, err error) {
 	err = s.Write(ctx, func(tx *sql.Tx) error {

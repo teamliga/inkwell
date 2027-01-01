@@ -10,9 +10,9 @@ import (
 )
 
 // Consent to publish personal data: a team's links and Discord are public
-// only once one of its managers agreed (migration 023); a streamer's photo,
+// only once one of its managers agreed; a streamer's photo,
 // bio and links once the streamer did; a player's photo once the player's own
-// consent is recorded (migration 037). Names, results, decklists and logos
+// consent is recorded. Names, results, decklists and logos
 // are public regardless.
 
 type Consent struct {

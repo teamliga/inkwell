@@ -14,7 +14,7 @@ import (
 	"inkwell/internal/auth"
 )
 
-// Roles an account can have (003_auth.sql).
+// Roles an account can have.
 var Roles = []string{"admin", "manager", "judge", "streamer"}
 
 const (

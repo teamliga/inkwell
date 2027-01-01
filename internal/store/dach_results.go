@@ -18,7 +18,7 @@ import (
 	"inkwell/internal/roster"
 )
 
-// Publishing Ligakonzept 2027 duel results (migration 026). The live room, or
+// Publishing Ligakonzept 2027 duel results. The live room, or
 // an admin correcting a result, hands over a whole confirmed revision; it is
 // validated against the match's stage and stored atomically as the match's
 // current result. Standings and ELO replay the current revisions on read, so

@@ -9,32 +9,14 @@ import (
 	"testing"
 )
 
-func TestMigration002KeepsGamesAndAllowsUnknownOnPlay(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "test.db")
-	schema, err := migrations.ReadFile("migrations/001_schema.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	db := rawDB(t, path)
-	if _, err := db.Exec(string(schema) + constraintsLeague +
-		"INSERT INTO games (match_id, table_no, game_no, a_on_play, winner, overtime, recorded_at) VALUES (10, 1, 2, 0, 'draw', 1, '2026-09-01T20:00:00Z');" +
-		"PRAGMA user_version = 1;"); err != nil {
-		t.Fatal(err)
-	}
-	db.Close()
-
-	s := open(t, path)
+func TestGamesAllowUnknownOnPlay(t *testing.T) {
+	s := open(t, filepath.Join(t.TempDir(), "test.db"))
 	defer s.Close()
-	var games string
-	err = s.db.QueryRow(`SELECT group_concat(match_id || ':' || table_no || ':' || game_no || ':' || a_on_play || ':' || winner || ':' ||
-		awarded || ':' || overtime || ':' || coalesce(recorded_at, '-'), ' ') FROM (SELECT * FROM games ORDER BY game_no)`).Scan(&games)
-	if want := "10:1:1:1:a:0:0:- 10:1:2:0:draw:0:1:2026-09-01T20:00:00Z"; err != nil || games != want {
-		t.Fatalf("games after the migration = %q (%v), want %q", games, err, want)
-	}
-
 	ctx := context.Background()
-	err = s.Write(ctx, func(tx *sql.Tx) error {
-		_, err := tx.Exec(`UPDATE matches SET published = 1 WHERE id = 10;
+	err := s.Write(ctx, func(tx *sql.Tx) error {
+		_, err := tx.Exec(constraintsLeague + `
+			INSERT INTO games (match_id, table_no, game_no, a_on_play, winner, overtime, recorded_at) VALUES (10, 1, 2, 0, 'draw', 1, '2026-09-01T20:00:00Z');
+			UPDATE matches SET published = 1 WHERE id = 10;
 			INSERT INTO pairings (match_id, table_no) VALUES (10, 2);
 			INSERT INTO games (match_id, table_no, game_no, winner) VALUES (10, 2, 1, 'b')`)
 		return err

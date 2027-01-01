@@ -25,7 +25,7 @@ type TournamentRating struct {
 	Format         string
 	Locked         bool
 	// The latest admin assignment, from the audit log; nil if the link is
-	// still the one set on creation or by migration 032.
+	// still the one set on creation.
 	Assignment *RatingAssignment
 }
 

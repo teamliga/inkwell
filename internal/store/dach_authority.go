@@ -16,7 +16,7 @@ import (
 // Operational authority over a dach2027 team (manager, roster deputy) must
 // not span two teams of one season, or one account could act for both sides
 // of a duel. A deputy grant counts only for the account an admin verified as
-// its player's own (player_accounts, migration 031).
+// its player's own (player_accounts).
 
 var (
 	ErrPlayerAccountUnverified = errors.New("account isn't verified as the player's own")
