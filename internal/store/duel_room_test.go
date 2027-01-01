@@ -571,21 +571,6 @@ func TestDuelRoomFormatIsolation(t *testing.T) {
 	}
 }
 
-func TestDuelRoomFailsClosedWithoutRosters(t *testing.T) {
-	s := duelLeague(t)
-	mustExec(t, s, "DROP TABLE team_deputies")
-	ctx := context.Background()
-	if _, err := s.DuelRoom(ctx, 10, duelEarly); !errors.Is(err, ErrDuelRosterUnavailable) {
-		t.Errorf("view: %v", err)
-	}
-	if _, err := s.DuelCommand(ctx, 10, draft.DuelCommand{Type: draft.ActOpen}, duelAdmin, duelEarly); !errors.Is(err, ErrDuelRosterUnavailable) {
-		t.Errorf("command: %v", err)
-	}
-	if n := roomEventCount(t, s, 10); n != 0 {
-		t.Errorf("%d events written", n)
-	}
-}
-
 func TestDuelOptionsExcludeErasedPlayerWithSavedDeck(t *testing.T) {
 	s := duelLeague(t)
 	mustExec(t, s, "UPDATE players SET erased_at='2026-01-01T00:00:00Z' WHERE id=1")

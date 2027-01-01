@@ -165,16 +165,3 @@ func TestOverlayFollowsASemifinalToTheCaptainsGame(t *testing.T) {
 		t.Errorf("overlay of the captains' game: %+v, lore %v", o.Duel, o.Lore)
 	}
 }
-
-func TestOverlayStaysUpWithoutTheDuelRoom(t *testing.T) {
-	f := streamedDuelAPI(t)
-	exec(t, f.a.store, "DROP TABLE team_deputies")
-	rec := post(t, f.a, "/api/overlay", `{"secret":"inkwell-demo-overlay"}`)
-	wantStatus(t, rec, http.StatusOK, "")
-	if o := decode[duelOverlayResp](t, rec.Body.Bytes()); o.Match.Format != "dach2027" || o.Duel != nil {
-		t.Errorf("overlay without a room: %s", rec.Body)
-	}
-	if got := getJSON[timerJSON](t, f.a, "/api/public/match/1/timer"); got.Tables == nil || len(*got.Tables) != 0 {
-		t.Errorf("timer without a room: %+v", got)
-	}
-}

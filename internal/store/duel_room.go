@@ -22,9 +22,6 @@ import (
 
 var (
 	ErrNotDuel = errors.New("match is not a dach2027 duel")
-	// The dach2027 roster tables are missing: nobody's
-	// eligibility or deputy rights can be known.
-	ErrDuelRosterUnavailable = errors.New("dach2027 rosters are not set up")
 	// A published result has to be reopened (ReopenDachResult) before the
 	// room is reset.
 	ErrDuelPublished = errors.New("the duel's result is published")
@@ -92,19 +89,6 @@ func (s *Store) legality(ctx context.Context, q querier, matchID int64, lists []
 	return out, nil
 }
 
-func dachRosterReady(ctx context.Context, q querier) error {
-	var n int
-	err := q.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_master WHERE type = 'table'
-		AND name IN ('roster_memberships', 'player_attestations', 'team_deputies')`).Scan(&n)
-	if err != nil {
-		return err
-	}
-	if n != 3 {
-		return ErrDuelRosterUnavailable
-	}
-	return nil
-}
-
 // duelRoom loads a duel at now: its roster with each player's eligibility
 // then, its registered decks and its events. Decks are legal only when
 // legal is given; nothing but a lineup reads it.
@@ -115,9 +99,6 @@ func duelRoom(ctx context.Context, q querier, id int64, now time.Time, legal dec
 	}
 	if r.Match.Format != draft.FormatDACH2027 {
 		return r, ErrNotDuel
-	}
-	if err := dachRosterReady(ctx, q); err != nil {
-		return r, err
 	}
 	ms, err := duelRoster(ctx, q, r.Match, now)
 	if err != nil {

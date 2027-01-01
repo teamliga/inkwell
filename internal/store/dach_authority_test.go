@@ -107,7 +107,7 @@ func TestDACHAuthorityStaysWithOneTeam(t *testing.T) {
 		t.Fatalf("deputy made the other team's manager: %v", err)
 	}
 
-	// A manager link from before these checks, which no write path makes now.
+	// A manager link that no write path makes.
 	mustExec(t, s, "INSERT INTO team_managers (team_id, account_id, added_at) VALUES (2, 4, '2027-01-01T00:00:00Z')")
 	mustExec(t, s, "INSERT INTO account_roles (account_id, role) VALUES (4, 'manager')")
 	if _, err := s.GrantDeputy(ctx, 4, 1, 4, 2, []roster.Permission{roster.PermLineup}, manager1, inMD1); !errors.Is(err, ErrStakeholderConflict) {
@@ -147,7 +147,7 @@ func TestDACHOneAccountPerPlayerDeputy(t *testing.T) {
 	ctx := context.Background()
 	manager := ptr[int64](2)
 
-	// A grant from before verification existed, for another account of player 2.
+	// A grant no write path makes, for another account of player 2.
 	mustExec(t, s, `INSERT INTO team_deputies (season_id, team_id, account_id, player_id, permissions, granted_at)
 		VALUES (4, 1, 5, 2, '["result"]', '2027-02-01T00:00:00Z')`)
 	if err := s.AuthorizeDACH(ctx, 5, 4, 1, roster.PermResult, inMD1); !errors.Is(err, roster.ErrForbidden) {

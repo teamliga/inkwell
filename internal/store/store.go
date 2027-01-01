@@ -317,7 +317,10 @@ func checkBaseline(ctx context.Context, conn *sql.Conn) error {
 	var baseline int
 	err := conn.QueryRowContext(ctx, "SELECT value FROM meta WHERE key = 'schema_baseline'").Scan(&baseline)
 	if err == nil {
-		if baseline != schemaBaseline {
+		if baseline > schemaBaseline {
+			return fmt.Errorf("database has schema baseline %d, this build only knows %d", baseline, schemaBaseline)
+		}
+		if baseline < schemaBaseline {
 			return ErrPreSquash
 		}
 		return nil

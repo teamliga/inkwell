@@ -126,7 +126,7 @@ CREATE TABLE season_teams (
     season_id          INTEGER NOT NULL REFERENCES seasons(id),
     team_id            INTEGER NOT NULL REFERENCES teams(id),
     division           INTEGER NOT NULL,
-    -- Entered only for the qualifier relegation against Div 2, not part of the division's table.
+    -- Entered only for a relegation duel, not part of the division's table.
     is_qualifier       INTEGER NOT NULL DEFAULT 0,
     edited_at          TEXT,
     roster_edited_at   TEXT,
@@ -684,8 +684,9 @@ BEGIN
     SELECT RAISE(ABORT, 'schedule_proposals.team_id does not play in match_id');
 END;
 
--- The chat of a match's two teams' managers and the admins (polled, not
--- pushed). team_id is the side the author wrote for, NULL for an admin.
+-- The chat of a match: its two teams' managers, its judge and the admins
+-- write in it. team_id is the side the author wrote for, NULL for a judge or
+-- an admin.
 -- Deleted with the match, by an admin, or by the retention job.
 CREATE TABLE match_chat (
     id         INTEGER PRIMARY KEY,
@@ -1303,7 +1304,8 @@ CREATE TABLE notifications_sent (
 -- env file: the SMTP server, the Discord webhooks and the Twitch app. A row
 -- overrides the env file's values; without one, those apply. value is JSON
 -- without secrets; secret is a JSON object of the secrets (passwords, webhook
--- URLs), sealed with INKWELL_SECRET_KEY (internal/secretbox, the key as AAD).
+-- URLs), sealed with INKWELL_SECRET_KEY (internal/secretbox, 'settings:<key>'
+-- as AAD).
 CREATE TABLE settings (
     key        TEXT PRIMARY KEY CHECK (key IN ('mail', 'discord', 'twitch')),
     value      TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(value)),

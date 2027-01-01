@@ -155,6 +155,21 @@ func leftAlone(t *testing.T, path string, before []byte) {
 	}
 }
 
+func TestOpenDoesNotCallANewerBaselineOld(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "test.db")
+	before := fileWith(t, path, "CREATE TABLE meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL) WITHOUT ROWID;"+
+		"INSERT INTO meta VALUES ('schema_baseline', 3); PRAGMA user_version = 1;")
+	s, err := Open(path)
+	if err == nil {
+		s.Close()
+		t.Fatal("opened a database of a later squash")
+	}
+	if errors.Is(err, ErrPreSquash) {
+		t.Errorf("error = %v: it tells the operator to delete a newer database", err)
+	}
+	leftAlone(t, path, before)
+}
+
 func TestOpenRefusesWhatNoMigrationMade(t *testing.T) {
 	for name, c := range map[string]struct {
 		setup string

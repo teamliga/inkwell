@@ -20,12 +20,8 @@ import (
 // lists before publication. Decks of a duel are read nowhere else until its
 // result is published (store.PublicDecks).
 
-var (
-	errNotDuelRoom = &Error{Status: http.StatusConflict, Code: "legacy_room",
-		Message: "Dieses Spiel wird nach dem alten Regelwerk gespielt und hat den alten Raum."}
-	errDuelUnavailable = &Error{Status: http.StatusServiceUnavailable, Code: "duel_unavailable",
-		Message: "Die Kader für das Format 2027 sind noch nicht eingerichtet. Der Raum öffnet, sobald sie es sind."}
-)
+var errNotDuelRoom = &Error{Status: http.StatusConflict, Code: "legacy_room",
+	Message: "Dieses Spiel wird nach dem alten Regelwerk gespielt und hat den alten Raum."}
 
 func (a *API) routeDuel() {
 	a.mux.Handle("GET /api/duel/{id}", handlerFunc(a.duelGet))
@@ -353,8 +349,6 @@ func duelError(err error) error {
 		return errRoomNotFound
 	case errors.Is(err, store.ErrNotDuel):
 		return errNotDuelRoom
-	case errors.Is(err, store.ErrDuelRosterUnavailable):
-		return errDuelUnavailable
 	case errors.Is(err, store.ErrDuelPublished):
 		return Conflict("Das Ergebnis ist veröffentlicht. Öffne es erst wieder, dann kann der Raum zurückgesetzt werden.")
 	case errors.Is(err, store.ErrDachCorrected):
