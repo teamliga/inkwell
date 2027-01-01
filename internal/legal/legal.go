@@ -25,6 +25,8 @@ type Site struct {
 	Mail, Discord, Twitch bool
 	// Whether an encrypted copy of the backups goes to another place.
 	Offsite bool
+	// Whether the Set Champs area is open.
+	SetChamps bool
 }
 
 type facts struct {
@@ -35,7 +37,7 @@ type facts struct {
 	ContactHandledDays, ContactKeepYears int
 	RegistrationDays                     int
 	RecruitHandledDays, RecruitOpenDays  int
-	JudgeTestDays                        int
+	JudgeTestDays, JudgeTestExpiredDays  int
 	ContestEntryDays, ContestWinnerDays  int
 	Backups                              int
 	ErasedPlayer                         string
@@ -59,7 +61,7 @@ func Draft(slug string, site Site) (body string, ok bool, err error) {
 		ContactHandledDays: store.ContactHandledDays, ContactKeepYears: store.ContactKeepYears,
 		RegistrationDays:   store.RegistrationKeepDays,
 		RecruitHandledDays: store.RecruitHandledDays, RecruitOpenDays: store.RecruitOpenDays,
-		JudgeTestDays:    store.JudgeTestKeepDays,
+		JudgeTestDays: store.JudgeTestKeepDays, JudgeTestExpiredDays: store.JudgeTestExpiredDays,
 		ContestEntryDays: store.ContestEntryDays, ContestWinnerDays: store.ContestWinnerDays,
 		Backups:      jobs.BackupsKept,
 		ErasedPlayer: store.ErasedName,
