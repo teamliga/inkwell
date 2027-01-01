@@ -1,7 +1,7 @@
 # The league's staging stack, and the only file that knows our hosts and paths.
 # Read by doco-cd on every push: https://doco.cd/latest/Deploy-Settings/
-# Production has no block until its own server is ready (docs/deployment.md), so
-# a push to main deploys nothing.
+# Production is not in this file: it will run on its own server and fetch the
+# published image itself (docs/deployment.md).
 # `name` is the compose project on the host: changing it starts a second stack.
 name: inkwell-staging
 reference: staging

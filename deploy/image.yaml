@@ -1,0 +1,7 @@
+# Overlay: run the image CI publishes for main instead of building from this
+# checkout. IMAGE pins a commit, e.g. ghcr.io/teamliga/inkwell:<commit>, to
+# stay on a version or go back to one.
+services:
+  app:
+    image: ${IMAGE:-ghcr.io/teamliga/inkwell:main}
+    build: !reset null

@@ -1,0 +1,45 @@
+name: Publish
+
+# The image a server runs with deploy/image.yaml. Only main is published:
+# nothing reaches it without a pull request and green CI.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and push
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          for arch in amd64 arm64; do
+            docker build --platform "linux/$arch" \
+              --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              --tag "$image:$GITHUB_SHA-$arch" .
+            docker push "$image:$GITHUB_SHA-$arch"
+          done
+          docker buildx imagetools create --tag "$image:$GITHUB_SHA" "$image:$GITHUB_SHA-amd64" "$image:$GITHUB_SHA-arm64"
+          # A run started again later must not put an older commit back under
+          # main: servers would go back to it, and refuse a database newer than it.
+          head=$(git ls-remote --exit-code origin refs/heads/main | cut -f1)
+          if [ "$head" = "$GITHUB_SHA" ]; then
+            docker buildx imagetools create --tag "$image:main" "$image:$GITHUB_SHA"
+          else
+            echo "::notice::main has moved on, so only the commit's tag was published"
+          fi

@@ -8,6 +8,8 @@ One image, one SQLite file, no other services. `compose.yaml` runs the app and i
 | `deploy/port.yaml` | Publishes a port on the host's loopback, for a reverse proxy there or for trying it out. |
 | `deploy/pangolin.yaml` | Joins the network of a [Pangolin](https://github.com/fosrl/pangolin) proxy and sets its labels. Needs `INSTANCE`, `PUBLIC_HOST` and `DATA_PATH`. |
 | `deploy/pangolin-password.yaml` | On top of it: a shared password (`SITE_PASSWORD`) next to Pangolin's login. |
+| `deploy/image.yaml` | Runs the image published for `main` instead of building from the checkout. |
+| `deploy/systemd/` | A timer that fetches that image every night and restarts the app when it changed. |
 | `.doco-cd.yml` | The league's own staging stack. The only file with our hostnames and paths. |
 | `.env.example` | Every variable, for a plain Docker host. |
 
@@ -21,6 +23,28 @@ docker compose logs app  # the first admin's invite link
 
 Put a reverse proxy with TLS in front, which has to append the client's address to `X-Forwarded-For` (the login limits use the last entry). With another proxy than Pangolin, add an overlay next to `deploy/pangolin.yaml`. A fork deployed with doco-cd edits `.doco-cd.yml` and nothing else.
 
+## A server that updates itself
+
+Every merge into `main` publishes the image as `ghcr.io/teamliga/inkwell:main` and under the commit's hash, for amd64 and arm64 (`.github/workflows/publish.yml`). A server can follow it without GitHub knowing the server:
+
+```bash
+sudo install -d -o "$USER" /opt/inkwell
+git clone --branch main https://github.com/teamliga/inkwell.git /opt/inkwell && cd /opt/inkwell
+cp .env.example .env    # also set COMPOSE_FILE=compose.yaml:deploy/port.yaml:deploy/image.yaml
+docker compose up -d
+sudo cp deploy/systemd/inkwell-update.* /etc/systemd/system/
+sudo systemctl enable --now inkwell-update.timer
+```
+
+- **What arrives on its own:** the image, every night at 4:30 UTC, after the nightly backup. That is the application with its dependencies and base images, so a security fix merged into `main` is live the next morning without anyone logging in. The restart takes seconds but cuts off whoever is on the site, which is why it doesn't happen during the day. `sudo systemctl start inkwell-update` fetches the image right away.
+- **What doesn't:** `compose.yaml`, `deploy/` and `.env` on the server. They decide what the container may touch on the host, so they change only when somebody runs `git pull` there. Read the changes to these files before a pull.
+- **Migrations** run when the new image starts. Before they change the database, the server copies it to `backups/before-migration-NNN.db`, NNN being the first migration it is about to apply. If the copy can't be written, it doesn't migrate and doesn't start.
+- **To stay on a version or go back to one,** set `IMAGE=ghcr.io/teamliga/inkwell:<commit>` in `.env` and run `docker compose up -d`. The timer then finds nothing new. Going back across a migration also needs the database from before it ([Rollback](#rollback)).
+- **A stack that was stopped or removed by hand stays that way:** the timer only updates an app that is running or trying to start. So `docker compose stop` is enough before a restore, and `docker compose up -d` brings the updates back. The one exception is an update that was cut off after it had stopped the old container, by a reboot for instance: the next run finishes it.
+- **If an update fails:** a fetch that failed shows in `systemctl status inkwell-update`, a version that doesn't start in `docker compose ps` and `docker compose logs app`. Nothing goes back by itself, but the next published image is still fetched.
+- Images that were replaced are deleted after each update.
+- The server's own packages are not part of this: turn on the distribution's unattended upgrades.
+
 ## Our stacks
 
 The maintainer's Gitea holds a read-only mirror of the GitHub repository that never syncs by itself (interval 0). Nothing on GitHub reaches the apps VM until the maintainer presses "Synchronize Now" in the mirror's settings: Gitea then fetches the new commits and sends its webhook to [doco-cd](https://doco.cd), which builds the image on the VM. GitHub knows neither the VM nor the webhook's secret.
@@ -33,9 +57,9 @@ The maintainer's Gitea holds a read-only mirror of the GitHub repository that ne
 | Data | `/opt/apps/inkwell/data` | `/opt/apps/inkwell/staging` |
 | Secrets | `/opt/doco-cd/secrets/inkwell.env` | `/opt/doco-cd/secrets/inkwell-staging.env` |
 
-**Production** will move to its own server. Until then `.doco-cd.yml` has no block for it: the stack on the apps VM keeps running the version it got last, and merges to `main` deploy nothing. When the server is ready, give production its own block (or its own doco-cd target) again, with `SSO: "true"` until go-live.
+**Production** will move to its own server and [update itself](#a-server-that-updates-itself) from the image published for `main`, without doco-cd and with nothing about that server in this repository. Until then `.doco-cd.yml` has no block for it, and the stack on the apps VM keeps running the version it got last. A login stays in front of the new server until go-live.
 
-**To staging:** merge the feature PR into `staging`, look at what came in since the last sync, sync the mirror and check the site. The sync takes the tip of `staging`, so only organization owners can merge there. Everyone else, auto-merge included, is refused. A sync without new commits sends no webhook. **To `main`:** open a PR `staging` → `main` and merge it. One promotion can carry several features. A fix that can't wait for one takes the route under [Urgent fixes](#urgent-fixes).
+**To staging:** merge the feature PR into `staging`, look at what came in since the last sync, sync the mirror and check the site. The sync takes the tip of `staging`, so only organization owners can merge there, and Renovate, whose security fixes merge themselves ([Dependency updates](#dependency-updates)). Everyone else is refused, with auto-merge too. A sync without new commits sends no webhook. **To `main`:** open a PR `staging` → `main` and merge it. One promotion can carry several features. A fix that can't wait for one takes the route under [Urgent fixes](#urgent-fixes).
 
 **To change a setting** (hostname, login in front, data path), edit the stack's block in `.doco-cd.yml` on the branch it deploys from. A new domain is `PUBLIC_HOST` and `PUBLIC_URL`. Secrets go into the VM's env file (mode 600), never into git. Staging never shares production's.
 
@@ -73,9 +97,9 @@ A demo site offers these accounts for switching with one click, on the login pag
 
 ### Urgent fixes
 
-A security update or a serious bug may not be able to wait until everything else on `staging` is ready. Such a fix, and nothing else, goes to `main` on its own:
+A serious bug, or a security problem that Renovate has no fix for, may not be able to wait until everything else on `staging` is ready. Such a fix, and nothing else, goes to `main` on its own. (Known vulnerabilities in dependencies take this way without anyone: [Dependency updates](#dependency-updates).)
 
-1. **Into `staging` first**, through a pull request as usual, from Renovate or by hand. If it contains a migration, read the rule below before merging it.
+1. **Into `staging` first**, through a pull request as usual. If it contains a migration, read the rule below before merging it.
 2. **Then into `main`:** put the same commits on a branch from `main` and open a pull request against `main`. CI has to be green there too.
    ```bash
    git fetch origin
@@ -96,7 +120,7 @@ If it lists files, fix the problem without a migration or promote `staging` as a
 
 ### Rollback
 
-Migrations only go forward, and the server refuses a database newer than itself. Reverting a commit without a migration is enough on its own. Otherwise stop the stack, replace `inkwell.db` with a backup from before the deploy, delete `inkwell.db-wal` and `-shm`, and deploy the older commit.
+Migrations only go forward, and the server refuses a database newer than itself. Reverting a commit without a migration is enough on its own. Otherwise stop the stack, replace `inkwell.db` with `backups/before-migration-NNN.db`, the copy the server made before it applied migration NNN, delete `inkwell.db-wal` and `-shm`, and deploy the older commit; on a server that updates itself, pin `IMAGE` to it before starting, or the newer image migrates the database again. What was entered after that copy is lost. The copies are deleted after 14 days, like the nightly backups.
 
 ### Backups and restore
 
@@ -149,12 +173,38 @@ It lives at [teamliga/inkwell](https://github.com/teamliga/inkwell) since 22 Dec
 
 - The default branch is `staging`, so clones, forks, pull requests and Renovate start there.
 - **`main` and `staging`** take pull requests with green CI only, from everyone, owners included: no direct pushes, no force pushes, no deletion (ruleset "Protected branches").
-- **`staging`** can only be merged into by an organization owner, because it deploys to the maintainer's machine (ruleset "Staging: owners only"). Contributors open pull requests against it.
-- **Nothing deploys from `main`**.
-- **Dependency updates** are Renovate's job (`renovate.json`): pull requests against `staging` on Monday mornings, security fixes at any time. It can't merge them, because only organization owners can merge into `staging`. Dependabot's alerts stay on, since Renovate reads them, but its own update pull requests stay off.
+- **`staging`** can only be merged into by an organization owner, because it deploys to the maintainer's machine (ruleset "Staging: owners only"). Contributors open pull requests against it. The Renovate app is exempt from this one rule, for the pull requests that merge themselves. The other rules hold for it too: a pull request, and green CI.
+- **A merge into `main` publishes the image** that a server following it [fetches on its own](#a-server-that-updates-itself). Production will be such a server, so from then on a merge into `main` is a release. The image is a public package of the organization, so a server needs no login for it. GitHub creates a package as private: an owner makes it public once, after the first publish.
+- **Dependency updates** are Renovate's job (`renovate.json`, [below](#dependency-updates)). Dependabot's alerts stay on, since Renovate reads them, but its own update pull requests stay off.
 - **Staging deploys through a Gitea mirror** that syncs only by hand. It replaced the old repository under the same name (now `apps/inkwell-archive`, read-only) and uses the webhook of the `apps` organization. Actions are off there, or Gitea would run `.github/workflows` on its own runner.
 - No approvals are required while there is one maintainer, since nobody can approve their own pull request.
 - The organization requires two-factor login.
 - Secret scanning with push protection and private vulnerability reporting are on. Workflow runs of outside contributors need an approval.
+
+### Dependency updates
+
+Security fixes reach production without anyone merging or deploying them. What that covers and what it doesn't is below.
+
+| What | Against | Merges |
+|---|---|---|
+| A fix for a known vulnerability in a Go module, an npm package or an action | `staging` and `main`, as soon as it exists | by itself once CI is green |
+| A rebuilt `golang` or runtime image (`Dockerfile`, and the same Go image in CI) | `staging` and `main`, as soon as it exists | by itself once CI is green |
+| Every other update | `staging`, on Monday mornings, in at most four pull requests | when an owner merges it |
+
+- **The vulnerabilities** come from GitHub's Dependabot alerts and from [OSV](https://osv.dev). A fix is the lowest version without the vulnerability, not the newest one.
+- **The two images** are how fixes in Go's standard library and in the base system arrive: the server is compiled with the first and runs on the second, and no alert announces a new build of either.
+- **The Monday updates don't pile up**, however long they wait. They come as one pull request for everything, a second one for major versions, one for Playwright, whose packages and browser image have to move together, and one that refreshes the lock files. While one of them is open, Renovate adds what is new to it instead of opening another.
+- **The way to production:** the pull request against `main` merges, the image is published, and a [server that updates itself](#a-server-that-updates-itself) runs it the next morning. Nothing else reaches `main` without a promotion.
+- **Renovate merges them itself** on its next run after CI went green, not through GitHub's auto-merge. That way it leaves a branch alone that somebody else pushed to, so nobody gets a commit into `staging` by adding it to one of Renovate's branches.
+- **What checks such a change** is CI and nothing else. A fix that breaks something CI doesn't test is live the next morning. `gh pr list --state merged --author "app/renovate"` lists what came in this way; the fixes for vulnerabilities carry the label `security`.
+- **A red pull request stays open.** Then the fix needs a person: usually the code has to follow a changed dependency.
+- **The two branches get the same fix in two commits.** Git merges that without a conflict at the next promotion as long as both changed the same lines the same way. If `staging` has moved further in the meantime, say to a newer version of the same package, the promotion conflicts in `go.mod` or a lock file: merge `origin/main` into a branch from `staging`, keep the newer version, and promote from there.
+- **What it doesn't cover:**
+  - An npm package that is only in `package-lock.json`, not in `package.json`. On `staging` the weekly lock file refresh brings its fix, and `main` gets it with the next promotion.
+  - A vulnerability that only `main` still has, in a module that isn't a direct dependency. Dependabot's alerts look at `staging` alone; OSV looks at both branches but only at direct dependencies. Promoting often keeps this window small.
+  - A fix nobody has published yet, and the server's own system ([A server that updates itself](#a-server-that-updates-itself)).
+
+  GitHub notifies the owners about a new alert. One that is still open a few days later needs a person.
+- To stop this, remove `automerge` from `renovate.json`. The rule that keeps everything else away from `main` is in the same file.
 
 A coding agent that uses an owner's login can change these rules. Give it a fine-grained token of its own that has "Pull requests: write" and "Contents: write", but not "Administration".

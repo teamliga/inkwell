@@ -5,8 +5,8 @@ For coding agents of any kind, and useful for people too. [README.md](README.md)
 ## Branches and pull requests
 
 - The code lives at [github.com/teamliga/inkwell](https://github.com/teamliga/inkwell). Start every branch from its default branch `staging` and open the pull request against it.
-- `main` only takes promotions: a pull request from `staging`, merged with a merge commit. The one exception is a fix that can't wait for the next promotion. It goes into `staging` first, then on a branch from `main` into `main`, and `main` is merged back ([docs/deployment.md](docs/deployment.md#urgent-fixes)).
-- Nobody can push to `main` or `staging` directly, and nothing merges before CI is green. Only organization owners can merge into `staging`. Don't loosen these rules to get something in.
+- `main` only takes promotions: a pull request from `staging`, merged with a merge commit. The one exception is a fix that can't wait for the next promotion. It goes into `staging` first, then on a branch from `main` into `main`, and `main` is merged back ([docs/deployment.md](docs/deployment.md#urgent-fixes)). Renovate does the same on its own for security fixes, with one pull request against each branch.
+- Nobody can push to `main` or `staging` directly, and nothing merges before CI is green. Only organization owners can merge into `staging`; the one exception is Renovate, whose security fixes merge themselves into both branches ([docs/deployment.md](docs/deployment.md#dependency-updates)). Don't loosen these rules to get something in.
 - A pull request that changes only docs skips the slow CI jobs.
 
 ## Open work goes into issues
@@ -28,7 +28,7 @@ For coding agents of any kind, and useful for people too. [README.md](README.md)
 
 ## Deployment
 
-- Merging deploys nothing. The staging site updates when the maintainer syncs a Gitea mirror by hand, and production has no deployment yet ([docs/deployment.md](docs/deployment.md)).
+- Merging into `staging` deploys nothing: the staging site updates when the maintainer syncs a Gitea mirror by hand. Merging into `main` publishes the image that production will fetch on its own, so treat it as a release ([docs/deployment.md](docs/deployment.md)).
 - The mirror is read-only: never push to Gitea, and don't open pull requests there.
 
 ## Older references
