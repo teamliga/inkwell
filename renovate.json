@@ -1,9 +1,18 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:best-practices"],
+  "baseBranchPatterns": ["staging", "main"],
   "timezone": "Europe/Berlin",
   "schedule": ["before 8am on monday"],
   "prHourlyLimit": 0,
+  "automergeStrategy": "squash",
+  "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": {
+    "description": "Security fixes merge themselves on both branches once CI is green. Renovate puts these settings on top of every packageRule, so enabled must be said here for the rule that keeps main quiet not to stop them.",
+    "enabled": true,
+    "automerge": true,
+    "labels": ["security"]
+  },
   "packageRules": [
     {
       "description": "Keep Playwright packages and the CI browser image on the same release.",
@@ -19,6 +28,21 @@
       "matchUpdateTypes": ["major", "minor"],
       "groupName": "Go",
       "groupSlug": "go"
+    },
+    {
+      "description": "main gets nothing on its own but security fixes and the two images below. Everything else reaches it with a promotion from staging.",
+      "matchBaseBranches": ["main"],
+      "matchUpdateTypes": ["major", "minor", "patch", "pin", "pinDigest", "digest", "lockFileMaintenance", "lockfileUpdate", "rollback", "bump", "replacement"],
+      "enabled": false
+    },
+    {
+      "description": "A rebuilt Go or runtime image is how fixes in Go's standard library and in the base system arrive: no alert announces them. They merge themselves on both branches.",
+      "matchFileNames": ["Dockerfile"],
+      "matchDepNames": ["golang", "gcr.io/distroless/static-debian12"],
+      "matchUpdateTypes": ["digest"],
+      "enabled": true,
+      "schedule": ["at any time"],
+      "automerge": true
     }
   ],
   "customManagers": [
