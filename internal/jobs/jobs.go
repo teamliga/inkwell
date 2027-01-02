@@ -47,8 +47,8 @@ func CleanupJob(st *store.Store) Job {
 		if err != nil {
 			return "", err
 		}
-		return fmt.Sprintf("Gelöscht: %d Sitzungen, %d Links, %d Twitch-Anmeldungen, %d Caster-Links, %d Judge-Tests",
-			c.Sessions, c.Tokens, c.TwitchStates, c.CasterLinks, c.JudgeTests), nil
+		return fmt.Sprintf("Gelöscht: %d Sitzungen, %d Links, %d Caster-Links, %d Judge-Tests",
+			c.Sessions, c.Tokens, c.CasterLinks, c.JudgeTests), nil
 	}}
 }
 

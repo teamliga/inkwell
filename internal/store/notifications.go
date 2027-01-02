@@ -181,7 +181,6 @@ func (s *Store) PruneNotifications(ctx context.Context, now time.Time) (int64, e
 				WHEN kind = 'discord.news' THEN id NOT IN (SELECT id FROM news)
 				WHEN kind IN ('discord.result', 'discord.ruling', 'discord.score') THEN id NOT IN (SELECT id FROM open_matches)
 				WHEN kind = 'discord.recap' THEN id NOT IN (SELECT matchday_id FROM open_matches WHERE matchday_id IS NOT NULL)
-				WHEN kind = 'twitch.title' THEN id NOT IN (SELECT id FROM open_matches UNION SELECT id FROM matches WHERE NOT has_result)
 				ELSE 0 END)`, stamp(now.Add(-NotifyWindow)), stamp(now.Add(-ResultNewsWindow)))
 		if err != nil {
 			return err
@@ -347,51 +346,6 @@ func (s *Store) OpenSurveys(ctx context.Context, now time.Time) ([]OpenSurvey, e
 		}
 		teams.Close()
 		if err := teams.Err(); err != nil {
-			return nil, err
-		}
-	}
-	return out, nil
-}
-
-// TitleStream is a stream on a league channel about to start.
-type TitleStream struct {
-	MatchID int64
-	Channel string
-	// Whether someone set the channel's title for the match by hand already.
-	TitleSet bool
-}
-
-// StreamsStartingBetween are the streams on connected league channels whose
-// match starts in [from, to).
-func (s *Store) StreamsStartingBetween(ctx context.Context, from, to time.Time) ([]TitleStream, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT m.id, x.channel FROM streams x JOIN matches m ON m.id = x.match_id
-		JOIN twitch_channels c ON c.channel = x.channel
-		WHERE m.scheduled_at IS NOT NULL AND julianday(m.scheduled_at) >= julianday(?) AND julianday(m.scheduled_at) < julianday(?)
-		  AND NOT m.has_result
-		ORDER BY m.scheduled_at, m.id`, stamp(from), stamp(to))
-	if err != nil {
-		return nil, err
-	}
-	var out []TitleStream
-	for rows.Next() {
-		var t TitleStream
-		if err := rows.Scan(&t.MatchID, &t.Channel); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		out = append(out, t)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	for i := range out {
-		target, err := matchTarget(ctx, s.db, out[i].MatchID)
-		if err != nil {
-			return nil, err
-		}
-		if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM audit_log WHERE action = 'twitch.title' AND target = ? AND account_id IS NOT NULL)`,
-			target).Scan(&out[i].TitleSet); err != nil {
 			return nil, err
 		}
 	}

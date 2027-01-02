@@ -13,7 +13,6 @@ export const adminJobs = {
       schedule: "Verbindliche Termine",
       notify: "Benachrichtigungen",
       cards: "Kartendaten",
-      "twitch-titles": "Twitch-Titel",
       "demo-reset": "Demo zurücksetzen",
     } as Record<string, string>,
     descriptions: {
@@ -26,7 +25,6 @@ export const adminJobs = {
       schedule: "Macht Terminvorschläge verbindlich, die bis zur Frist niemand beantwortet hat.",
       notify: "Schickt Mails an Teammanager und Beiträge in den Discord der Liga, jede Meldung nur einmal.",
       cards: "Holt die Karten von Lorcast, sobald der letzte Abgleich einen Tag alt ist.",
-      "twitch-titles": "Setzt 15 Minuten vor einem Stream auf einem Ligakanal den Titel, falls ihn niemand von Hand gesetzt hat.",
       "demo-reset": "Baut die Demo-Liga dieser Testseite neu auf, mit Terminen rund um heute. Den Ausgangspunkt wählst du im Testplan.",
     } as Record<string, string>,
     nightly: "Jede Nacht um 3 Uhr",

@@ -23,7 +23,6 @@ import (
 	"inkwell/internal/secretbox"
 	"inkwell/internal/settings"
 	"inkwell/internal/store"
-	"inkwell/internal/twitch"
 )
 
 type config struct {
@@ -41,10 +40,8 @@ type config struct {
 	original string
 	// How password reset mails go out; nil is mail.Off.
 	mail mail.Sender
-	// From INKWELL_SECRET_KEY; nil turns Twitch and stored passwords and webhooks off.
+	// From INKWELL_SECRET_KEY; nil turns stored passwords and webhooks off.
 	secrets *secretbox.Box
-	// From TWITCH_CLIENT_ID/TWITCH_CLIENT_SECRET, only with secrets; nil turns Twitch off.
-	twitch *twitch.Client
 	// Invited as the first admin when the database has no accounts yet.
 	bootstrapEmail string
 	// From SEED: "demo" and "season-4" offer a demo database's logins, and
@@ -64,7 +61,7 @@ type config struct {
 	// From DISCORD_WEBHOOK_URL; nil turns the Discord posts off.
 	discord *notify.Discord
 	// The integrations stored in /admin/integrationen over the env file's
-	// mail, discord and twitch; nil in tests that don't need them.
+	// mail and discord; nil in tests that don't need them.
 	settings *settings.Settings
 	// The background jobs; nil in tests.
 	jobs *jobs.Scheduler
@@ -113,7 +110,6 @@ func main() {
 	if cfg.secrets, err = secretbox.FromKey(os.Getenv("INKWELL_SECRET_KEY")); err != nil {
 		log.Fatal(err)
 	}
-	cfg.twitch = twitchFromEnv(os.Getenv, cfg.secrets)
 	if err := os.MkdirAll(cfg.dataDir, 0o755); err != nil {
 		log.Fatal(err)
 	}
@@ -146,7 +142,7 @@ func main() {
 		log.Printf("MAIL_LOG=1: mails are written to this log, not sent, unless an admin sets up a server in /admin/integrationen")
 	}
 	if cfg.secrets == nil {
-		log.Printf("INKWELL_SECRET_KEY unset: Twitch and stored passwords and webhooks are off")
+		log.Printf("INKWELL_SECRET_KEY unset: stored passwords and webhooks are off")
 	}
 	// From here on, mails and Discord posts follow /admin/integrationen.
 	cfg.mail = settings.Mailer{Settings: cfg.settings}
@@ -216,15 +212,6 @@ func (c config) originalSource() importer.Source {
 	return importer.NewDir(c.original)
 }
 
-// twitchFromEnv needs the secret key too, which seals the channels' tokens.
-func twitchFromEnv(getenv func(string) string, secrets *secretbox.Box) *twitch.Client {
-	id, secret := getenv("TWITCH_CLIENT_ID"), getenv("TWITCH_CLIENT_SECRET")
-	if id == "" || secret == "" || secrets == nil {
-		return nil
-	}
-	return &twitch.Client{ClientID: id, ClientSecret: secret}
-}
-
 func envOr(key, fallback string) string {
 	if v := os.Getenv(key); v != "" {
 		return v
@@ -244,12 +231,6 @@ func routes(st *store.Store, cfg config, images *cards.Images) http.Handler {
 	}
 	if cfg.settings != nil {
 		a.WithSettings(cfg.settings)
-	}
-	if cfg.secrets != nil {
-		a.WithSecrets(cfg.secrets)
-	}
-	if cfg.twitch != nil {
-		a.WithTwitch(cfg.twitch)
 	}
 	switch cfg.seed {
 	case "demo":

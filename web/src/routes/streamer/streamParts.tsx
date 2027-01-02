@@ -46,7 +46,7 @@ export function ClaimDialog({ sel, match, onDone }: { sel: string; match: Stream
   const claim = useClaimStream(sel);
   const toast = useToast();
   const ownOnly = match.format === "dach2027";
-  const [channel, setChannel] = useState<Channel>(ownOnly ? "own" : "ltd1");
+  const [channel, setChannel] = useState<Channel>("own");
   const submit = () =>
     claim.mutate(
       { id: match.id, channel },

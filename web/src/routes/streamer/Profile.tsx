@@ -1,22 +1,17 @@
 import { useEffect, useState } from "react";
 import { fieldError, formError } from "../../api/client";
 import {
-  streamerTwitchConnectURL,
   useDeleteStreamerPhoto,
-  useDisconnectStreamerTwitch,
   useSaveStreamerProfile,
   useSetStreamerConsent,
   useStreamerMe,
   useUploadStreamerPhoto,
   type StreamerProfile,
 } from "../../api/streamer";
-import { ConfirmDialog } from "../../features/admin/ConfirmDialog";
 import { onSubmit } from "../../features/AuthCard";
 import { ConsentCard } from "../../features/ConsentCard";
 import { de } from "../../i18n/de";
-import { formatDateTime } from "../../lib/format";
-import { useTwitchResult } from "../../lib/useTwitchResult";
-import { Badge, Button, Card, CardBody, CardHeader, CardTitle, Dialog, DialogTrigger, Field, FormError, Query, Skeleton, useToast } from "../../ui";
+import { Badge, Button, Card, CardBody, CardHeader, CardTitle, Field, FormError, Query, Skeleton, useToast } from "../../ui";
 import { useStreamerContext } from "./context";
 import { PhotoForm, ProfileFields, profileFields, profileOf, sameProfile, trimmed, type ProfileForm as Form } from "./profileParts";
 
@@ -26,7 +21,6 @@ const t = de.streamer.profile;
 // Discord name for the league, the photo and the consent to publish them.
 export default function Profile() {
   const { sel } = useStreamerContext();
-  useTwitchResult({ ok: t.twitchOk, error: t.twitchError });
   const query = useStreamerMe(sel);
   return (
     <Query query={query} loading={<Skeleton className="h-64" />}>
@@ -36,7 +30,6 @@ export default function Profile() {
           <div className="flex flex-col gap-6">
             <StreamerConsentCard profile={profile} sel={sel} />
             <PhotoCard key={`${profile.slug}-photo`} profile={profile} sel={sel} />
-            <TwitchCard profile={profile} sel={sel} />
           </div>
         </div>
       )}
@@ -140,57 +133,6 @@ function PhotoCard({ profile, sel }: { profile: StreamerProfile; sel: string }) 
           onPending={setPicked}
           hidden={profile.consent ? undefined : t.hidden}
         />
-      </CardBody>
-    </Card>
-  );
-}
-
-function TwitchCard({ profile, sel }: { profile: StreamerProfile; sel: string }) {
-  const c = profile.twitchConnection;
-  const disconnect = useDisconnectStreamerTwitch(sel);
-  const toast = useToast();
-  const [open, setOpen] = useState(false);
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t.twitchTitle}</CardTitle>
-      </CardHeader>
-      <CardBody>
-        {!c.enabled ? (
-          <p className="text-sm text-muted">{t.twitchOff}</p>
-        ) : (
-          <div className="flex flex-col gap-3">
-            <p className="text-sm text-muted">{t.twitchIntro}</p>
-            <p className="text-sm">{c.login ? t.twitchConnected(c.login, formatDateTime(c.connectedAt ?? "") ?? "") : t.twitchNotConnected}</p>
-            <div className="flex flex-wrap justify-end gap-2">
-              {c.login && (
-                <Dialog open={open} onOpenChange={setOpen}>
-                  <DialogTrigger asChild>
-                    <Button variant="secondary">{t.twitchDisconnect}</Button>
-                  </DialogTrigger>
-                  <ConfirmDialog
-                    title={t.twitchDisconnectConfirm}
-                    description={t.twitchDisconnectHint}
-                    action={t.twitchDisconnect}
-                    pending={disconnect.isPending}
-                    error={disconnect.error?.message}
-                    onConfirm={() =>
-                      disconnect.mutate(undefined, {
-                        onSuccess: () => {
-                          setOpen(false);
-                          toast({ title: t.twitchDisconnected, tone: "success" });
-                        },
-                      })
-                    }
-                  />
-                </Dialog>
-              )}
-              <Button asChild variant={c.login ? "secondary" : "primary"}>
-                <a href={streamerTwitchConnectURL(sel)}>{c.login ? t.twitchReconnect : t.twitchConnect}</a>
-              </Button>
-            </div>
-          </div>
-        )}
       </CardBody>
     </Card>
   );

@@ -4,12 +4,10 @@ import { Link, useSearchParams } from "react-router";
 import {
   useAdminStreamers,
   useAdminStreams,
-  useAdminTwitch,
   useAssignStream,
   useCreateStreamer,
   useDeleteStreamer,
   useDeleteStreamerPhotoAdmin,
-  useDisconnectTwitch,
   useLinkStreamer,
   useSetCallDone,
   useUnlinkStreamer,
@@ -18,28 +16,19 @@ import {
   type AccountStatus,
   type AdminStream,
   type AdminStreamer,
-  type TwitchChannel,
 } from "../../api/adminStreamers";
 import { fieldError, formError } from "../../api/client";
-import { useTwitchResult } from "../../lib/useTwitchResult";
 import { useStreamerMe, type Channel, type StreamerProfile } from "../../api/streamer";
 import { AdminTable, DangerItem, RowMenu } from "../../features/admin/AdminTable";
 import { ConfirmDialog } from "../../features/admin/ConfirmDialog";
 import { DialogSwitch, useDialog } from "../../features/admin/useDialog";
 import { onSubmit } from "../../features/AuthCard";
 import { de } from "../../i18n/de";
-import { formatDateTime } from "../../lib/format";
 import {
   Badge,
   Button,
-  Card,
-  CardBody,
-  CardHeader,
-  CardTitle,
-  Dialog,
   DialogCancel,
   DialogContent,
-  DialogTrigger,
   DropdownMenuItem,
   DropdownMenuSeparator,
   EmptyState,
@@ -63,7 +52,6 @@ import { PhotoForm, ProfileFields, profileFields, profileOf, sameProfile, trimme
 import { channels } from "../streamer/streamParts";
 
 const t = de.admin.streamers;
-const tw = de.admin.twitch;
 const ts = de.admin.streams;
 const common = de.admin;
 
@@ -81,12 +69,10 @@ type Dialogs = {
 type View = "profiles" | "streams";
 
 // Streamers is /admin/streamer: the streamer profiles with their account,
-// onboarding and streams; the league's Twitch channels; and, in
-// ?ansicht=streams, the season's streams.
+// onboarding and streams, and, in ?ansicht=streams, the season's streams.
 export default function Streamers() {
   const [params, setParams] = useSearchParams();
   const view: View = params.get("ansicht") === "streams" ? "streams" : "profiles";
-  useTwitchResult(tw);
   const setView = (v: string) => {
     const next = new URLSearchParams(params);
     if (v === "streams") next.set("ansicht", v);
@@ -134,9 +120,6 @@ function Profiles() {
       <Query query={query} loading={<Skeleton className="h-64" />}>
         {(data) => (
           <>
-            <div className="lg:w-1/2">
-              <TwitchCard />
-            </div>
             <div className="flex justify-end">
               <Button onClick={() => dialog.open("create")}>
                 <Plus />
@@ -231,85 +214,6 @@ function StreamerTable({ streamers, onOpen, onCall }: { streamers: AdminStreamer
         ))}
       </tbody>
     </AdminTable>
-  );
-}
-
-function TwitchCard() {
-  const query = useAdminTwitch();
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{tw.title}</CardTitle>
-      </CardHeader>
-      <CardBody>
-        <Query query={query} loading={<Skeleton className="h-24" />}>
-          {(data) =>
-            !data.enabled ? (
-              <p className="text-sm text-muted">{tw.off}</p>
-            ) : (
-              <div className="flex flex-col gap-3">
-                <p className="text-sm text-muted">{tw.intro}</p>
-                <ul className="flex flex-col divide-y divide-border">
-                  {data.channels.map((c) => {
-                    const name = tw.channel[c.channel];
-                    return (
-                      <li key={c.channel} className="flex flex-wrap items-center gap-3 py-2">
-                        <div className="min-w-0 flex-1 basis-40">
-                          <p className="font-medium">{name}</p>
-                          <p className="text-xs break-words text-muted">
-                            {c.login ? tw.connectedAs(c.login, formatDateTime(c.connectedAt ?? "") ?? "") : tw.notConnected}
-                          </p>
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          <Button size="sm" variant={c.login ? "secondary" : "primary"} asChild>
-                            <a href={`/api/admin/twitch/connect/${c.channel}`} aria-label={tw.connectLabel(name)}>
-                              {c.login ? tw.reconnect : tw.connect}
-                            </a>
-                          </Button>
-                          {c.login && <Disconnect channel={c.channel} name={name} />}
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            )
-          }
-        </Query>
-      </CardBody>
-    </Card>
-  );
-}
-
-function Disconnect({ channel, name }: { channel: TwitchChannel["channel"]; name: string }) {
-  const disconnect = useDisconnectTwitch();
-  const toast = useToast();
-  const [open, setOpen] = useState(false);
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button size="sm" variant="ghost" aria-label={tw.disconnectLabel(name)}>
-          {tw.disconnect}
-        </Button>
-      </DialogTrigger>
-      {open && (
-        <ConfirmDialog
-          title={tw.disconnectConfirm(name)}
-          description={tw.disconnectHint}
-          action={tw.disconnect}
-          pending={disconnect.isPending}
-          error={disconnect.error?.message}
-          onConfirm={() =>
-            disconnect.mutate(channel, {
-              onSuccess: () => {
-                toast({ title: tw.disconnected, tone: "success" });
-                setOpen(false);
-              },
-            })
-          }
-        />
-      )}
-    </Dialog>
   );
 }
 

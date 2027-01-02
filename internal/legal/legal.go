@@ -30,8 +30,8 @@ func months(n int) string {
 
 // Site is what the drafts depend on besides the code.
 type Site struct {
-	SessionCookie         string
-	Mail, Discord, Twitch bool
+	SessionCookie string
+	Mail, Discord bool
 	// Whether an encrypted copy of the backups goes to another place.
 	Offsite bool
 	// Whether the Set Champs area is open.

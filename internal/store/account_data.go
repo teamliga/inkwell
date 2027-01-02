@@ -117,7 +117,6 @@ func eraseAccount(ctx context.Context, tx *sql.Tx, a *Account, by *int64, now ti
 		{"DELETE FROM account_roles WHERE account_id = ?", []any{id}},
 		{"DELETE FROM team_managers WHERE account_id = ?", []any{id}},
 		{"DELETE FROM judge_slots WHERE account_id = ?", []any{id}},
-		{"DELETE FROM twitch_oauth_states WHERE account_id = ?", []any{id}},
 		{"UPDATE matches SET judge_id = NULL WHERE judge_id = ? AND NOT has_result", []any{id}},
 		{`UPDATE player_accounts SET revoked_at = coalesce(revoked_at, max(?, verified_at)), account_id = NULL, reason = ?
 			WHERE account_id = ?`, []any{at, ErasedAccountName, id}},
@@ -205,7 +204,7 @@ func accountKeys(ctx context.Context, tx *sql.Tx, a *Account) (identityKeys, err
 }
 
 // streamerKeys are the names, links and Twitch logins the profile has or once
-// had, as far as the log knows. The league's own channels aren't among them.
+// had, as far as the log knows.
 func streamerKeys(ctx context.Context, tx *sql.Tx, id int64) (identityKeys, error) {
 	k := identityKeys{}
 	const former = `WITH RECURSIVE former(name) AS (
@@ -218,7 +217,6 @@ func streamerKeys(ctx context.Context, tx *sql.Tx, id int64) (identityKeys, erro
 			WHERE l.action = 'streamer.update' AND j.key IN ('twitch', 'youtube', 'instagram', 'twitterX', 'facebook', 'streamUrl')`,
 		former + `SELECT 'twitch.tv/' || json_extract(l.detail, '$.login') FROM audit_log l JOIN former f ON l.target = f.name
 			WHERE l.action IN ('twitch.connect', 'twitch.disconnect') AND json_extract(l.detail, '$.channel') = 'own'`,
-		"SELECT 'twitch.tv/' || login FROM streamer_twitch WHERE streamer_id = ?1",
 		"SELECT m.stream_url FROM streams x JOIN matches m ON m.id = x.match_id WHERE x.streamer_id = ?1 AND x.channel = 'own'",
 		`SELECT v.value FROM streamers s, json_each(json_array(s.slug, s.source_id, s.twitch, s.youtube, s.instagram, s.twitter_x,
 			s.facebook, s.stream_url)) v WHERE s.id = ?1`,
@@ -226,14 +224,6 @@ func streamerKeys(ctx context.Context, tx *sql.Tx, id int64) (identityKeys, erro
 		if err := k.addAll(ctx, tx, query, id); err != nil {
 			return nil, err
 		}
-	}
-	league, err := textValues(ctx, tx, "SELECT login FROM twitch_channels")
-	if err != nil {
-		return nil, err
-	}
-	for _, login := range league {
-		delete(k, identityKey(login))
-		delete(k, "twitch.tv/"+identityKey(login))
 	}
 	return k, nil
 }
@@ -286,7 +276,6 @@ func eraseStreamer(ctx context.Context, tx *sql.Tx, accountID int64, now time.Ti
 	}
 	const upcoming = "SELECT x.match_id FROM streams x JOIN matches m ON m.id = x.match_id WHERE x.streamer_id = ?1 AND NOT m.has_result"
 	for _, query := range []string{
-		"DELETE FROM streamer_twitch WHERE streamer_id = ?1",
 		"DELETE FROM streamer_slots WHERE streamer_id = ?1",
 		"DELETE FROM streamer_onboarding WHERE streamer_id = ?1",
 		"DELETE FROM caster_links WHERE match_id IN (" + upcoming + ")",
@@ -554,8 +543,8 @@ func (s *Store) ExportAccountData(ctx context.Context, id int64) (*AccountExport
 				FROM recruit_applications WHERE lower(trim(email)) = ? ORDER BY id`, []any{a.Email}},
 			exportSection{"streamer", `SELECT s.slug, s.name, s.bio, s.twitch, s.youtube, s.instagram, s.twitter_x AS twitterX, s.facebook,
 				s.stream_url AS streamUrl, s.discord, s.photo_path IS NOT NULL AS hasPhoto, s.created_at AS createdAt,
-				s.publish_consent_at AS publishConsentAt, st.login AS twitchLogin, st.connected_at AS twitchConnectedAt
-				FROM streamers s LEFT JOIN streamer_twitch st ON st.streamer_id = s.id WHERE s.account_id = ?`, []any{id}},
+				s.publish_consent_at AS publishConsentAt
+				FROM streamers s WHERE s.account_id = ?`, []any{id}},
 		)
 		if err := collectSections(ctx, tx, d.Sections, sections); err != nil {
 			return err

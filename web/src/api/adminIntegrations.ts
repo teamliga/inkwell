@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getJSON, postJSON } from "./client";
 
-// The integrations an admin sets up (/admin/integrationen): mail server,
-// Discord webhooks and the Twitch app. Secrets are write-only: the answer
+// The integrations an admin sets up (/admin/integrationen): mail server
+// and Discord webhooks. Secrets are write-only: the answer
 // only says whether one is stored.
 
 // settings: stored here; env: from the server's env file; log: mails go to
@@ -31,21 +31,11 @@ export type DiscordSettings = {
   error: string | null;
 };
 
-export type TwitchSettings = {
-  source: IntegrationSource;
-  clientId: string;
-  hasSecret: boolean;
-  redirectUrl: string;
-  updatedAt: string | null;
-  error: string | null;
-};
-
-export type Integrations = { secretKey: boolean; mail: MailSettings; discord: DiscordSettings; twitch: TwitchSettings };
+export type Integrations = { secretKey: boolean; mail: MailSettings; discord: DiscordSettings };
 
 // A secret: undefined keeps the stored one, "" removes it.
 export type MailInput = { host: string; port: string; user: string; from: string; password?: string };
 export type DiscordInput = { hooks: Partial<Record<DiscordPurpose, string>> };
-export type TwitchInput = { clientId: string; clientSecret?: string };
 
 const key = ["admin", "integrations"] as const;
 const base = "/api/admin/integrations";
@@ -58,26 +48,18 @@ function useSave<T>(path: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (body: T) => postJSON<Integrations>(base + path, body),
-    onSuccess: (data) => {
-      client.setQueryData(key, data);
-      // The Twitch app turns the connect buttons on or off.
-      client.invalidateQueries({ queryKey: ["admin", "twitch"] });
-    },
+    onSuccess: (data) => client.setQueryData(key, data),
   });
 }
 
 export const useSaveMail = () => useSave<MailInput>("/mail");
 export const useSaveDiscord = () => useSave<DiscordInput>("/discord");
-export const useSaveTwitch = () => useSave<TwitchInput>("/twitch");
 
 export function useResetSetting() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (name: "mail" | "discord" | "twitch") => postJSON<Integrations>(`${base}/${name}/reset`, {}),
-    onSuccess: (data) => {
-      client.setQueryData(key, data);
-      client.invalidateQueries({ queryKey: ["admin", "twitch"] });
-    },
+    mutationFn: (name: "mail" | "discord") => postJSON<Integrations>(`${base}/${name}/reset`, {}),
+    onSuccess: (data) => client.setQueryData(key, data),
   });
 }
 

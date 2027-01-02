@@ -15,7 +15,6 @@ function fakeIntegrations(secretKey = true) {
     secretKey,
     mail: { source: "log", host: "", port: "", user: "", from: "", hasPassword: false, updatedAt: null, error: null },
     discord: { source: "off", hooks: { default: false, results: false, news: false, streams: false, judges: false }, env: false, updatedAt: null, error: null },
-    twitch: { source: "off", clientId: "", hasSecret: false, redirectUrl: "https://liga.example/api/twitch/callback", updatedAt: null, error: null },
   };
   const json = (body: unknown, status = 200) => Response.json(body, { status });
   vi.stubGlobal(
@@ -97,7 +96,6 @@ test("without the secret key the page says why secrets can't be stored", async (
   fakeIntegrations(false);
   renderWithProviders(<App />, { route: "/admin/integrationen" });
   expect(await screen.findByRole("note")).toHaveTextContent("INKWELL_SECRET_KEY");
-  const twitch = within(screen.getByRole("heading", { name: "Twitch" }).closest("section")!);
-  expect(twitch.getByLabelText("Client-ID")).toBeDisabled();
-  expect(twitch.getByText("https://liga.example/api/twitch/callback")).toBeInTheDocument();
+  const discord = within(screen.getByRole("heading", { name: "Discord" }).closest("section")!);
+  expect(discord.getByLabelText("News")).toBeDisabled();
 });

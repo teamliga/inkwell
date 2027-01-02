@@ -146,7 +146,6 @@ func (s *Store) ReplaceDemo(ctx context.Context, build func(context.Context, *St
 	const account = "(SELECT n.id FROM accounts n JOIN live.accounts o ON o.email = n.email WHERE o.id = l.%s)"
 	if err := attach(
 		"INSERT INTO settings SELECT key, value, secret, updated_at, NULL FROM live.settings",
-		"INSERT INTO twitch_channels SELECT channel, broadcaster_id, login, tokens, expires_at, connected_at, NULL FROM live.twitch_channels",
 		"DELETE FROM job_runs",
 		"INSERT INTO job_runs SELECT id, job, started_at, finished_at, status, error, detail, "+fmt.Sprintf(account, "triggered_by")+" FROM live.job_runs l",
 		`INSERT INTO sessions SELECT l.token_hash, n.id, l.created_at, l.last_seen_at, l.expires_at

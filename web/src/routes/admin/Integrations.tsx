@@ -1,20 +1,17 @@
 import { RotateCcw, Send } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { Link } from "react-router";
 import {
   discordPurposes,
   useIntegrations,
   useResetSetting,
   useSaveDiscord,
   useSaveMail,
-  useSaveTwitch,
   useTestDiscord,
   useTestMail,
   type DiscordPurpose,
   type DiscordSettings,
   type IntegrationSource,
   type MailSettings,
-  type TwitchSettings,
 } from "../../api/adminIntegrations";
 import { fieldError, formError } from "../../api/client";
 import { ConfirmDialog } from "../../features/admin/ConfirmDialog";
@@ -28,11 +25,10 @@ const t = de.admin.integrations;
 
 const sourceTone: Record<IntegrationSource, BadgeTone> = { settings: "success", env: "accent", log: "neutral", off: "neutral" };
 
-type Key = "mail" | "discord" | "twitch";
+type Key = "mail" | "discord";
 
-// Integrations is /admin/integrationen: the mail server, the Discord
-// webhooks and the Twitch app, stored by the league instead of in the
-// server's env file.
+// Integrations is /admin/integrationen: the mail server and the
+// Discord webhooks, stored by the league instead of in the server's env file.
 export default function Integrations() {
   const query = useIntegrations();
   return (
@@ -48,7 +44,6 @@ export default function Integrations() {
             )}
             <MailPanel key={`mail-${data.mail.updatedAt ?? data.mail.source}`} mail={data.mail} />
             <DiscordPanel key={`discord-${data.discord.updatedAt ?? data.discord.source}`} discord={data.discord} canStore={data.secretKey} />
-            <TwitchPanel key={`twitch-${data.twitch.updatedAt ?? data.twitch.source}`} twitch={data.twitch} canStore={data.secretKey} />
           </>
         )}
       </Query>
@@ -279,60 +274,3 @@ function HookRow(props: {
     </div>
   );
 }
-
-function TwitchPanel({ twitch, canStore }: { twitch: TwitchSettings; canStore: boolean }) {
-  const save = useSaveTwitch();
-  const toast = useToast();
-  const stored = twitch.source === "settings";
-  const [clientId, setClientId] = useState(stored ? twitch.clientId : "");
-  const [secret, setSecret] = useState("");
-  const err = save.error;
-  const submit = () =>
-    save.mutate({ clientId, ...(secret !== "" ? { clientSecret: secret } : {}) }, { onSuccess: () => toast({ title: t.saved, tone: "success" }) });
-  return (
-    <Section title={t.twitch.title}>
-      <Status source={twitch.source} updatedAt={twitch.updatedAt} error={twitch.error} />
-      <p className="text-sm text-muted">{t.twitch.intro}</p>
-      <div className="text-sm">
-        <p className="font-medium">{t.twitch.redirect}</p>
-        <code className="break-all text-muted">{twitch.redirectUrl}</code>
-      </div>
-      <form className="flex flex-col gap-3" onSubmit={onSubmit(submit)}>
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
-          <Field
-            label={t.twitch.clientId}
-            required
-            maxLength={100}
-            autoComplete="off"
-            disabled={!canStore}
-            value={clientId}
-            error={fieldError(err, "clientId")}
-            onChange={(e) => setClientId(e.target.value)}
-          />
-          <Field
-            label={t.twitch.clientSecret}
-            type="password"
-            autoComplete="new-password"
-            maxLength={200}
-            disabled={!canStore}
-            value={secret}
-            hint={secretHint(stored && twitch.hasSecret)}
-            error={fieldError(err, "clientSecret")}
-            onChange={(e) => setSecret(e.target.value)}
-          />
-        </div>
-        <FormError>{formError(err, ["clientId", "clientSecret"])}</FormError>
-        <p className="text-sm text-muted">
-          <Link to="/admin/streamer">{t.twitch.channels}</Link>
-        </p>
-        <div className="flex flex-wrap justify-end gap-2">
-          {stored && <Reset name="twitch" label={t.twitch.title} />}
-          <Button type="submit" disabled={!canStore || save.isPending} aria-busy={save.isPending || undefined}>
-            {t.save}
-          </Button>
-        </div>
-      </form>
-    </Section>
-  );
-}
-

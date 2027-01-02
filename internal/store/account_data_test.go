@@ -81,10 +81,8 @@ func TestEraseStreamer(t *testing.T) {
 	}
 	mustExec(t, s, `
 		UPDATE streamers SET discord = 'demo#1', stream_url = 'https://demo.example/live', photo_path = 'uploads/streamers/x.png', source_id = 'streamer:1' WHERE id = 1;
-		INSERT INTO streamer_twitch (streamer_id, broadcaster_id, login, tokens, expires_at, connected_at) VALUES (1, '9', 'demologin', x'01', '2027-01-01T00:00:00Z', '2026-12-01T00:00:00Z');
 		UPDATE streams SET channel = 'own', co_streamer = 'demo-streamer' WHERE match_id = 122;
 		UPDATE matches SET vod_url = 'https://www.twitch.tv/videos/1' WHERE id = 122;
-		INSERT INTO twitch_channels (channel, broadcaster_id, login, tokens, expires_at, connected_at) VALUES ('ltd2', '8', 'ligakanal', x'01', '2027-01-01T00:00:00Z', '2026-12-01T00:00:00Z');
 		UPDATE matches SET stream_url = 'https://twitch.tv/Frueher/' WHERE id = 121;
 		UPDATE matches SET stream_url = 'https://www.twitch.tv/ligakanal' WHERE id = 120;
 		INSERT INTO streamers (id, slug, name, created_at) VALUES (99, 'andere', 'Andere', '2026-11-08T14:00:00Z');
@@ -126,7 +124,6 @@ func TestEraseStreamer(t *testing.T) {
 		"SELECT count(*) FROM streams WHERE match_id = 121 AND co_streamer IS NULL":                                     1,
 		"SELECT count(*) FROM streams WHERE match_id = 120 AND co_streamer = 'Echo'":                                    1,
 		"SELECT count(*) FROM streamers WHERE id = 1 AND (erased_keys LIKE '%demo%' OR erased_keys LIKE '%name%')":      0,
-		"SELECT count(*) FROM streamer_twitch":                                                                          0,
 		"SELECT count(*) FROM streamer_slots WHERE streamer_id = 1":                                                     0,
 		"SELECT count(*) FROM streams WHERE streamer_id = 1 AND match_id = 122 AND co_streamer IS NULL":                 1,
 		"SELECT count(*) FROM streams x JOIN matches m ON m.id = x.match_id WHERE x.streamer_id = 1 AND NOT has_result": 0,

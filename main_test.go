@@ -13,32 +13,8 @@ import (
 	"time"
 
 	"inkwell/internal/auth"
-	"inkwell/internal/secretbox"
 	"inkwell/internal/store"
 )
-
-func TestTwitchNeedsAllThreeSettings(t *testing.T) {
-	box, err := secretbox.FromKey(strings.Repeat("ab", 32))
-	if err != nil {
-		t.Fatal(err)
-	}
-	env := func(id, secret string) func(string) string {
-		return func(k string) string {
-			return map[string]string{"TWITCH_CLIENT_ID": id, "TWITCH_CLIENT_SECRET": secret}[k]
-		}
-	}
-	if c := twitchFromEnv(env("cid", "sec"), box); c == nil || c.ClientID != "cid" || c.ClientSecret != "sec" {
-		t.Fatalf("all set: %+v", c)
-	}
-	for _, c := range []struct {
-		id, secret string
-		box        *secretbox.Box
-	}{{"", "sec", box}, {"cid", "", box}, {"cid", "sec", nil}} {
-		if got := twitchFromEnv(env(c.id, c.secret), c.box); got != nil {
-			t.Errorf("%+v: Twitch on", c)
-		}
-	}
-}
 
 const testIndex = `<!doctype html>
 <html lang="de">

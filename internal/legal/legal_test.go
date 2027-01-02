@@ -10,7 +10,7 @@ import (
 )
 
 func TestDraft(t *testing.T) {
-	all := Site{SessionCookie: "__Host-inkwell_session", Mail: true, Discord: true, Twitch: true}
+	all := Site{SessionCookie: "__Host-inkwell_session", Mail: true, Discord: true}
 	for _, slug := range []string{"impressum", "datenschutz"} {
 		body, ok, err := Draft(slug, all)
 		if err != nil || !ok || len(Placeholders(body)) == 0 {
@@ -26,9 +26,9 @@ func TestDraft(t *testing.T) {
 }
 
 func TestDraftNamesOnlyWhatIsOn(t *testing.T) {
-	on, _, _ := Draft("datenschutz", Site{SessionCookie: "x", Mail: true, Discord: true, Twitch: true, Offsite: true, SetChamps: true})
+	on, _, _ := Draft("datenschutz", Site{SessionCookie: "x", Mail: true, Discord: true, Offsite: true, SetChamps: true})
 	off, _, _ := Draft("datenschutz", Site{SessionCookie: "x"})
-	for _, s := range []string{"**Discord:**", "**Twitch:**", "Mailanbieter", "verschlüsselte Kopie der Datenbank", "Set Champs"} {
+	for _, s := range []string{"**Discord:**", "Mailanbieter", "verschlüsselte Kopie der Datenbank", "Set Champs"} {
 		if !strings.Contains(on, s) {
 			t.Errorf("%s is missing though it is on", s)
 		}

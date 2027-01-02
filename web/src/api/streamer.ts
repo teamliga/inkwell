@@ -27,9 +27,6 @@ export type StreamerProfile = StreamerLinks & {
   canConsent: boolean;
   onboarding: OnboardingStep[];
   overlay: { hasSecret: boolean };
-  // The streamer's own Twitch channel for the stream buttons; enabled while
-  // the league has a Twitch app.
-  twitchConnection: { enabled: boolean; login: string | null; connectedAt: string | null };
 };
 
 export type ProfileSettings = StreamerLinks & { name: string; bio: string; discord: string; public: boolean };
@@ -66,7 +63,6 @@ export type StreamMatch = {
   active: boolean;
   canRelease: boolean;
   stats: StreamStats | null;
-  twitch: { connected: boolean };
 };
 
 export type StreamMatches = { mine: StreamMatch[]; open: StreamMatch[] };
@@ -78,8 +74,6 @@ export type LoreTable = { table: number; a: number; b: number };
 export type CasterLink = { id: number; label: string; createdAt: string; expiresAt: string };
 
 export type CreatedCasterLink = { link: CasterLink; url: string };
-
-export type CommercialLength = 30 | 60 | 90 | 120 | 150 | 180;
 
 const query = (sel: string) => (sel ? `?streamer=${encodeURIComponent(sel)}` : "");
 
@@ -102,11 +96,6 @@ function useProfileMutation<V>(sel: string, fn: (vars: V, q: string) => Promise<
     },
   });
 }
-
-// The connect is a redirect to Twitch and back to /streamer/profil.
-export const streamerTwitchConnectURL = (sel: string) => `/api/streamer/twitch/connect${query(sel)}`;
-
-export const useDisconnectStreamerTwitch = (sel: string) => useProfileMutation(sel, (_: void, q) => postJSON<StreamerProfile>(`/api/streamer/twitch/disconnect${q}`, {}));
 
 export const useSaveStreamerProfile = (sel: string) => useProfileMutation(sel, (v: ProfileSettings, q) => postJSON<StreamerProfile>(`/api/streamer/profile${q}`, v));
 
@@ -215,18 +204,4 @@ export function useDeleteCasterLink(sel: string, id: number) {
     mutationFn: (linkId: number) => postJSON<CasterLink[]>(`/api/streamer/matches/${id}/caster-links/${linkId}/delete${query(sel)}`, {}),
     onSuccess: (body) => client.setQueryData(castersKey(sel, id), body),
   });
-}
-
-export function useTwitchTitle(sel: string, id: number) {
-  return useMutation({ mutationFn: (v: { title?: string }) => postJSON<{ title: string }>(`/api/streamer/matches/${id}/twitch/title${query(sel)}`, v) });
-}
-
-export function useTwitchCommercial(sel: string, id: number) {
-  return useMutation({
-    mutationFn: (length: CommercialLength) => postJSON<{ retryAfter: number }>(`/api/streamer/matches/${id}/twitch/commercial${query(sel)}`, { length }),
-  });
-}
-
-export function useTwitchRaid(sel: string, id: number) {
-  return useMutation({ mutationFn: (to: string) => postJSON<Record<string, never>>(`/api/streamer/matches/${id}/twitch/raid${query(sel)}`, { to }) });
 }

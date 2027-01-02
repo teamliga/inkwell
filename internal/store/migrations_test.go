@@ -85,6 +85,49 @@ func TestMigrateAppliesLaterFilesInOrderAndOnce(t *testing.T) {
 	}
 }
 
+func TestDroppingTwitchKeepsTheStreamLinks(t *testing.T) {
+	files := fstest.MapFS{}
+	for _, name := range []string{"001_schema.sql", "002_prune_published_rulings.sql", "003_drop_twitch_connection.sql"} {
+		body, err := migrations.ReadFile("migrations/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files["migrations/"+name] = &fstest.MapFile{Data: body}
+	}
+	path := migratedTo(t, files, 2, `
+		INSERT INTO seasons (id, name) VALUES (1, 'S');
+		INSERT INTO teams (id, slug, name) VALUES (1, 'a', 'A'), (2, 'b', 'B');
+		INSERT INTO season_teams (season_id, team_id, division) VALUES (1, 1, 1), (1, 2, 1);
+		INSERT INTO streamers (id, slug, name, created_at) VALUES (1, 'x', 'X', '2026-11-08T14:00:00Z');
+		INSERT INTO matches (id, season_id, stage, team_a, team_b, has_result, stream_url) VALUES
+			(1, 1, 'third', 1, 2, 1, NULL), (2, 1, 'third', 1, 2, 1, 'https://example.org/live'), (3, 1, 'third', 1, 2, 1, NULL), (4, 1, 'third', 1, 2, 1, NULL), (5, 1, 'third', 1, 2, 0, NULL);
+		INSERT INTO streams (match_id, streamer_id, channel, claimed_at) VALUES
+			(1, 1, 'ltd1', '2026-11-08T14:00:00Z'), (2, 1, 'ltd1', '2026-11-08T14:00:00Z'), (3, 1, 'ltd2', '2026-11-08T14:00:00Z'), (4, 1, 'own', '2026-11-08T14:00:00Z'), (5, 1, 'ltd1', '2026-11-08T14:00:00Z');
+		INSERT INTO twitch_channels (channel, broadcaster_id, login, tokens, expires_at, connected_at) VALUES ('ltd1', '8', 'ligakanal', x'01', '2027-01-01T00:00:00Z', '2026-12-01T00:00:00Z');
+		INSERT INTO streamer_twitch (streamer_id, broadcaster_id, login, tokens, expires_at, connected_at) VALUES (1, '9', 'x', x'01', '2027-01-01T00:00:00Z', '2026-12-01T00:00:00Z');
+		INSERT INTO settings (key, updated_at) VALUES ('mail', '2026-12-01T00:00:00Z'), ('twitch', '2026-12-01T00:00:00Z');
+		INSERT INTO notifications_sent (key, channel, status, created_at, updated_at) VALUES
+			('m', 'mail', 'sent', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z'), ('t', 'twitch', 'sent', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z');
+		INSERT INTO job_runs (job, started_at, finished_at, status) VALUES
+			('cards', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z', 'ok'), ('twitch-titles', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z', 'ok')`)
+	s, err := openFrom(path, files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	for query, want := range map[string][]string{
+		"SELECT coalesce(stream_url, '') FROM matches ORDER BY id":  {"https://www.twitch.tv/ligakanal", "https://example.org/live", "", "", ""},
+		"SELECT name FROM sqlite_schema WHERE name LIKE '%twitch%'": {},
+		"SELECT key FROM settings":                                  {"mail"},
+		"SELECT key FROM notifications_sent":                        {"m"},
+		"SELECT job FROM job_runs":                                  {"cards"},
+	} {
+		if got := names(t, s.db, query); !slices.Equal(got, want) {
+			t.Errorf("%s = %q, want %q", query, got, want)
+		}
+	}
+}
+
 func TestADatabaseIsCopiedBeforeItIsMigrated(t *testing.T) {
 	files := later(t, map[string]string{
 		"002_notes.sql": "CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT)",

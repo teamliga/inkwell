@@ -12,7 +12,7 @@ import (
 // (internal/settings reads them). Secrets arrive sealed; nothing here sees
 // them in plaintext.
 
-var SettingKeys = []string{"mail", "discord", "twitch"}
+var SettingKeys = []string{"mail", "discord"}
 
 type Setting struct {
 	Value     json.RawMessage

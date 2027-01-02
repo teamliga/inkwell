@@ -38,33 +38,33 @@ var (
 const maxCasterLabel = 100
 
 // streamedMatch is the match in the path if the caller may act for its
-// stream: the account of the match's streamer, or an admin. stream is nil
-// for an admin on a match nobody streams.
-func (a *API) streamedMatch(r *http.Request) (id int64, stream *store.StreamAccess, err error) {
-	if id, err = pathID(r, "id", errMatchNotFound.Message); err != nil {
-		return 0, nil, err
+// stream: the account of the match's streamer, or an admin.
+func (a *API) streamedMatch(r *http.Request) (int64, error) {
+	id, err := pathID(r, "id", errMatchNotFound.Message)
+	if err != nil {
+		return 0, err
 	}
 	acc := accountFrom(r)
 	st, err := a.store.StreamAccess(r.Context(), id)
 	streamed := err == nil
 	switch {
 	case err != nil && !errors.Is(err, store.ErrNoStream):
-		return 0, nil, err
+		return 0, err
 	case streamed && st.StreamedBy(acc.ID):
-		return id, &st, nil
+		return id, nil
 	case !acc.HasRole("admin"):
-		return 0, nil, errNotYourStream
+		return 0, errNotYourStream
 	case streamed:
-		return id, &st, nil
+		return id, nil
 	}
 	m, err := a.store.Match(r.Context(), id)
 	if err != nil {
-		return 0, nil, err
+		return 0, err
 	}
 	if m == nil {
-		return 0, nil, errMatchNotFound
+		return 0, errMatchNotFound
 	}
-	return id, nil, nil
+	return id, nil
 }
 
 type casterLinkJSON struct {
@@ -92,7 +92,7 @@ func (a *API) writeCasterLinks(w http.ResponseWriter, r *http.Request, matchID i
 }
 
 func (a *API) casterLinks(w http.ResponseWriter, r *http.Request) error {
-	id, _, err := a.streamedMatch(r)
+	id, err := a.streamedMatch(r)
 	if err != nil {
 		return err
 	}
@@ -100,7 +100,7 @@ func (a *API) casterLinks(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (a *API) createCasterLink(w http.ResponseWriter, r *http.Request) error {
-	id, _, err := a.streamedMatch(r)
+	id, err := a.streamedMatch(r)
 	if err != nil {
 		return err
 	}
@@ -135,7 +135,7 @@ func (a *API) createCasterLink(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (a *API) deleteCasterLink(w http.ResponseWriter, r *http.Request) error {
-	id, _, err := a.streamedMatch(r)
+	id, err := a.streamedMatch(r)
 	if err != nil {
 		return err
 	}
@@ -177,7 +177,7 @@ func (a *API) casterBriefing(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (a *API) streamerBriefing(w http.ResponseWriter, r *http.Request) error {
-	id, _, err := a.streamedMatch(r)
+	id, err := a.streamedMatch(r)
 	if err != nil {
 		return err
 	}

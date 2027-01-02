@@ -1,7 +1,7 @@
 // Package settings reads the integrations an admin sets up in
-// /admin/integrationen (the SMTP server, the Discord webhooks, the Twitch
-// app) and falls back to the env file's values for what was never stored, so
-// the league configures them without a deploy. Secrets are sealed with
+// /admin/integrationen (the SMTP server and the Discord webhooks) and falls
+// back to the env file's values for what was never stored, so the
+// league configures them without a deploy. Secrets are sealed with
 // INKWELL_SECRET_KEY; without the key only settings without secrets can be
 // stored.
 package settings
@@ -62,15 +62,6 @@ var DiscordPurposes = []string{DiscordDefault, DiscordResults, DiscordNews, Disc
 // DiscordSecrets are the webhook URLs by purpose: each holds the webhook's
 // token, so all of them are secrets.
 type DiscordSecrets map[string]string
-
-// Twitch is the stored Twitch app; the client secret is a secret.
-type Twitch struct {
-	ClientID string `json:"clientId"`
-}
-
-type TwitchSecrets struct {
-	ClientSecret string `json:"clientSecret,omitempty"`
-}
 
 func aad(key string) []byte { return []byte("settings:" + key) }
 
@@ -168,13 +159,4 @@ func (s *Settings) Webhook(ctx context.Context, purpose string) *notify.Discord 
 		return notify.NewDiscord(u)
 	}
 	return notify.NewDiscord(s.EnvDiscord)
-}
-
-// TwitchApp is the stored Twitch app; ok is false when none is stored.
-func (s *Settings) TwitchApp(ctx context.Context) (id, secret string, ok bool, err error) {
-	t, sec, found, err := Load[Twitch, TwitchSecrets](ctx, s, "twitch")
-	if err != nil || !found || t.ClientID == "" || sec.ClientSecret == "" {
-		return "", "", false, err
-	}
-	return t.ClientID, sec.ClientSecret, true, nil
 }

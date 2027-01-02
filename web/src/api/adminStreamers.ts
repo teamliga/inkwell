@@ -43,13 +43,8 @@ export type AdminStreams = { streams: AdminStream[]; streamers: { id: number; sl
 
 export type StreamAssignment = { streamerId: number | null; channel: Channel | null; coStreamer: string };
 
-export type TwitchChannel = { channel: "ltd1" | "ltd2"; login: string | null; connectedAt: string | null };
-
-export type AdminTwitch = { enabled: boolean; channels: TwitchChannel[] };
-
 const listKey = ["admin", "streamers"] as const;
 const streamsKey = ["admin", "streams"] as const;
-const twitchKey = ["admin", "twitch"] as const;
 
 export function useAdminStreamers(enabled = true) {
   return useQuery({ queryKey: listKey, queryFn: ({ signal }) => getJSON<AdminStreamers>("/api/admin/streamers", signal), enabled });
@@ -97,21 +92,6 @@ export function useAssignStream() {
     onSuccess: (body) => {
       client.setQueryData(streamsKey, body);
       void client.invalidateQueries({ predicate: (q) => q.queryKey[1] !== "streams" && q.queryKey[0] !== "auth" });
-    },
-  });
-}
-
-export function useAdminTwitch() {
-  return useQuery({ queryKey: twitchKey, queryFn: ({ signal }) => getJSON<AdminTwitch>("/api/admin/twitch", signal) });
-}
-
-export function useDisconnectTwitch() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (channel: string) => postJSON<AdminTwitch>(`/api/admin/twitch/${channel}/disconnect`, {}),
-    onSuccess: (body) => {
-      client.setQueryData(twitchKey, body);
-      void client.invalidateQueries({ queryKey: ["streamer"] });
     },
   });
 }

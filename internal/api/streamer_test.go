@@ -63,9 +63,6 @@ type streamMatchResp struct {
 	Active      bool             `json:"active"`
 	CanRelease  bool             `json:"canRelease"`
 	Stats       *streamStatsResp `json:"stats"`
-	Twitch      *struct {
-		Connected bool `json:"connected"`
-	} `json:"twitch"`
 }
 
 type streamMatchesResp struct {
@@ -243,7 +240,7 @@ func TestStreamerClaim(t *testing.T) {
 	list := streamMatches(t, a, streamer)
 	mine, _ := list.find(127)
 	if mine == nil || mine.Channel == nil || *mine.Channel != "ltd1" || mine.CoStreamer == nil || !mine.Fits || !mine.Active ||
-		!mine.CanRelease || mine.Twitch == nil || mine.Twitch.Connected || mine.Matchday == nil || *mine.Matchday != "Spieltag 6" {
+		!mine.CanRelease || mine.Matchday == nil || *mine.Matchday != "Spieltag 6" {
 		t.Fatalf("demo claim 127 = %+v", mine)
 	}
 	if past, _ := list.find(122); past == nil || past.Stats == nil || past.Stats.PeakViewers != 87 || past.CanRelease || past.Active {

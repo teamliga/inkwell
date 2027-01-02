@@ -15,13 +15,13 @@ import (
 
 	"inkwell/internal/mail"
 	"inkwell/internal/settings"
+	"inkwell/internal/store"
 )
 
-// /admin/integrationen: the SMTP server, the Discord webhooks and the Twitch
-// app, set up by an admin instead of in the env file. A stored setting wins
-// over the env file's values; "reset" drops it so those apply again.
-// Passwords, webhook URLs and the client secret are write-only: the answer
-// only says whether one is stored.
+// /admin/integrationen: the SMTP server and the Discord webhooks, set up by an
+// admin instead of in the env file. A stored setting wins over the env file's
+// values; "reset" drops it so those apply again. Passwords and webhook URLs
+// are write-only: the answer only says whether one is stored.
 
 func (a *API) routeAdminIntegrations(admin func(handlerFunc) http.Handler) {
 	base := "/api/admin/integrations"
@@ -30,7 +30,6 @@ func (a *API) routeAdminIntegrations(admin func(handlerFunc) http.Handler) {
 	a.mux.Handle("POST "+base+"/mail/test", admin(a.mutation(a.testMail)))
 	a.mux.Handle("POST "+base+"/discord", admin(a.mutation(a.saveDiscordSettings)))
 	a.mux.Handle("POST "+base+"/discord/test", admin(a.mutation(a.testDiscord)))
-	a.mux.Handle("POST "+base+"/twitch", admin(a.mutation(a.saveTwitchSettings)))
 	a.mux.Handle("POST "+base+"/{key}/reset", admin(a.mutation(a.resetSettings)))
 }
 
@@ -62,21 +61,11 @@ type discordSettingsJSON struct {
 	Error     *string         `json:"error"`
 }
 
-type twitchSettingsJSON struct {
-	Source      string  `json:"source"`
-	ClientID    string  `json:"clientId"`
-	HasSecret   bool    `json:"hasSecret"`
-	RedirectURL string  `json:"redirectUrl"`
-	UpdatedAt   *string `json:"updatedAt"`
-	Error       *string `json:"error"`
-}
-
 type integrationsJSON struct {
 	// INKWELL_SECRET_KEY is set: without it no secret can be stored.
 	SecretKey bool                `json:"secretKey"`
 	Mail      mailSettingsJSON    `json:"mail"`
 	Discord   discordSettingsJSON `json:"discord"`
-	Twitch    twitchSettingsJSON  `json:"twitch"`
 }
 
 var errNoSettings = Conflict("Die Einstellungen sind auf diesem Server aus.")
@@ -105,7 +94,7 @@ func (a *API) updatedAt(ctx context.Context, key string) *string {
 
 func (a *API) integrations(ctx context.Context) integrationsJSON {
 	s := a.settings
-	out := integrationsJSON{SecretKey: a.secrets != nil}
+	out := integrationsJSON{SecretKey: s.Secrets != nil}
 
 	m, msec, found, err := settings.Load[settings.Mail, settings.MailSecrets](ctx, s, "mail")
 	out.Mail = mailSettingsJSON{Source: sourceSettings, Host: m.Host, Port: m.Port, User: m.User, From: m.From,
@@ -130,16 +119,6 @@ func (a *API) integrations(ctx context.Context) integrationsJSON {
 		out.Discord.Source = sourceOff
 		if out.Discord.Env {
 			out.Discord.Source = sourceEnv
-		}
-	}
-
-	t, tsec, found, err := settings.Load[settings.Twitch, settings.TwitchSecrets](ctx, s, "twitch")
-	out.Twitch = twitchSettingsJSON{Source: sourceSettings, ClientID: t.ClientID, HasSecret: tsec.ClientSecret != "",
-		RedirectURL: a.twitchRedirectURI(), UpdatedAt: a.updatedAt(ctx, "twitch"), Error: settingsError(err)}
-	if !found {
-		out.Twitch = twitchSettingsJSON{Source: sourceOff, RedirectURL: a.twitchRedirectURI()}
-		if a.twitch != nil {
-			out.Twitch.Source, out.Twitch.ClientID, out.Twitch.HasSecret = sourceEnv, a.twitch.ClientID, a.twitch.ClientSecret != ""
 		}
 	}
 	return out
@@ -328,49 +307,12 @@ func (a *API) testDiscord(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-func (a *API) saveTwitchSettings(w http.ResponseWriter, r *http.Request) error {
-	if a.settings == nil {
-		return errNoSettings
-	}
-	var req struct {
-		ClientID     string      `json:"clientId"`
-		ClientSecret secretField `json:"clientSecret"`
-	}
-	if err := decodeBody(r, &req); err != nil {
-		return err
-	}
-	t := settings.Twitch{ClientID: strings.TrimSpace(req.ClientID)}
-	if t.ClientID == "" || len(t.ClientID) > 100 || strings.ContainsAny(t.ClientID, " /") {
-		return BadRequest("Gib die Client-ID der Twitch-App an.").On("clientId")
-	}
-	ctx := r.Context()
-	_, sec, _, err := settings.Load[settings.Twitch, settings.TwitchSecrets](ctx, a.settings, "twitch")
-	var changed []string
-	if req.ClientSecret != nil {
-		sec, err, changed = settings.TwitchSecrets{ClientSecret: strings.TrimSpace(*req.ClientSecret)}, nil, []string{"clientSecret"}
-		if len(sec.ClientSecret) > 200 {
-			return BadRequest("Das Client-Secret ist zu lang.").On("clientSecret")
-		}
-	}
-	if err != nil {
-		return saveError(err)
-	}
-	if sec.ClientSecret == "" {
-		return BadRequest("Gib das Client-Secret der Twitch-App an.").On("clientSecret")
-	}
-	if err := settings.Save(ctx, a.settings, "twitch", t, sec, false, changed, &accountFrom(r).ID, a.now()); err != nil {
-		return saveError(err)
-	}
-	writeJSON(w, a.integrations(ctx))
-	return nil
-}
-
 func (a *API) resetSettings(w http.ResponseWriter, r *http.Request) error {
 	if a.settings == nil {
 		return errNoSettings
 	}
 	key := r.PathValue("key")
-	if !slices.Contains([]string{"mail", "discord", "twitch"}, key) {
+	if !slices.Contains(store.SettingKeys, key) {
 		return NotFound("Diese Einstellung gibt es nicht.")
 	}
 	if err := a.store.ResetSetting(r.Context(), key, &accountFrom(r).ID); err != nil {

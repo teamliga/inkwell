@@ -106,13 +106,6 @@ type streamerProfileJSON struct {
 	Overlay    struct {
 		HasSecret bool `json:"hasSecret"`
 	} `json:"overlay"`
-	// The streamer's own Twitch channel for the stream buttons: enabled
-	// while the league has a Twitch app; login once connected.
-	TwitchConnection struct {
-		Enabled     bool    `json:"enabled"`
-		Login       *string `json:"login"`
-		ConnectedAt *string `json:"connectedAt"`
-	} `json:"twitchConnection"`
 }
 
 // streamerPhotoURL is /media/streamers/{slug} with the photo's content hash
@@ -144,12 +137,6 @@ func (a *API) writeStreamerProfile(w http.ResponseWriter, r *http.Request, id in
 	}
 	out.CanConsent = ownsStreamer(r, st)
 	out.Overlay.HasSecret = st.HasOverlay
-	out.TwitchConnection.Enabled = a.twitchEnabled(r.Context())
-	if tw, err := a.store.StreamerTwitch(r.Context(), id); err == nil {
-		out.TwitchConnection.Login, out.TwitchConnection.ConnectedAt = &tw.Login, &tw.ConnectedAt
-	} else if !errors.Is(err, store.ErrNoTwitch) {
-		return err
-	}
 	for i, step := range store.StreamerSteps {
 		s := onboardingStepJSON{Step: step, Manual: slices.Contains(store.StreamerManualSteps, step)}
 		if at, ok := ticked[step]; ok && s.Manual {
