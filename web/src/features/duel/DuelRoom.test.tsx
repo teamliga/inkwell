@@ -805,6 +805,7 @@ test("a level championship duel asks for captains without saying whom the other 
       phase: "decider",
       viewer: { role: "team", side: "a", can: ["captain"] },
       captainsNamed: { a: false, b: true },
+      lineups: { a: { submitted: true, players: lineupPlayers(namesA, true) }, b: { submitted: true, players: lineupPlayers(namesB, false) } },
       tables: [1, 2, 3, 4].map((no) => table(no, { done: true, outcome: no % 2 ? "a" : "b" })),
       result: result({ matchesA: 2, matchesB: 2, gamesA: 4, gamesB: 4, winner: "", pointsA: 0, pointsB: 0 }),
     }),
@@ -815,7 +816,15 @@ test("a level championship duel asks for captains without saying whom the other 
   renderWithProviders(<DuelRoom matchId={7} />);
   const panel = await screen.findByRole("region", { name: "Kapitäns-Bo1" });
   expect(within(panel).getByText("Benannt")).toBeInTheDocument();
-  await pick(user, "Kapitän", "Ben Bär");
+  await user.click(within(panel).getByRole("combobox", { name: "Kapitän und Deck" }));
+  // Only the evening's lineup, each with the deck they played.
+  expect((await screen.findAllByRole("option")).map((o) => o.textContent)).toEqual([
+    "Anna Alt (Bernstein · Stahl)",
+    "Ben Bär (Rubin · Saphir)",
+    "Cem Cay (Amethyst · Smaragd)",
+    "Dora Dahl (Bernstein · Rubin)",
+  ]);
+  await user.click(screen.getByRole("option", { name: "Ben Bär (Rubin · Saphir)" }));
   await user.click(within(panel).getByRole("button", { name: "Kapitän benennen" }));
   await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Kapitän benennen" }));
   await waitFor(() => expect(posts(calls)).toEqual([{ type: "captain", player: 11 }]));

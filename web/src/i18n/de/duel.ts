@@ -171,10 +171,10 @@ export const duel = {
   },
   captain: {
     title: "Kapitäns-Bo1",
-    hint: "Matches und Spiele sind gleich. Jedes Team benennt einen Kapitän; erst wenn beide benannt sind, werden sie aufgedeckt.",
+    hint: "Matches und Spiele sind gleich. Jedes Team benennt verdeckt einen Kapitän aus der heutigen Aufstellung, er spielt sein Deck von heute. Erst wenn beide benannt sind, werden sie aufgedeckt.",
     named: "Benannt",
     pending: "Noch nicht benannt",
-    pick: "Kapitän",
+    pick: "Kapitän und Deck",
     name: "Kapitän benennen",
     nameFor: (team: string) => `Kapitän für ${team} benennen`,
     locked: "Nach der Benennung sind die Tische 1–4 für Teams gesperrt.",

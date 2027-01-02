@@ -655,9 +655,10 @@ func TestDuelKnockoutDecider(t *testing.T) {
 		t.Fatalf("phase %s, result %+v", s.Phase, s.Result())
 	}
 	duelIs(t, duelDo(r, mgrA, after, DuelCommand{Type: ActConfirm, Revision: s.Revision}), ErrPhase)
-	duelIs(t, duelDo(r, mgrA, after, DuelCommand{Type: ActCaptain, Player: 7}), ErrPlayer)
+	// Player 5 is eligible but wasn't in the lineup.
+	duelIs(t, duelDo(r, mgrA, after, DuelCommand{Type: ActCaptain, Player: 5}), ErrPlayer)
 	duelIs(t, duelDo(r, mgrA, after, DuelCommand{Type: ActCaptain, Player: 11}), ErrPlayer)
-	duelMust(t, r, mgrA, after, DuelCommand{Type: ActCaptain, Player: 5})
+	duelMust(t, r, mgrA, after, DuelCommand{Type: ActCaptain, Player: 2})
 	duelIs(t, duelDo(r, mgrA, after, duelGame(4, 3, SideA)), ErrDeciderOpen)
 	v := ProjectDuel(*r, duelState(t, r, after), mgrB, after)
 	for _, e := range v.Log {
@@ -665,11 +666,14 @@ func TestDuelKnockoutDecider(t *testing.T) {
 			t.Error("b sees a's captain before naming its own")
 		}
 	}
-	duelMust(t, r, mgrB, after, DuelCommand{Type: ActCaptain, Player: 16})
+	duelMust(t, r, mgrB, after, DuelCommand{Type: ActCaptain, Player: 12})
 	s = duelState(t, r, after)
 	d := s.decider()
-	if d == nil || d.PlayerA != 5 || d.PlayerB != 16 {
+	if d == nil || d.PlayerA != 2 || d.PlayerB != 12 {
 		t.Fatalf("decider %+v", d)
+	}
+	if tb := ProjectDuel(*r, s, mgrB, after).Tables[DeciderTable-1]; tb.A.Ink == nil || tb.B.List == nil || tb.A.List != nil {
+		t.Errorf("the captains play their decks of the evening: %+v", tb)
 	}
 	duelMust(t, r, mgrA, after, DuelCommand{Type: ActStart, Table: DeciderTable})
 	duelIs(t, duelDo(r, mgrA, after, DuelCommand{Type: ActTime, Table: DeciderTable}), ErrPhase)
@@ -756,11 +760,11 @@ func TestDuelSeatLogFollowsTables(t *testing.T) {
 	r = duelRoom("semi1")
 	toDuelPlaying(t, r)
 	playAll(t, r, []string{"a", "a"}, []string{"b", "b"}, []string{"a", "b", "a"}, []string{"b", "a", "b"})
-	duelMust(t, r, mgrA, after, DuelCommand{Type: ActCaptain, Player: 5})
-	duelMust(t, r, mgrB, after, DuelCommand{Type: ActCaptain, Player: 16})
+	duelMust(t, r, mgrA, after, DuelCommand{Type: ActCaptain, Player: 2})
+	duelMust(t, r, mgrB, after, DuelCommand{Type: ActCaptain, Player: 12})
 	check("decider", r, DuelTables+1)
 	r.Match.Published = false
-	if _, _, js := seats(r, viewer); strings.Contains(js, "spieler-5") || strings.Contains(js, "spieler-16") ||
+	if _, _, js := seats(r, viewer); strings.Contains(js, "spieler-2") || strings.Contains(js, "spieler-12") ||
 		strings.Contains(js, `"table":5`) {
 		t.Errorf("an unpublished match shows spectators its captains: %s", js)
 	}

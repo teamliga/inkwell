@@ -1474,9 +1474,9 @@ func (s DuelState) command(cmd DuelCommand, a DuelActor, now time.Time) (Event, 
 		return event(EvEscalationClosed, nil, by, now, closeP{cmd.Escalation, note}), nil
 	case ActCaptain:
 		return sided(EvCaptain, func(side string) (any, error) {
-			m, ok := s.members[cmd.Player]
-			// Who may captain is undecided; any eligible roster player may.
-			if !ok || m.TeamID != s.room.teamOf(side) || !m.Eligible {
+			// Who may captain is undecided; the default is a player of the
+			// evening's lineup with the deck they played.
+			if !s.inLineup(side, cmd.Player) {
 				return nil, ErrPlayer
 			}
 			if s.Captains[side] == cmd.Player {
