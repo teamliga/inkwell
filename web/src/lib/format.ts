@@ -42,6 +42,19 @@ export function formatDayRange(from: string | null, to: string | null) {
   return one && !Number.isNaN(one.getTime()) ? dayMonthYear.format(one) : null;
 }
 
+// A period by its first and last calendar day ("2026-11-02").
+export type DayRange = { from: string; to: string };
+
+const weekdayMonth = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "UTC" });
+const weekdayMonthYear = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" });
+
+// formatWeekdayRange is "Mo., 02.11. – So., 15.11.2026", with spaces that let
+// it break only after the dash.
+export function formatWeekdayRange({ from, to }: DayRange) {
+  const day = (f: Intl.DateTimeFormat, d: string) => f.format(new Date(d)).replace(/ /g, "\u00a0");
+  return `${day(weekdayMonth, from)}\u00a0– ${day(weekdayMonthYear, to)}`;
+}
+
 const berlinDay = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "Europe/Berlin" });
 
 // The German calendar day of a moment, as "YYYY-MM-DD".

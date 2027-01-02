@@ -18,13 +18,14 @@ import {
 } from "../../api/managerSchedule";
 import { ConfirmDialog } from "../../features/admin/ConfirmDialog";
 import { onSubmit } from "../../features/AuthCard";
+import { Period } from "../../features/MatchdayDates";
 import { TeamCrest } from "../../features/TeamCrest";
 import { de } from "../../i18n/de";
 import { cn } from "../../lib/cn";
-import { dayInBerlin, formatDateTime, formatDayRange, formatLongMatchDate, formatMatchDate } from "../../lib/format";
+import { dayInBerlin, formatDateTime, formatLongMatchDate, formatMatchDate, formatWeekdayRange } from "../../lib/format";
 import { Badge, Button, Dialog, Field, FormError, Query, Skeleton, useToast, type BadgeTone } from "../../ui";
 import { useManagerContext } from "./context";
-import { Panel, ProvisionalNote, slotText } from "./scheduleParts";
+import { Panel, ProvisionalNote, slotText, windowDays } from "./scheduleParts";
 
 const t = de.manager.schedule;
 
@@ -65,11 +66,7 @@ export default function ScheduleMatch() {
   );
 }
 
-function dayRange(w: MatchSchedule["window"]) {
-  if (!w) return null;
-  const to = new Date(Date.parse(w.to) - 1);
-  return formatDayRange(dayInBerlin(new Date(w.from)), dayInBerlin(to));
-}
+const periodName = (m: MatchSchedule["match"]) => (m.matchdayNo !== null ? t.matchday(m.matchdayNo) : t.window);
 
 // A Season 4 proposal superseded at or after its deadline lapsed unanswered.
 const lapsed = (data: MatchSchedule, p: Proposal) =>
@@ -77,14 +74,17 @@ const lapsed = (data: MatchSchedule, p: Proposal) =>
 
 function Summary({ data }: { data: MatchSchedule }) {
   const m = data.match;
-  const range = dayRange(data.window);
-  const makeup = dayRange(data.makeup);
   return (
     <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-border bg-surface p-4">
       <TeamCrest slug={m.opponent.slug} name={m.opponent.name} className="size-12" />
       <div className="min-w-0 flex-1">
         <h2 className="text-xl break-words">{m.label}</h2>
-        <p className="text-sm text-muted tabular-nums">{range ? t.window(range) : t.noWindow}</p>
+        {data.window ? (
+          <Period label={periodName(m)} range={windowDays(data.window)} className="mt-1 text-base" />
+        ) : (
+          <p className="text-sm text-muted">{t.noWindow}</p>
+        )}
+        {data.postponed && data.makeup && <Period label={de.matchdayDates.makeup} range={windowDays(data.makeup)} className="text-base" />}
         {data.respondBy && !data.scheduledAt && !data.awaitingRuling && (
           <p className="text-sm text-muted tabular-nums">
             {(m.agreementOnly ? t.reportDeadline : t.deadline)(formatDateTime(data.respondBy) ?? "")}
@@ -97,7 +97,7 @@ function Summary({ data }: { data: MatchSchedule }) {
       {m.agreementOnly && !m.hasResult && (
         <div className="flex w-full flex-col gap-2 border-t border-border pt-3 text-sm">
           {data.postponed ? (
-            <p className="text-warning">{makeup ? t.postponed(makeup) : t.postponedNoMakeup}</p>
+            <p className="text-warning">{data.makeup ? t.postponed : t.postponedNoMakeup}</p>
           ) : data.awaitingRuling ? (
             <p className="text-warning">{t.awaitingRuling}</p>
           ) : (
@@ -132,6 +132,7 @@ function Proposals({ slug, data }: { slug: string; data: MatchSchedule }) {
       },
     );
   const range = data.postponed && data.makeup ? data.makeup : data.window;
+  const period = range && `${range === data.makeup ? de.matchdayDates.makeup : periodName(data.match)}: ${formatWeekdayRange(windowDays(range))}`;
   const submit = () =>
     propose.mutate(startsAt, {
       onSuccess: () => {
@@ -186,7 +187,7 @@ function Proposals({ slug, data }: { slug: string; data: MatchSchedule }) {
               label={t.proposeLabel}
               type="datetime-local"
               required
-              hint={range === data.makeup ? t.proposeMakeupHint : t.proposeHint}
+              hint={period ? `${period}. ${t.proposeHint}` : t.proposeHint}
               min={range ? berlinLocal(range.from) : undefined}
               max={range ? berlinLocal(new Date(Date.parse(range.to) - 60_000).toISOString()) : undefined}
               value={startsAt}

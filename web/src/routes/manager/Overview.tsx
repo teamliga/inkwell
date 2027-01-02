@@ -5,15 +5,17 @@ import { useManagerCostShare, useManagerSurveys } from "../../api/managerSurveys
 import { useTeamSchedule, type TeamSchedule } from "../../api/managerSchedule";
 import { useManagerTeam, useSetOnboarding, type ManagerMatch, type ManagerTeam, type OnboardingStep, type OnboardingStepName } from "../../api/manager";
 import { DecisionHint } from "../../features/DecisionHint";
+import { Period } from "../../features/MatchdayDates";
 import { ResultBadge } from "../../features/ResultBadge";
 import { TeamCrest } from "../../features/TeamCrest";
 import { de } from "../../i18n/de";
 import { cn } from "../../lib/cn";
 import { useNow } from "../../lib/countdown";
-import { formatDateTime, formatMatchDate } from "../../lib/format";
+import { formatDateTime, formatMatchDate, formatWeekdayRange } from "../../lib/format";
 import { formatEuro } from "../../lib/money";
 import { Badge, Card, CardBody, CardHeader, CardTitle, Query, Skeleton, useToast } from "../../ui";
 import { useManagerContext } from "./context";
+import { windowDays } from "./scheduleParts";
 
 const t = de.manager;
 
@@ -39,7 +41,8 @@ export default function Overview() {
   );
 }
 
-type Undated = TeamSchedule["matches"][number] & { respondBy: string };
+type Scheduling = TeamSchedule["matches"][number];
+type Undated = Scheduling & { respondBy: string };
 
 // timeLeft is a span in its two largest units: "8 Stunden und 23 Minuten".
 export function timeLeft(ms: number) {
@@ -79,9 +82,11 @@ function Deadline({ slug, search }: { slug: string; search: string }) {
         <p className="font-display text-2xl leading-snug font-semibold text-danger sm:text-3xl">
           {left > 0 ? d.left(timeLeft(left), next.opponent.name) : d.passed(next.opponent.name)}
         </p>
+        {next.window && next.matchdayNo !== null && (
+          <Period label={de.manager.schedule.matchday(next.matchdayNo)} range={windowDays(next.window)} className="mt-1" />
+        )}
         <p className="mt-1 text-sm text-muted tabular-nums">
           {[
-            next.matchdayNo !== null ? de.manager.schedule.matchday(next.matchdayNo) : null,
             de.manager.schedule.respondBy(formatDateTime(next.respondBy) ?? ""),
             next.status === "awaiting_us" ? d.awaitingUs : next.status === "proposed" ? d.proposed : d.open,
           ]
@@ -268,6 +273,7 @@ function ComputedStep({ step, search, fix }: { step: OnboardingStep; search: str
 const time = (m: ManagerMatch) => (m.scheduledAt ? Date.parse(m.scheduledAt) : Number.POSITIVE_INFINITY);
 
 function Matches({ data }: { data: ManagerTeam }) {
+  const scheduling = new Map(useTeamSchedule(data.team.slug).data?.matches.map((m) => [m.id, m]));
   const upcoming = data.matches.filter((m) => !m.hasResult).sort((a, b) => time(a) - time(b));
   const results = data.matches.filter((m) => m.hasResult).sort((a, b) => time(b) - time(a));
   const aside = data.season && <span className="text-sm text-muted">{t.matches.season(data.season.name, data.division ? de.levels(data.dach2027).name(data.division) : null)}</span>;
@@ -279,7 +285,7 @@ function Matches({ data }: { data: ManagerTeam }) {
         <p className="text-sm text-muted">{t.matches.none}</p>
       ) : (
         <div className="flex flex-col gap-5">
-          {upcoming.length > 0 && <MatchList title={t.matches.upcoming} matches={upcoming} />}
+          {upcoming.length > 0 && <MatchList title={t.matches.upcoming} matches={upcoming} scheduling={scheduling} />}
           {results.length > 0 && <MatchList title={t.matches.results} matches={results} />}
         </div>
       )}
@@ -287,14 +293,14 @@ function Matches({ data }: { data: ManagerTeam }) {
   );
 }
 
-function MatchList({ title, matches }: { title: string; matches: ManagerMatch[] }) {
+function MatchList({ title, matches, scheduling }: { title: string; matches: ManagerMatch[]; scheduling?: Map<number, Scheduling> }) {
   return (
     <div className="flex flex-col gap-2">
       <h3 className="label-caps text-muted">{title}</h3>
       <ul className="flex flex-col gap-2">
         {matches.map((m) => (
           <li key={m.id} className="flex flex-col gap-1">
-            <MatchRow match={m} />
+            <MatchRow match={m} scheduling={scheduling?.get(m.id)} />
             <Crew match={m} />
           </li>
         ))}
@@ -324,15 +330,23 @@ function Crew({ match: m }: { match: ManagerMatch }) {
 
 const rowClass = "flex items-center gap-3 rounded-xl border border-border bg-surface px-3 py-2.5 text-sm text-text no-underline";
 
-function MatchRow({ match: m }: { match: ManagerMatch }) {
+// datesLeft is when an undated match can still be played: its matchday, or the
+// makeup week once it is postponed, which leaves it no deadline.
+function datesLeft(s: Scheduling) {
+  if (s.makeup) return `${de.matchdayDates.makeup} ${formatWeekdayRange(windowDays(s.makeup))}`;
+  return s.window && s.respondBy ? formatWeekdayRange(windowDays(s.window)) : null;
+}
+
+function MatchRow({ match: m, scheduling }: { match: ManagerMatch; scheduling?: Scheduling }) {
   const stage = m.stage === "regular" ? (m.matchday ? m.matchday : null) : de.admin.overview.stage[m.stage];
   const date = m.scheduledAt ? formatMatchDate(m.scheduledAt) : null;
+  const period = scheduling && !date ? datesLeft(scheduling) : null;
   const body = (
     <>
       <TeamCrest slug={m.opponent.slug} name={m.opponent.name} className="size-8" />
       <div className="min-w-0 flex-1">
         <p className="font-medium break-words">{t.matches.against(m.opponent.name)}</p>
-        <p className="text-xs text-muted tabular-nums">{[stage, date ?? de.status.noDate].filter(Boolean).join(" · ")}</p>
+        <p className="text-xs text-muted tabular-nums">{[stage, period, date ?? de.status.noDate].filter(Boolean).join(" · ")}</p>
         {m.hasResult && !m.published && (
           <Badge tone="warning" className="mt-1">
             {t.matches.unpublished}

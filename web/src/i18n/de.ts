@@ -22,6 +22,7 @@ import { levels } from "./de/levels";
 import { manager } from "./de/manager";
 import { managerDecks } from "./de/managerDecks";
 import { managerSchedule } from "./de/managerSchedule";
+import { matchdayDates } from "./de/matchdayDates";
 import { managerSurveys } from "./de/managerSurveys";
 import { adminSeasonFormat } from "./de/adminSeasonFormat";
 import { adminSurveys } from "./de/adminSurveys";
@@ -49,4 +50,4 @@ import { adminTransition } from "./de/adminTransition";
 import { adminDachRosters } from "./de/adminDachRosters";
 import { adminPlayerAccount } from "./de/adminPlayerAccount";
 
-export const de = { ...shell, ...extras, ...content, ...contact, ...consent, ...league, ...matchDach, ...teams, ...players, ...decks, ...stats, ...quali, levels, auth, oldLink, demo, room, duel, judge, streamer, streams, caster, overlay, manager: { ...manager, ...managerDecks, ...managerSchedule, ...managerSurveys, ...managerQuali }, admin: { ...admin, ...adminTeams, ...adminSchedule, ...adminResults, ...adminPlayoffs, ...adminWarnings, ...adminContent, ...adminAnalytics, ...adminSeasonFormat, ...adminSurveys, ...adminJudges, ...adminStreamers, ...adminExtras, ...adminCalendarEntries, ...adminQuali, ...adminQualiBo3s, ...adminQualiRating, ...adminJobs, ...adminIntegrations, ...adminTransition, ...adminDachRosters, playerAccount: adminPlayerAccount } };
+export const de = { ...shell, ...extras, ...content, ...contact, ...consent, ...league, ...matchDach, ...matchdayDates, ...teams, ...players, ...decks, ...stats, ...quali, levels, auth, oldLink, demo, room, duel, judge, streamer, streams, caster, overlay, manager: { ...manager, ...managerDecks, ...managerSchedule, ...managerSurveys, ...managerQuali }, admin: { ...admin, ...adminTeams, ...adminSchedule, ...adminResults, ...adminPlayoffs, ...adminWarnings, ...adminContent, ...adminAnalytics, ...adminSeasonFormat, ...adminSurveys, ...adminJudges, ...adminStreamers, ...adminExtras, ...adminCalendarEntries, ...adminQuali, ...adminQualiBo3s, ...adminQualiRating, ...adminJobs, ...adminIntegrations, ...adminTransition, ...adminDachRosters, playerAccount: adminPlayerAccount } };

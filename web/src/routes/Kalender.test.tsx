@@ -103,7 +103,7 @@ test("groups the season's matches by matchday, then the playoffs", async () => {
   stubAPI({ "/api/public/matches?season=current": response() });
   renderWithProviders(<Kalender />, { route: "/kalender" });
   const md1 = await screen.findByRole("region", { name: "Spieltag 1" });
-  expect(md1).toHaveTextContent("07.09.–20.09.2026");
+  expect(md1).toHaveTextContent("Mo., 07.09. – So., 20.09.2026");
   expect(md1).toHaveTextContent("Set 10");
   const crows = within(md1).getByRole("link", { name: "Ink Crows gegen Battle Bears" });
   expect(crows).toHaveAttribute("href", `/match/${matches[0].id}`);

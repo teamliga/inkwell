@@ -49,20 +49,21 @@ type streamStatsResp struct {
 }
 
 type streamMatchResp struct {
-	ID          int64            `json:"id"`
-	Format      string           `json:"format"`
-	Matchday    *string          `json:"matchday"`
-	Division    *int             `json:"division"`
-	ScheduledAt *string          `json:"scheduledAt"`
-	TeamA       teamRefJSON      `json:"teamA"`
-	HasResult   bool             `json:"hasResult"`
-	IsLive      bool             `json:"isLive"`
-	Fits        bool             `json:"fits"`
-	Channel     *string          `json:"channel"`
-	CoStreamer  *string          `json:"coStreamer"`
-	Active      bool             `json:"active"`
-	CanRelease  bool             `json:"canRelease"`
-	Stats       *streamStatsResp `json:"stats"`
+	ID            int64            `json:"id"`
+	Format        string           `json:"format"`
+	Matchday      *string          `json:"matchday"`
+	MatchdayDates *dayRangeJSON    `json:"matchdayDates"`
+	Division      *int             `json:"division"`
+	ScheduledAt   *string          `json:"scheduledAt"`
+	TeamA         teamRefJSON      `json:"teamA"`
+	HasResult     bool             `json:"hasResult"`
+	IsLive        bool             `json:"isLive"`
+	Fits          bool             `json:"fits"`
+	Channel       *string          `json:"channel"`
+	CoStreamer    *string          `json:"coStreamer"`
+	Active        bool             `json:"active"`
+	CanRelease    bool             `json:"canRelease"`
+	Stats         *streamStatsResp `json:"stats"`
 }
 
 type streamMatchesResp struct {
@@ -240,7 +241,7 @@ func TestStreamerClaim(t *testing.T) {
 	list := streamMatches(t, a, streamer)
 	mine, _ := list.find(127)
 	if mine == nil || mine.Channel == nil || *mine.Channel != "ltd1" || mine.CoStreamer == nil || !mine.Fits || !mine.Active ||
-		!mine.CanRelease || mine.Matchday == nil || *mine.Matchday != "Spieltag 6" {
+		!mine.CanRelease || mine.Matchday == nil || *mine.Matchday != "Spieltag 6" || mine.MatchdayDates == nil || mine.MatchdayDates.From >= mine.MatchdayDates.To {
 		t.Fatalf("demo claim 127 = %+v", mine)
 	}
 	if past, _ := list.find(122); past == nil || past.Stats == nil || past.Stats.PeakViewers != 87 || past.CanRelease || past.Active {

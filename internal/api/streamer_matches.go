@@ -45,23 +45,24 @@ func toStreamStats(st *store.StreamStats) *streamStatsJSON {
 }
 
 type streamMatchJSON struct {
-	ID          int64            `json:"id"`
-	Format      string           `json:"format,omitempty"`
-	Stage       string           `json:"stage"`
-	Matchday    *string          `json:"matchday"`
-	Division    *int             `json:"division"`
-	ScheduledAt *string          `json:"scheduledAt"`
-	TeamA       teamRefJSON      `json:"teamA"`
-	TeamB       teamRefJSON      `json:"teamB"`
-	HasResult   bool             `json:"hasResult"`
-	IsLive      bool             `json:"isLive"`
-	InReview    bool             `json:"inReview,omitempty"`
-	Fits        bool             `json:"fits"`
-	Channel     *string          `json:"channel"`
-	CoStreamer  *string          `json:"coStreamer"`
-	Active      bool             `json:"active"`
-	CanRelease  bool             `json:"canRelease"`
-	Stats       *streamStatsJSON `json:"stats"`
+	ID            int64            `json:"id"`
+	Format        string           `json:"format,omitempty"`
+	Stage         string           `json:"stage"`
+	Matchday      *string          `json:"matchday"`
+	MatchdayDates *dayRangeJSON    `json:"matchdayDates"`
+	Division      *int             `json:"division"`
+	ScheduledAt   *string          `json:"scheduledAt"`
+	TeamA         teamRefJSON      `json:"teamA"`
+	TeamB         teamRefJSON      `json:"teamB"`
+	HasResult     bool             `json:"hasResult"`
+	IsLive        bool             `json:"isLive"`
+	InReview      bool             `json:"inReview,omitempty"`
+	Fits          bool             `json:"fits"`
+	Channel       *string          `json:"channel"`
+	CoStreamer    *string          `json:"coStreamer"`
+	Active        bool             `json:"active"`
+	CanRelease    bool             `json:"canRelease"`
+	Stats         *streamStatsJSON `json:"stats"`
 }
 
 type streamMatchesJSON struct {
@@ -76,6 +77,18 @@ func streamFormat(dach bool) string {
 	return ""
 }
 
+type dayRangeJSON struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+}
+
+func toDayRange(from, to *string) *dayRangeJSON {
+	if from == nil || to == nil {
+		return nil
+	}
+	return &dayRangeJSON{*from, *to}
+}
+
 func matchdayLabel(no *int) *string {
 	if no == nil {
 		return nil
@@ -88,7 +101,7 @@ func (a *API) toStreamMatches(list []store.StreamMatch, mine bool, active int64)
 	out := make([]streamMatchJSON, len(list))
 	for i, m := range list {
 		out[i] = streamMatchJSON{
-			ID: m.ID, Format: streamFormat(m.DACH), Stage: m.Stage, Matchday: matchdayLabel(m.MatchdayNo), Division: m.Division, ScheduledAt: m.ScheduledAt,
+			ID: m.ID, Format: streamFormat(m.DACH), Stage: m.Stage, Matchday: matchdayLabel(m.MatchdayNo), MatchdayDates: toDayRange(m.MatchdayFrom, m.MatchdayTo), Division: m.Division, ScheduledAt: m.ScheduledAt,
 			TeamA: teamRefJSON{m.TeamA.Slug, m.TeamA.Name}, TeamB: teamRefJSON{m.TeamB.Slug, m.TeamB.Name},
 			HasResult: m.HasResult, IsLive: m.IsLive, InReview: m.InReview, Fits: m.Fits, Channel: m.Channel, CoStreamer: m.CoStreamer,
 			Active: mine && m.ID == active, CanRelease: mine && m.CanRelease(a.now()), Stats: toStreamStats(m.Stats),

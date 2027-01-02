@@ -49,7 +49,7 @@ type StreamMatch struct {
 }
 
 const streamMatchQuery = `
-	SELECT m.id, m.stage, md.no, (SELECT division FROM season_teams WHERE season_id = m.season_id AND team_id = m.team_a),
+	SELECT m.id, m.stage, md.no, md.date_from, md.date_to, (SELECT division FROM season_teams WHERE season_id = m.season_id AND team_id = m.team_a),
 	       m.scheduled_at, ta.id, ta.slug, ta.name, tb.id, tb.slug, tb.name, m.has_result,
 	       EXISTS (SELECT 1 FROM streamer_slots s WHERE s.streamer_id = ?1 AND s.starts_at <= m.scheduled_at AND s.ends_at > m.scheduled_at),
 	       m.competition_format IS 'dach2027', m.is_live, m.is_live AND m.in_review, x.streamer_id, x.channel, x.co_streamer, x.stats_at IS NOT NULL, coalesce(x.started_at, ''), coalesce(x.ended_at, ''),
@@ -72,7 +72,7 @@ func streamMatches(ctx context.Context, q querier, query string, args ...any) ([
 		var m StreamMatch
 		var hasStats bool
 		var st StreamStats
-		if err := rows.Scan(&m.ID, &m.Stage, &m.MatchdayNo, &m.Division, &m.ScheduledAt, &m.TeamA.ID, &m.TeamA.Slug, &m.TeamA.Name,
+		if err := rows.Scan(&m.ID, &m.Stage, &m.MatchdayNo, &m.MatchdayFrom, &m.MatchdayTo, &m.Division, &m.ScheduledAt, &m.TeamA.ID, &m.TeamA.Slug, &m.TeamA.Name,
 			&m.TeamB.ID, &m.TeamB.Slug, &m.TeamB.Name, &m.HasResult, &m.Fits, &m.DACH, &m.IsLive, &m.InReview, &m.StreamerID, &m.Channel, &m.CoStreamer,
 			&hasStats, &st.StartedAt, &st.EndedAt, &st.PeakViewers, &st.UniqueViewers, &st.UniqueChatters, &st.LiveViews,
 			&st.Followers, &st.Subs); err != nil {

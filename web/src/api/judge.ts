@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getJSON, postJSON } from "./client";
 import { storeDuel, type DuelView } from "./duel";
+import type { DayRange } from "../lib/format";
 import type { Stage } from "./matches";
 
 // The judge dashboard (/judge) and the public judge test (/judge-test#<token>).
@@ -11,6 +12,7 @@ export type JudgeMatch = {
   id: number;
   stage: Stage;
   matchday: string | null;
+  matchdayDates: DayRange | null;
   division: number | null;
   // Set for a match in Liga 1 or Liga 2 only (Season 4).
   format?: "dach2027";

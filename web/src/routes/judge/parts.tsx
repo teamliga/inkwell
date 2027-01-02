@@ -2,12 +2,12 @@ import type { ReactNode } from "react";
 import type { JudgeMatch } from "../../api/judge";
 import { TeamCrest } from "../../features/TeamCrest";
 import { de } from "../../i18n/de";
-import { formatMatchDate } from "../../lib/format";
+import { formatMatchDate, formatWeekdayRange } from "../../lib/format";
 
 const t = de.judge;
 
 // A match as the judge and streamer dashboards list it.
-export type ListedMatch = Pick<JudgeMatch, "stage" | "matchday" | "division" | "format" | "scheduledAt" | "teamA" | "teamB">;
+export type ListedMatch = Pick<JudgeMatch, "stage" | "matchday" | "division" | "format" | "scheduledAt" | "teamA" | "teamB"> & Partial<Pick<JudgeMatch, "matchdayDates">>;
 
 export const pairing = (m: Pick<JudgeMatch, "teamA" | "teamB">) => t.pairing(m.teamA.name, m.teamB.name);
 
@@ -19,7 +19,8 @@ export const startsSoon = (m: Pick<JudgeMatch, "scheduledAt">, now = Date.now())
 
 export function matchMeta(m: ListedMatch) {
   const stage = m.stage === "regular" ? m.matchday : (de.admin.overview.stage[m.stage] ?? m.stage);
-  return [stage, m.division !== null ? de.levels(m.format === "dach2027").name(m.division) : null, m.scheduledAt ? formatMatchDate(m.scheduledAt) : t.noDate].filter(Boolean).join(" · ");
+  const period = m.matchdayDates && !m.scheduledAt ? formatWeekdayRange(m.matchdayDates) : null;
+  return [stage, period, m.division !== null ? de.levels(m.format === "dach2027").name(m.division) : null, m.scheduledAt ? formatMatchDate(m.scheduledAt) : t.noDate].filter(Boolean).join(" · ");
 }
 
 // MatchRow is a match in a judge's list: both crests, the pairing and when,

@@ -32,6 +32,8 @@ type JudgeMatch struct {
 	DACH         bool
 	Stage        string
 	MatchdayNo   *int
+	MatchdayFrom *string
+	MatchdayTo   *string
 	Division     *int
 	ScheduledAt  *string
 	TeamA, TeamB MatchTeam
@@ -65,7 +67,7 @@ func (m JudgeMatch) CanRelease(now time.Time) bool {
 const ownDuel = `(m.competition_format IS 'dach2027' AND ` + inDuelTeams + `)`
 
 const judgeMatchQuery = `
-	SELECT m.id, m.competition_format IS 'dach2027', m.stage, md.no, (SELECT division FROM season_teams WHERE season_id = m.season_id AND team_id = m.team_a),
+	SELECT m.id, m.competition_format IS 'dach2027', m.stage, md.no, md.date_from, md.date_to, (SELECT division FROM season_teams WHERE season_id = m.season_id AND team_id = m.team_a),
 	       m.scheduled_at, ta.id, ta.slug, ta.name, tb.id, tb.slug, tb.name, m.has_result,
 	       EXISTS (SELECT 1 FROM judge_slots s WHERE s.account_id = ?1 AND s.starts_at <= m.scheduled_at AND s.ends_at > m.scheduled_at),
 	       m.published, m.judge_id, nullif(ja.name, ''), ` + ownDuel + `, st.name,
@@ -113,7 +115,7 @@ func judgeMatches(ctx context.Context, q querier, query string, args ...any) ([]
 	out := []JudgeMatch{}
 	for rows.Next() {
 		var m JudgeMatch
-		if err := rows.Scan(&m.ID, &m.DACH, &m.Stage, &m.MatchdayNo, &m.Division, &m.ScheduledAt, &m.TeamA.ID, &m.TeamA.Slug, &m.TeamA.Name,
+		if err := rows.Scan(&m.ID, &m.DACH, &m.Stage, &m.MatchdayNo, &m.MatchdayFrom, &m.MatchdayTo, &m.Division, &m.ScheduledAt, &m.TeamA.ID, &m.TeamA.Slug, &m.TeamA.Name,
 			&m.TeamB.ID, &m.TeamB.Slug, &m.TeamB.Name, &m.HasResult, &m.Fits,
 			&m.Published, &m.JudgeID, &m.JudgeName, &m.OwnTeams, &m.Streamer, &m.StreamURL, &m.VodURL); err != nil {
 			return nil, err

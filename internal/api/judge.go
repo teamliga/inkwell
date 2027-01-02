@@ -54,17 +54,18 @@ func judgeError(err error) error {
 }
 
 type judgeMatchJSON struct {
-	ID          int64       `json:"id"`
-	Stage       string      `json:"stage"`
-	Matchday    *string     `json:"matchday"`
-	Division    *int        `json:"division"`
-	ScheduledAt *string     `json:"scheduledAt"`
-	TeamA       teamRefJSON `json:"teamA"`
-	TeamB       teamRefJSON `json:"teamB"`
-	HasResult   bool        `json:"hasResult"`
-	Fits        bool        `json:"fits"`
-	CanRelease  bool        `json:"canRelease"`
-	Published   bool        `json:"published"`
+	ID            int64         `json:"id"`
+	Stage         string        `json:"stage"`
+	Matchday      *string       `json:"matchday"`
+	MatchdayDates *dayRangeJSON `json:"matchdayDates"`
+	Division      *int          `json:"division"`
+	ScheduledAt   *string       `json:"scheduledAt"`
+	TeamA         teamRefJSON   `json:"teamA"`
+	TeamB         teamRefJSON   `json:"teamB"`
+	HasResult     bool          `json:"hasResult"`
+	Fits          bool          `json:"fits"`
+	CanRelease    bool          `json:"canRelease"`
+	Published     bool          `json:"published"`
 	// Whether the asking judge could claim it now.
 	Claimable bool `json:"claimable"`
 	// The judge who claimed it (name nil for an account without one) and whether that is the caller.
@@ -95,7 +96,7 @@ func (a *API) toJudgeMatches(list []store.JudgeMatch, judgeID int64) []judgeMatc
 	for i, m := range list {
 		mine := m.JudgeID != nil && *m.JudgeID == judgeID
 		out[i] = judgeMatchJSON{
-			ID: m.ID, Format: streamFormat(m.DACH), Stage: m.Stage, Division: m.Division, ScheduledAt: m.ScheduledAt,
+			ID: m.ID, Format: streamFormat(m.DACH), Stage: m.Stage, Matchday: matchdayLabel(m.MatchdayNo), MatchdayDates: toDayRange(m.MatchdayFrom, m.MatchdayTo), Division: m.Division, ScheduledAt: m.ScheduledAt,
 			TeamA: teamRefJSON{m.TeamA.Slug, m.TeamA.Name}, TeamB: teamRefJSON{m.TeamB.Slug, m.TeamB.Name},
 			HasResult: m.HasResult, Fits: m.Fits, CanRelease: mine && m.CanRelease(a.now()), Published: m.Published,
 			Claimable: m.JudgeID == nil && !m.HasResult && m.ScheduledAt != nil && *m.ScheduledAt > now && !m.OwnTeams,
@@ -103,10 +104,6 @@ func (a *API) toJudgeMatches(list []store.JudgeMatch, judgeID int64) []judgeMatc
 		}
 		if m.JudgeID != nil {
 			out[i].Judge = &judgeRefJSON{m.JudgeName, mine}
-		}
-		if m.MatchdayNo != nil {
-			md := "Spieltag " + strconv.Itoa(*m.MatchdayNo)
-			out[i].Matchday = &md
 		}
 	}
 	return out

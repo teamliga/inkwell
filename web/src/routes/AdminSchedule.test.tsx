@@ -183,7 +183,7 @@ async function openCreate() {
 test("a refused pairing shows at Team B", async () => {
   fakeSchedule();
   const { user, dialog, pick } = await openCreate();
-  await pick("Spieltag", "Spieltag 2");
+  await pick("Spieltag", "Spieltag 2 · 21.09.–04.10.2026");
   await pick("Team A", "Alpha");
   await pick("Team B", "Gamma");
   await user.click(dialog.getByRole("button", { name: "Anlegen" }));
@@ -194,10 +194,10 @@ test("a refused pairing shows at Team B", async () => {
 test("a new match is posted with its German local date", async () => {
   const calls = fakeSchedule();
   const { user, dialog, pick } = await openCreate();
-  await pick("Spieltag", "Spieltag 2");
+  await pick("Spieltag", "Spieltag 2 · 21.09.–04.10.2026");
   await pick("Team A", "Beta");
   await pick("Team B", "Gamma");
-  expect(dialog.getByText(/21\.09\.–04\.10\.2026/)).toBeInTheDocument();
+  expect(dialog.getByText(/^Innerhalb des Spieltags \(21\.09\.–04\.10\.2026\)/)).toBeInTheDocument();
   await user.type(dialog.getByLabelText("Datum"), "2026-09-25");
   await user.type(dialog.getByLabelText("Uhrzeit"), "19:30");
   await user.click(dialog.getByLabelText("Stream-Link"));
@@ -229,7 +229,8 @@ test("generating the schedule previews the new matches before creating them", as
   await user.click(await screen.findByRole("button", { name: "Spielplan erzeugen" }));
   const dialog = within(await screen.findByRole("dialog", { name: "Spielplan erzeugen" }));
   expect(await dialog.findByText("2 Spiele kommen dazu:")).toBeInTheDocument();
-  expect(dialog.getByText("Gamma – Alpha")).toBeInTheDocument();
+  expect(dialog.getByText("Gamma – Alpha").closest("li")).toHaveTextContent("Spieltag 107.09.–20.09.2026");
+  expect(dialog.getByText("Beta – Gamma").closest("li")).toHaveTextContent("Spieltag 221.09.–04.10.2026");
   expect(dialog.getByText("1 Paarung gibt es schon.")).toBeInTheDocument();
   expect(dialog.getByText("1 Paarung passt nicht auf ihren Spieltag")).toBeInTheDocument();
   expect(calls.find((c) => c.url === "/api/admin/schedule/generate")?.body).toEqual({ season: 3, division: 1, dryRun: true });
