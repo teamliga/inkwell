@@ -71,9 +71,7 @@ const judgeMatchQuery = `
 	       m.scheduled_at, ta.id, ta.slug, ta.name, tb.id, tb.slug, tb.name, m.has_result,
 	       EXISTS (SELECT 1 FROM judge_slots s WHERE s.account_id = ?1 AND s.starts_at <= m.scheduled_at AND s.ends_at > m.scheduled_at),
 	       m.published, m.judge_id, nullif(ja.name, ''), ` + ownDuel + `, st.name,
-	       coalesce(m.stream_url,
-	                CASE WHEN x.channel = 'own' AND st.public THEN coalesce(st.stream_url, st.twitch) END),
-	       m.vod_url
+	       ` + streamLink + `, m.vod_url
 	FROM matches m
 	LEFT JOIN matchdays md ON md.id = m.matchday_id
 	JOIN teams ta ON ta.id = m.team_a

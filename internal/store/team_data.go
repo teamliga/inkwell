@@ -20,9 +20,7 @@ type MatchCrew struct {
 // TeamMatchCrew is the crew of the team's matches in a season, by match id.
 func (s *Store) TeamMatchCrew(ctx context.Context, teamID, seasonID int64) (map[int64]MatchCrew, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT m.id, nullif(ja.name, ''), CASE WHEN st.public THEN st.name END,
-		coalesce(m.stream_url,
-		         CASE WHEN x.channel = 'own' AND st.public THEN coalesce(st.stream_url, st.twitch) END),
-		m.vod_url
+		`+streamLink+`, m.vod_url
 		FROM matches m
 		LEFT JOIN accounts ja ON ja.id = m.judge_id
 		LEFT JOIN streams x ON x.match_id = m.id

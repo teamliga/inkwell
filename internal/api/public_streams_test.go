@@ -187,3 +187,45 @@ func TestPublicStreamsHideAHiddenProfilesLinks(t *testing.T) {
 		t.Fatalf("hidden profile's own channel = %v", got)
 	}
 }
+
+// A claim on the streamer's own channel links their public profile wherever
+// the match is shown, until it has a result.
+func TestOwnChannelLinksTheMatch(t *testing.T) {
+	a, s, _, _, _, _ := streamerAPI(t)
+	const profile, entered = "https://www.twitch.tv/demo", "https://stream.example/eingetragen"
+	exec(t, s, "UPDATE streams SET channel = 'own' WHERE match_id = 127; UPDATE streamers SET public = 1, stream_url = NULL, twitch = '"+profile+"' WHERE id = 1")
+	type link struct {
+		ID        int64   `json:"id"`
+		StreamURL *string `json:"streamUrl"`
+	}
+	check := func(when, want string) {
+		t.Helper()
+		if m := decode[link](t, get(t, a, "/api/public/match/127").Body.Bytes()); deref(m.StreamURL) != want {
+			t.Errorf("%s: match page links %q, want %q", when, deref(m.StreamURL), want)
+		}
+		list := decode[struct {
+			Matches []link `json:"matches"`
+		}](t, get(t, a, "/api/public/matches").Body.Bytes())
+		i := slices.IndexFunc(list.Matches, func(m link) bool { return m.ID == 127 })
+		if i < 0 || deref(list.Matches[i].StreamURL) != want {
+			t.Errorf("%s: match card (index %d) doesn't link %q", when, i, want)
+		}
+		feed := strings.ReplaceAll(get(t, a, "/calendar.ics").Body.String(), "\r\n ", "")
+		_, event, _ := strings.Cut(feed, "UID:match-127@inkwell")
+		event, _, _ = strings.Cut(event, "END:VEVENT")
+		if event == "" || strings.Contains(event, "Stream: ") != (want != "") || !strings.Contains(event, want) {
+			t.Errorf("%s: calendar doesn't link %q: %s", when, want, event)
+		}
+	}
+	check("claimed on the own channel", profile)
+	exec(t, s, "UPDATE matches SET stream_url = '"+entered+"' WHERE id = 127")
+	check("with a link entered", entered)
+	exec(t, s, "UPDATE matches SET stream_url = NULL WHERE id = 127; UPDATE streamers SET public = 0 WHERE id = 1")
+	check("with a hidden profile", "")
+	exec(t, s, "UPDATE streamers SET public = 1 WHERE id = 1; UPDATE streams SET channel = 'ltd1' WHERE match_id = 127")
+	check("on a league channel", "")
+	exec(t, s, "UPDATE streams SET channel = 'own' WHERE match_id = 127; UPDATE matches SET has_result = 1 WHERE id = 127")
+	check("with a result", "")
+	exec(t, s, "UPDATE matches SET stream_url = '"+entered+"' WHERE id = 127")
+	check("with a link entered and a result", entered)
+}

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -607,6 +608,21 @@ func TestSeasonsCarryTheirRules(t *testing.T) {
 	current, ok, err := s.CurrentSeason(context.Background())
 	if err != nil || !ok || current != seasons[0] {
 		t.Fatalf("current = %+v %v %v", current, ok, err)
+	}
+}
+
+func TestKnockoutsLinkAStreamOnTheOwnChannel(t *testing.T) {
+	s, ctx := demoStore(t), context.Background()
+	mustExec(t, s, `UPDATE matches SET stage = 'semi1', matchday_id = NULL WHERE id = 127;
+		UPDATE streams SET channel = 'own' WHERE match_id = 127;
+		UPDATE streamers SET public = 1, stream_url = 'https://stream.example/demo' WHERE id = 1`)
+	list, err := s.Knockouts(ctx, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(list, func(k Knockout) bool { return k.ID == 127 })
+	if i < 0 || list[i].StreamURL == nil || *list[i].StreamURL != "https://stream.example/demo" {
+		t.Fatalf("index %d of %+v doesn't link the streamer's channel", i, list)
 	}
 }
 

@@ -76,7 +76,7 @@ func (m MatchSummary) DivisionName() string { return league.DivisionName(m.Divis
 const matchSummaryQuery = `
 	SELECT m.id, m.season_id, m.stage, m.matchday_id, md.no, sa.division,
 	       ta.slug, ta.name, ta.logo_path IS NOT NULL, tb.slug, tb.name, tb.logo_path IS NOT NULL,
-	       m.scheduled_at, m.stream_url, m.vod_url, m.published, m.has_result, m.is_live AND NOT m.in_review, m.is_live AND m.in_review, m.featured,
+	       m.scheduled_at, ` + matchStreamLink + `, m.vod_url, m.published, m.has_result, m.is_live AND NOT m.in_review, m.is_live AND m.in_review, m.featured,
 	       m.score_a IS NOT NULL,
 	       COALESCE(m.score_a, COUNT(CASE WHEN g.winner = 'a' THEN 1 END)),
 	       COALESCE(m.score_b, COUNT(CASE WHEN g.winner = 'b' THEN 1 END)),

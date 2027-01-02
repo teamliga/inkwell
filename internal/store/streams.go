@@ -613,12 +613,19 @@ type PublicStream struct {
 	HasResult    bool
 }
 
+// streamLink is where to watch match m: the link entered for it, else the
+// public profile's of a streamer on their own channel.
+const streamLink = `coalesce(m.stream_url, (SELECT coalesce(own.stream_url, own.twitch)
+	FROM streams os JOIN streamers own ON own.id = os.streamer_id WHERE os.match_id = m.id AND os.channel = 'own' AND own.public))`
+
+// matchStreamLink leaves the profile's link out once match m is over: it leads
+// to the channel, not to a recording of the match.
+const matchStreamLink = `CASE WHEN m.has_result THEN m.stream_url ELSE ` + streamLink + ` END`
+
 const publicStreamQuery = `SELECT m.id, m.season_id, m.competition_format IS 'dach2027', m.scheduled_at, m.stage, md.no,
 	(SELECT division FROM season_teams WHERE season_id = m.season_id AND team_id = m.team_a),
 	ta.id, ta.slug, ta.name, tb.id, tb.slug, tb.name, st.id, st.slug, st.name, st.public, x.co_streamer, x.channel,
-	coalesce(m.stream_url,
-	         CASE WHEN x.channel = 'own' AND st.public THEN coalesce(st.stream_url, st.twitch) END),
-	m.vod_url, m.is_live AND NOT m.in_review, m.is_live AND m.in_review, m.has_result
+	` + streamLink + `, m.vod_url, m.is_live AND NOT m.in_review, m.is_live AND m.in_review, m.has_result
 	FROM streams x JOIN matches m ON m.id = x.match_id JOIN streamers st ON st.id = x.streamer_id
 	LEFT JOIN matchdays md ON md.id = m.matchday_id
 	JOIN teams ta ON ta.id = m.team_a JOIN teams tb ON tb.id = m.team_b`
