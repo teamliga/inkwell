@@ -92,21 +92,23 @@ const undated = (id: number, team: string, respondBy: string, status: "open" | "
   isA: true,
   hasResult: false,
   scheduledAt: null,
-  window: null,
+  window: { from: "2026-11-29T23:00:00Z", to: "2026-12-13T23:00:00Z" },
   respondBy,
   agreementOnly: false,
   provisional: false,
   status,
+  makeup: null,
 });
 
-type Fake = { refs?: ManagerTeamRef[]; roles?: Role[]; schedule?: TeamSchedule["matches"]; onboarding?: OnboardingStep[] };
+type Fake = { refs?: ManagerTeamRef[]; roles?: Role[]; noDate?: number; schedule?: TeamSchedule["matches"]; onboarding?: OnboardingStep[] };
 
-function fakeManager({ refs = [{ slug: "glimmer-gang", name: "Glimmer Gang", logoUrl: null }], roles = ["manager"], schedule = [], onboarding }: Fake = {}) {
+function fakeManager({ refs = [{ slug: "glimmer-gang", name: "Glimmer Gang", logoUrl: null }], roles = ["manager"], schedule = [], noDate, onboarding }: Fake = {}) {
   const calls: Call[] = [];
   const teams = new Map(
     refs.map((r) => {
       const team = body(r.slug, r.name);
       team.team.canConsent = roles.includes("manager");
+      if (noDate) team.matches[1] = { ...team.matches[1], id: noDate, matchday: "Spieltag 9", scheduledAt: null };
       if (onboarding) team.onboarding = onboarding;
       return [r.slug, team] as const;
     }),
@@ -288,18 +290,29 @@ test("the profile saves Discord and founding year and shows field errors", async
   await vi.waitFor(() => expect(screen.queryByText("Nicht gespeichert")).not.toBeInTheDocument());
 });
 
+test("a postponed match without a date names the makeup week", async () => {
+  const makeup = { from: "2027-11-14T23:00:00Z", to: "2027-11-21T23:00:00Z" };
+  fakeManager({ noDate: 140, schedule: [{ ...undated(140, "Team Secret Rare", "", "open"), respondBy: null, status: "postponed", makeup }] });
+  render("/manager");
+  expect(await screen.findByText("Spieltag 9 · Nachholwoche Mo., 15.11. – So., 21.11.2027 · Termin offen")).toBeInTheDocument();
+});
+
 test("the start page counts down, big and red, to the deadline of the match without a date", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date("2026-11-24T14:37:00Z") });
   try {
     fakeManager({
+      noDate: 140,
       schedule: [undated(141, "Kartenkobolde", "2026-11-30T23:00:00Z", "open"), undated(140, "Team Secret Rare", "2026-11-24T23:00:00Z", "proposed")],
     });
     render("/manager");
     const alert = within(await screen.findByRole("region", { name: "Termin offen" }));
     expect(alert.getByText("Noch 8 Stunden und 23 Minuten, bis das Spiel gegen Team Secret Rare terminiert sein muss.")).toBeInTheDocument();
-    expect(alert.getByText(/Spieltag 9 · Frist: .* · Euer Vorschlag ist noch unbeantwortet\./)).toBeInTheDocument();
+    expect(alert.getByText(/^Frist: .* · Euer Vorschlag ist noch unbeantwortet\./)).toBeInTheDocument();
+    expect(alert.getByText("Spieltag 9")).toBeInTheDocument();
+    expect(alert.getByText("Mo., 30.11. – So., 13.12.2026")).toBeInTheDocument();
     expect(alert.getByText("Ein weiteres Spiel hat auch noch keinen Termin.")).toBeInTheDocument();
     expect(alert.getByRole("link", { name: "Zum Termin" })).toHaveAttribute("href", "/manager/termine/140");
+    expect(screen.getByText("Spieltag 9 · Mo., 30.11. – So., 13.12.2026 · Termin offen")).toBeInTheDocument();
     // It counts down every minute, so it must not be an alert a screen reader repeats.
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   } finally {

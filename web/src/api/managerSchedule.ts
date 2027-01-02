@@ -36,7 +36,8 @@ export type TeamSchedule = {
   season: { id: number; name: string } | null;
   calendarUrl: string;
   slots: ScheduleSlot[];
-  matches: (ScheduleMatch & { status: ScheduleStatus })[];
+  // makeup: Season 4, the week left for a postponed match that needs a date.
+  matches: (ScheduleMatch & { status: ScheduleStatus; makeup: ScheduleWindow | null })[];
   // As on the matches; here too, since a season starts without any.
   agreementOnly?: boolean;
   provisional?: boolean;

@@ -25,6 +25,7 @@ const match = (id: number, over: Partial<StreamMatch> = {}): StreamMatch => ({
   id,
   stage: "regular",
   matchday: "Spieltag 7",
+  matchdayDates: { from: "2026-11-30", to: "2026-12-13" },
   division: 1,
   scheduledAt: "2026-12-03T18:30:00Z",
   teamA: { slug: "glimmer-gang", name: "Glimmer Gang" },

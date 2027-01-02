@@ -2,14 +2,15 @@ import { CalendarPlus, Download, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { fieldError, formError } from "../../api/client";
-import { useCreateSlot, useDeleteSlot, useTeamSchedule, type ScheduleSlot, type ScheduleStatus, type TeamSchedule } from "../../api/managerSchedule";
+import { useCreateSlot, useDeleteSlot, useTeamSchedule, type ScheduleStatus, type TeamSchedule } from "../../api/managerSchedule";
 import { onSubmit } from "../../features/AuthCard";
+import { MatchdayDates, Period } from "../../features/MatchdayDates";
 import { TeamCrest } from "../../features/TeamCrest";
 import { de } from "../../i18n/de";
 import { cn } from "../../lib/cn";
 import { formatDateTime, formatMatchDate } from "../../lib/format";
 import { Badge, Button, Field, FormError, Query, Skeleton, useToast, type BadgeTone } from "../../ui";
-import { Panel, ProvisionalNote, slotText } from "./scheduleParts";
+import { Panel, ProvisionalNote, slotText, windowDays } from "./scheduleParts";
 import { useManagerContext } from "./context";
 
 const t = de.manager.schedule;
@@ -36,7 +37,7 @@ export default function Schedule() {
           <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-2 xl:items-start">
             <Matches data={data} search={search} />
             <div className="flex flex-col gap-6">
-              <Slots slug={slug} slots={data.slots} />
+              <Slots slug={slug} data={data} />
               <Calendar url={data.calendarUrl} />
             </div>
           </div>
@@ -77,13 +78,17 @@ function Matches({ data, search }: { data: TeamSchedule; search: string }) {
                 <Link to={`/manager/termine/${m.id}${search}`} className={cn(rowClass, "transition-colors duration-150 hover:bg-surface-2")}>
                   <TeamCrest slug={m.opponent.slug} name={m.opponent.name} className="size-8" />
                   <div className="min-w-0 flex-1">
-                    <p className="font-medium break-words">{t.against(m.opponent.name)}</p>
-                    <p className="text-xs text-muted tabular-nums">{[stage, date].filter(Boolean).join(" · ")}</p>
+                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                      <p className="min-w-0 font-medium break-words">{t.against(m.opponent.name)}</p>
+                      <Badge tone={statusTone[m.status]} className="shrink-0">
+                        {t.status[m.status]}
+                      </Badge>
+                    </div>
+                    {stage && m.window && <Period label={stage} range={windowDays(m.window)} />}
+                    {m.makeup && <Period label={de.matchdayDates.makeup} range={windowDays(m.makeup)} />}
+                    <p className="text-xs text-muted tabular-nums">{[m.window ? null : stage, date].filter(Boolean).join(" · ")}</p>
                     {deadline && <p className="text-xs text-muted tabular-nums">{deadline}</p>}
                   </div>
-                  <Badge tone={statusTone[m.status]} className="shrink-0">
-                    {t.status[m.status]}
-                  </Badge>
                 </Link>
               </li>
             );
@@ -96,7 +101,9 @@ function Matches({ data, search }: { data: TeamSchedule; search: string }) {
 
 const slotFields = ["startsAt", "endsAt", "note"];
 
-function Slots({ slug, slots }: { slug: string; slots: ScheduleSlot[] }) {
+function Slots({ slug, data }: { slug: string; data: TeamSchedule }) {
+  const slots = data.slots;
+  const makeup = data.matches.find((m) => m.makeup)?.makeup;
   const create = useCreateSlot(slug);
   const remove = useDeleteSlot(slug);
   const toast = useToast();
@@ -144,6 +151,7 @@ function Slots({ slug, slots }: { slug: string; slots: ScheduleSlot[] }) {
             ))}
           </ul>
         )}
+        <MatchdayDates makeup={makeup ? windowDays(makeup) : undefined} />
         <form className="flex flex-col gap-3" onSubmit={onSubmit(submit)}>
           <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
             <Field

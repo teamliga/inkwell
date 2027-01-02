@@ -25,6 +25,7 @@ const match = (id: number, over: Partial<JudgeMatch> = {}): JudgeMatch => ({
   id,
   stage: "regular",
   matchday: "Spieltag 7",
+  matchdayDates: { from: "2026-11-30", to: "2026-12-13" },
   division: 1,
   scheduledAt: "2026-12-03T18:30:00Z",
   teamA: { slug: "glimmer-gang", name: "Glimmer Gang" },
@@ -52,11 +53,11 @@ function initial(): State {
       mine: [
         match(126),
         match(127, { teamA: kartenkobolde, scheduledAt: "2026-11-08T19:00:00Z", canRelease: false }),
-        match(128, { teamB: { slug: "lore-owls", name: "Lore Owls" }, matchday: null, stage: "semi1", division: 1, scheduledAt: null }),
+        match(128, { teamB: { slug: "lore-owls", name: "Lore Owls" }, matchday: null, matchdayDates: null, stage: "semi1", division: 1, scheduledAt: null }),
       ],
       open: [
         match(140, { teamA: kartenkobolde, teamB: { slug: "lore-owls", name: "Lore Owls" }, scheduledAt: "2026-12-05T15:00:00Z", fits: true, division: 2 }),
-        match(141, { teamB: kartenkobolde, matchday: null, stage: "final", division: null, scheduledAt: "2026-12-12T18:00:00Z" }),
+        match(141, { teamB: kartenkobolde, matchday: null, matchdayDates: null, stage: "final", division: null, scheduledAt: "2026-12-12T18:00:00Z" }),
       ],
       all: [
         match(120, {
@@ -71,7 +72,7 @@ function initial(): State {
         }),
         match(126, { judge: { name: "Jo", mine: true }, streamer: "Lumi", streamUrl: "https://www.twitch.tv/ltd1" }),
         match(140, { teamA: kartenkobolde, teamB: { slug: "lore-owls", name: "Lore Owls" }, scheduledAt: "2026-12-05T15:00:00Z", fits: true, division: 2, claimable: true }),
-        match(142, { teamA: { slug: "lore-owls", name: "Lore Owls" }, scheduledAt: null, matchday: "Spieltag 9" }),
+        match(142, { teamA: { slug: "lore-owls", name: "Lore Owls" }, scheduledAt: null, matchday: "Spieltag 9", matchdayDates: { from: "2026-12-28", to: "2027-01-10" } }),
       ],
     },
     slots: [{ id: 5, startsAt: "2026-12-05T13:00:00Z", endsAt: "2026-12-05T19:00:00Z", note: "Samstag frei" }],
@@ -127,6 +128,11 @@ function fake({ roles = ["judge"] as Role[], state = initial() } = {}) {
       calls.push({ method, url, body: sent });
       if (url === "/api/auth/me") return json({ account: { id: 7, email: "jo@example.org", name: "Jo", roles } });
       if (url === "/api/public/logos") return json({ teams: {} });
+      if (url === "/api/public/matches?season=current") {
+        const day = (no: number, dateFrom: string | null, dateTo: string | null) => ({ id: no, season: 1, no, dateFrom, dateTo, setNo: null });
+        const matchdays = [day(6, "2026-11-16", "2026-11-29"), day(7, "2026-11-30", "2026-12-13"), day(8, "2026-12-14", "2026-12-27"), day(9, null, null)];
+        return json({ matches: [], generatedAt: 0, season: 1, currentSeason: 1, seasonOptions: [], matchdays });
+      }
       if (url === "/api/judge/calls") return json(s.calls);
       if (url === "/api/duel/301" && sent?.type === "take_escalation") {
         if (s.calls.some((c) => c.seq === sent.escalation && c.takenBy)) return err(409, "Um diese Meldung kümmert sich schon jemand.");
@@ -308,6 +314,8 @@ test("a window is added in German time, sent as UTC, and deleted", async () => {
   render("/judge/verfuegbarkeit");
   const slots = within(await screen.findByRole("region", { name: "Meine Zeitfenster" }));
   expect(slots.getByText("Samstag frei")).toBeInTheDocument();
+  const days = within(await slots.findByRole("region", { name: "Die nächsten Spieltage" })).getAllByRole("listitem");
+  expect(days.map((d) => d.textContent?.replace(/\u00a0/g, " "))).toEqual(["Spieltag 7Mo., 30.11. – So., 13.12.2026läuft", "Spieltag 8Mo., 14.12. – So., 27.12.2026"]);
   await user.click(slots.getByRole("button", { name: "Zeitfenster eintragen" }));
   expect(calls.some((c) => c.method === "POST")).toBe(false);
 
@@ -348,7 +356,8 @@ test("the season's calendar shows who judges and streams each match, and every m
 
   await user.click(screen.getByRole("tab", { name: "Offen" }));
   expect(screen.getByTestId("where")).toHaveTextContent("/judge/matches?ansicht=offen");
-  expect(await screen.findByText("Lore Owls – Mondlicht Mainz")).toBeInTheDocument();
+  const unfixed = (await screen.findByText("Lore Owls – Mondlicht Mainz")).closest("li")!;
+  expect(within(unfixed).getByText("Spieltag 9 · Mo., 28.12. – So., 10.01.2027 · Division 1 · Noch kein Termin")).toBeInTheDocument();
 
   await user.click(screen.getByRole("tab", { name: "Veröffentlicht" }));
   const played = (await screen.findByText("Judge: Conny")).closest("li")!;

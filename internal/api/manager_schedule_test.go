@@ -373,7 +373,7 @@ func TestManagerDACHScheduleNeedsAgreement(t *testing.T) {
 		t.Fatal(rec.Body)
 	}
 	list := get(t, a, "/api/manager/team/crows/schedule", crows...)
-	if !strings.Contains(list.Body.String(), `"status":"ruling"`) {
+	if !strings.Contains(list.Body.String(), `"status":"ruling","makeup":null`) {
 		t.Fatalf("list = %s", list.Body)
 	}
 
@@ -386,7 +386,7 @@ func TestManagerDACHScheduleNeedsAgreement(t *testing.T) {
 		!d.CanPropose || d.RespondBy != nil || d.Match.RespondBy != nil {
 		t.Fatalf("postponed = %s", rec.Body)
 	}
-	if list := get(t, a, "/api/manager/team/crows/schedule", crows...); !strings.Contains(list.Body.String(), `"status":"postponed"`) {
+	if list := get(t, a, "/api/manager/team/crows/schedule", crows...); !strings.Contains(list.Body.String(), `"status":"postponed","makeup":{"from":"2027-11-14T23:00:00Z","to":"2027-11-21T23:00:00Z"}`) {
 		t.Fatalf("list = %s", list.Body)
 	}
 	rec = post(t, a, path+"/propose", `{"startsAt":"2027-11-22T19:00"}`, crows...)

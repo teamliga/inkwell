@@ -13,6 +13,7 @@ test("the demo manager accepts the opponent's proposal and writes in the chat", 
   await expect(page.getByRole("heading", { level: 1, name: de.manager.sections.schedule })).toBeVisible();
   const matches = page.getByRole("region", { name: t.matchesTitle });
   await expect(matches.getByRole("link", { name: /Mondlicht Mainz/ }).getByText(t.status.awaiting_us)).toBeVisible();
+  await expect(matches.getByRole("link", { name: /Mondlicht Mainz/ }).getByText("Mo., 30.11. – So., 13.12.2026")).toBeVisible();
   await expect(page.getByRole("region", { name: t.calendarTitle }).getByRole("link", { name: t.calendarSubscribe })).toHaveAttribute("href", /^webcal:\/\/.+\/calendar\.ics\?team=tintenfische-koeln$/);
 
   await matches.getByRole("link", { name: /Mondlicht Mainz/ }).click();

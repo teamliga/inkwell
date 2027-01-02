@@ -33,8 +33,8 @@ const list = (): TeamSchedule => ({
   calendarUrl: "https://liga.example/calendar.ics?team=glimmer-gang",
   slots: [{ id: 5, startsAt: "2026-12-02T17:00:00Z", endsAt: "2026-12-02T21:00:00Z", note: "Mittwochabend" }],
   matches: [
-    { ...match, status: "awaiting_us" },
-    { ...match, id: 140, label: "x", matchdayNo: 8, opponent: { slug: "kartenkobolde", name: "Kartenkobolde" }, scheduledAt: "2026-12-16T18:30:00Z", status: "fixed" },
+    { ...match, status: "awaiting_us", makeup: null },
+    { ...match, id: 140, label: "x", matchdayNo: 8, opponent: { slug: "kartenkobolde", name: "Kartenkobolde" }, scheduledAt: "2026-12-16T18:30:00Z", status: "fixed", makeup: null },
   ],
 });
 
@@ -102,6 +102,11 @@ function fake({ roles = ["manager"] as Role[] } = {}) {
       if (url === "/api/auth/me") return json({ account: { id: 7, email: "mo@example.org", name: "Mo", roles } });
       if (url === "/api/manager/teams") return json([{ slug: "glimmer-gang", name: "Glimmer Gang", logoUrl: null }]);
       if (url === "/api/public/logos") return json({ teams: {} });
+      if (url === "/api/public/matches?season=current") {
+        const day = (no: number, dateFrom: string, dateTo: string) => ({ id: no, season: 2, no, dateFrom, dateTo, setNo: null });
+        const matchdays = [day(6, "2026-11-16", "2026-11-29"), day(7, "2026-11-30", "2026-12-13"), day(8, "2026-12-14", "2026-12-27")];
+        return json({ matches: [], generatedAt: 0, season: 2, currentSeason: 2, seasonOptions: [], matchdays });
+      }
       const base = "/api/manager/team/glimmer-gang";
       if (url === `${base}/schedule`) return json(schedule);
       if (url === `${base}/schedule/slots`) {
@@ -151,10 +156,21 @@ test("the list shows each match's state, links its page and offers the calendar"
   expect(first).toHaveAttribute("href", "/manager/termine/132");
   expect(within(first).getByText("Antwort nötig")).toBeInTheDocument();
   expect(within(first).getByText(/Frist: 25\.11\.2026, 00:00/)).toBeInTheDocument();
+  expect(within(first).getByText("Spieltag 7")).toBeInTheDocument();
+  expect(within(first).getByText("Mo., 30.11. – So., 13.12.2026")).toBeInTheDocument();
   expect(within(matches.getByRole("link", { name: /Kartenkobolde/ })).getByText("Termin steht")).toBeInTheDocument();
   const calendar = within(screen.getByRole("region", { name: "Kalender" }));
   expect(calendar.getByRole("link", { name: "Kalender abonnieren" })).toHaveAttribute("href", "webcal://liga.example/calendar.ics?team=glimmer-gang");
   expect(calendar.getByRole("link", { name: "Als Datei laden" })).toHaveAttribute("href", "https://liga.example/calendar.ics?team=glimmer-gang");
+});
+
+test("the coming matchdays stand by the availability form with their dates", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date("2026-12-13T22:30:00Z") });
+  fake();
+  render("/manager/termine");
+  const slots = within(await screen.findByRole("region", { name: "Wann wir können" }));
+  const days = within(await slots.findByRole("region", { name: "Die nächsten Spieltage" })).getAllByRole("listitem");
+  expect(days.map((d) => d.textContent?.replace(/\u00a0/g, " "))).toEqual(["Spieltag 7Mo., 30.11. – So., 13.12.2026läuft", "Spieltag 8Mo., 14.12. – So., 27.12.2026"]);
 });
 
 test("slots are added in German time and deleted", async () => {
@@ -184,7 +200,8 @@ test("the opponent's proposal is accepted after confirming, and the date shows",
   render("/manager/termine/132");
   const proposals = within(await screen.findByRole("region", { name: "Vorschläge" }));
   expect(proposals.getByText("Vorschlag von Mondlicht Mainz von Lea")).toBeInTheDocument();
-  expect(screen.getByText(/Spielzeitraum 30\.11\.–13\.12\.2026/)).toBeInTheDocument();
+  expect(screen.getByText("Mo., 30.11. – So., 13.12.2026")).toBeInTheDocument();
+  expect(proposals.getByText(/^Spieltag 7: Mo\., 30\.11\. – So\., 13\.12\.2026\. Deutsche Zeit\./)).toBeInTheDocument();
   expect(screen.getByText("Noch kein Termin")).toBeInTheDocument();
   await user.click(proposals.getByRole("button", { name: "Annehmen" }));
   const dialog = within(await screen.findByRole("dialog", { name: "Diesen Termin annehmen?" }));
@@ -308,6 +325,7 @@ function overrideJSON<T>(url: string, change: (body: T) => T) {
 const dach = { ...match, agreementOnly: true, provisional: true, window: { from: "2027-10-24T22:00:00Z", to: "2027-11-14T23:00:00Z" } };
 
 test("a Season 4 list explains agreement-only dates, marks them provisional and shows league rulings and postponements", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date("2027-11-10T12:00:00Z") });
   fake();
   overrideJSON<TeamSchedule>("/api/manager/team/glimmer-gang/schedule", (body) => ({
     ...body,
@@ -315,8 +333,8 @@ test("a Season 4 list explains agreement-only dates, marks them provisional and 
     agreementOnly: true,
     provisional: true,
     matches: [
-      { ...dach, respondBy: "2027-10-31T23:00:00Z", status: "ruling" },
-      { ...dach, id: 141, opponent: { slug: "kartenkobolde", name: "Kartenkobolde" }, respondBy: null, status: "postponed" },
+      { ...dach, respondBy: "2027-10-31T23:00:00Z", status: "ruling", makeup: null },
+      { ...dach, id: 141, opponent: { slug: "kartenkobolde", name: "Kartenkobolde" }, respondBy: null, status: "postponed", makeup: { from: "2027-11-14T23:00:00Z", to: "2027-11-21T23:00:00Z" } },
     ],
   }));
   render("/manager/termine");
@@ -327,7 +345,12 @@ test("a Season 4 list explains agreement-only dates, marks them provisional and 
   const ruling = within(matches.getByRole("link", { name: /Mondlicht Mainz/ }));
   expect(ruling.getByText("Ligaleitung entscheidet")).toBeInTheDocument();
   expect(ruling.queryByText(/Frist/)).not.toBeInTheDocument();
-  expect(within(matches.getByRole("link", { name: /Kartenkobolde/ })).getByText("Verschoben")).toBeInTheDocument();
+  expect(ruling.queryByText("Nachholwoche")).not.toBeInTheDocument();
+  const postponed = within(matches.getByRole("link", { name: /Kartenkobolde/ }));
+  expect(postponed.getByText("Verschoben")).toBeInTheDocument();
+  expect(postponed.getByText("Nachholwoche").parentElement).toHaveTextContent("NachholwocheMo., 15.11. – So., 21.11.2027");
+  const days = within(await screen.findByRole("region", { name: "Die nächsten Spieltage" }));
+  expect(days.getByText("Nachholwoche")).toBeInTheDocument();
 });
 
 test("a Season 4 list without matches yet explains the new rules, not the old ones", async () => {
@@ -358,7 +381,7 @@ test("a postponed Season 4 match is proposed in the makeup week, and a lapsed pr
     ],
   }));
   render("/manager/termine/132");
-  expect(await screen.findByText(/Einigt euch auf einen Termin in der Nachholwoche \(15\.11\.–21\.11\.2027\)/)).toBeInTheDocument();
+  expect(await screen.findByText(/Einigt euch auf einen Termin in der Nachholwoche\./)).toBeInTheDocument();
   expect(screen.getByText("Vorläufige Regel")).toBeInTheDocument();
   expect(screen.queryByText(/Termin vereinbaren bis/)).not.toBeInTheDocument();
   const proposals = within(screen.getByRole("region", { name: "Vorschläge" }));
@@ -366,7 +389,8 @@ test("a postponed Season 4 match is proposed in the makeup week, and a lapsed pr
   const field = proposals.getByLabelText("Datum und Uhrzeit");
   expect(field).toHaveAttribute("min", "2027-11-15T00:00");
   expect(field).toHaveAttribute("max", "2027-11-21T23:59");
-  expect(proposals.getByText(/in der Nachholwoche\. Höchstens 3/)).toBeInTheDocument();
+  expect(screen.getByText("Mo., 15.11. – So., 21.11.2027")).toBeInTheDocument();
+  expect(proposals.getByText(/^Nachholwoche: Mo\., 15\.11\. – So\., 21\.11\.2027\. Deutsche Zeit\./)).toBeInTheDocument();
 });
 
 function dachDetail(ruling: boolean) {
