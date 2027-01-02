@@ -234,7 +234,16 @@ func envOr(key, fallback string) string {
 
 func routes(st *store.Store, cfg config, images *cards.Images) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok")) })
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
+		if err := st.Healthy(r.Context()); err != nil {
+			if r.Context().Err() == nil {
+				log.Printf("healthz: %v", err)
+			}
+			http.Error(w, "database unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		w.Write([]byte("ok"))
+	})
 	a := api.New(st, cfg.publicURL).WithDataDir(cfg.dataDir)
 	if cfg.now != nil {
 		a.WithClock(cfg.now)

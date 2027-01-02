@@ -22,6 +22,7 @@ var migrations embed.FS
 
 type Store struct {
 	db               *sql.DB
+	path             string
 	migrationBackups string
 }
 
@@ -50,7 +51,7 @@ func openFrom(path string, files fs.FS, opts ...Option) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Store{db: db}
+	s := &Store{db: db, path: path}
 	for _, opt := range opts {
 		opt(s)
 	}
@@ -68,6 +69,19 @@ func openFrom(path string, files fs.FS, opts ...Option) (*Store, error) {
 }
 
 func (s *Store) Close() error { return s.db.Close() }
+
+// Healthy reads the database file through a connection of its own: pooled ones
+// keep working on a file that was deleted under the server, while every new one
+// gets an empty database. mode=rw, so that the check never creates the file.
+func (s *Store) Healthy(ctx context.Context) error {
+	db, err := sql.Open("sqlite", dsn(s.path)+"&mode=rw")
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	_, err = (&Store{db: db}).DataVersion(ctx)
+	return err
+}
 
 // Write runs fn in a transaction and bumps meta.data_version with it, so every
 // committed change invalidates the ETags of public responses. Transactions start

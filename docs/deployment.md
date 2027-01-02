@@ -93,6 +93,7 @@ A demo site offers these accounts for switching with one click, on the login pag
 
 - **Start over:** as the demo admin on `/demo`. If the site doesn't come up: `docker compose -p inkwell-staging stop`, `sudo rm /opt/apps/inkwell/staging/inkwell.db*`, `docker compose -p inkwell-staging start`.
 - **A database from before a squash of the migrations** is refused at start (`ErrPreSquash` in the log). It held no real data, so delete it the same way; the demo league is built again at the next start.
+- **`/healthz` answers 503:** the server can't read its database; the log says why. `no such table` or `unable to open database file` means that the file was deleted while the server ran. `docker compose -p inkwell-staging restart app` creates it again.
 - **Test a migration on real data:** stop the staging stack, `sudo rsync -a --delete /opt/apps/inkwell/data/ /opt/apps/inkwell/staging/`, and start it.
 - **Remove it:** `docker compose -p inkwell-staging down`.
 

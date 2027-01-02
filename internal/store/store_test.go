@@ -42,6 +42,39 @@ func TestMigrateRefusesNewerDatabase(t *testing.T) {
 	}
 }
 
+func TestHealthyNoticesADeletedDatabase(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "test.db")
+	st := open(t, path)
+	defer st.Close()
+	ctx := context.Background()
+	if _, err := st.DataVersion(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Healthy(ctx); err != nil {
+		t.Fatalf("intact database: %v", err)
+	}
+	for _, suffix := range []string{"", "-wal", "-shm"} {
+		if err := os.Remove(path + suffix); err != nil && !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
+	}
+	if _, err := st.DataVersion(ctx); err != nil {
+		t.Fatalf("the pooled connection should still read the deleted file: %v", err)
+	}
+	if err := st.Healthy(ctx); err == nil {
+		t.Error("deleted database counts as healthy")
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Errorf("the check created the file: %v", err)
+	}
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Healthy(ctx); err == nil {
+		t.Error("empty database counts as healthy")
+	}
+}
+
 func TestWriteBumpsDataVersionOnlyOnCommit(t *testing.T) {
 	s := open(t, filepath.Join(t.TempDir(), "test.db"))
 	defer s.Close()
