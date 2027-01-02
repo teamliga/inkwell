@@ -200,8 +200,10 @@ func Verify(ctx context.Context, st *store.Store, snap *Snapshot, plan *Plan) (*
 		}
 	}
 	for _, p := range plan.Players {
-		if slug, ok := edits.Players[p.SourceID]; ok {
-			v.playerSlugs[p.Slug] = slug
+		for _, key := range []string{p.SourceID, store.ErasedSourceID(p.SourceID)} {
+			if slug, ok := edits.Players[key]; ok {
+				v.playerSlugs[p.Slug] = slug
+			}
 		}
 	}
 	for _, st := range plan.SeasonTeams {

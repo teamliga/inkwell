@@ -16,7 +16,8 @@ export type PublicStream = {
   teamAName: string;
   teamBName: string;
   pairing: string;
-  mainStreamer: string;
+  // null while the streamer's profile is hidden.
+  mainStreamer: string | null;
   coStreamer: string | null;
   channelType: StreamChannel | null;
   streamUrl: string | null;

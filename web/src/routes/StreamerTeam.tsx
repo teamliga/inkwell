@@ -73,7 +73,7 @@ function streamWhere(s: PublicStream) {
 
 function StreamRow({ stream: s, next }: { stream: PublicStream; next: boolean }) {
   const where = streamWhere(s);
-  const host = s.coStreamer ? t.list.withCo(s.mainStreamer, s.coStreamer) : t.list.by(s.mainStreamer);
+  const host = s.mainStreamer && (s.coStreamer ? t.list.withCo(s.mainStreamer, s.coStreamer) : t.list.by(s.mainStreamer));
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
       <div className="flex shrink-0 -space-x-2" aria-hidden>
@@ -91,15 +91,17 @@ function StreamRow({ stream: s, next }: { stream: PublicStream; next: boolean })
         <p className="text-xs text-muted tabular-nums">
           {[streamWhen(s), where, s.channelType ? t.channels[s.channelType] : null].filter(Boolean).join(" · ")}
         </p>
-        <p className="text-xs text-muted">
-          {s.streamer ? (
-            <Link to={`/streamer-team/${s.streamer.slug}`}>
-              {host}
-            </Link>
-          ) : (
-            host
-          )}
-        </p>
+        {host && (
+          <p className="text-xs text-muted">
+            {s.streamer ? (
+              <Link to={`/streamer-team/${s.streamer.slug}`}>
+                {host}
+              </Link>
+            ) : (
+              host
+            )}
+          </p>
+        )}
       </div>
       <div className="flex flex-wrap gap-2">
         {next && s.streamUrl && <ExternalLink href={s.streamUrl} label={s.isLive ? t.list.watchLive : t.list.watch} primary={s.isLive} />}

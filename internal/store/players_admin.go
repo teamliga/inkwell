@@ -314,11 +314,12 @@ func hasDACHTraces(ctx context.Context, tx *sql.Tx, id int64) (bool, error) {
 const ErasedName = "Gelöschte Person"
 
 // ErasePlayer anonymises a player who has results, at their request: name
-// and slug become placeholders, and their nickname, Discord name, photo, old
-// slugs, account links (revokeErasedPlayerLinks) and the activity log's
-// mentions of them go. Rosters, tables and decks stay, as they are the teams'
-// results. Log entries without a player keep the name. It returns the photo file, which the
-// caller removes at once if no other player uses it.
+// and slug become placeholders, the source id a hash, and their nickname,
+// Discord name, photo, old slugs, decks' names, account links
+// (revokeErasedPlayerLinks) and the mentions of them in the activity log and in
+// draft rooms' warnings go. Rosters, tables and decks stay, as they are the
+// teams' results. Log entries without a player keep the name. It returns the
+// photo file, which the caller removes at once if no other player uses it.
 func (s *Store) ErasePlayer(ctx context.Context, id int64, by *int64) (photo *string, err error) {
 	err = s.Write(ctx, func(tx *sql.Tx) error {
 		p, err := playerAdmin(ctx, tx, id, 0)
@@ -340,9 +341,16 @@ func (s *Store) ErasePlayer(ctx context.Context, id int64, by *int64) (photo *st
 			return ErrPlayerUnused
 		}
 		slug := fmt.Sprintf("geloescht-%d", id)
+		var erasedSource *string
+		if err := tx.QueryRowContext(ctx, "SELECT source_id FROM players WHERE id = ?", id).Scan(&erasedSource); err != nil {
+			return err
+		}
+		if erasedSource != nil {
+			*erasedSource = ErasedSourceID(*erasedSource)
+		}
 		if _, err := tx.ExecContext(ctx, `UPDATE players SET slug = ?, name = ?, nickname = NULL, discord = NULL, role = NULL,
-			image_path = NULL, image_set_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),
-			erased_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?`, slug, ErasedName, id); err != nil {
+			source_id = ?, image_path = NULL, image_set_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),
+			erased_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?`, slug, ErasedName, erasedSource, id); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, "DELETE FROM player_aliases WHERE slug = ?", p.Slug); err != nil {
@@ -361,6 +369,11 @@ func (s *Store) ErasePlayer(ctx context.Context, id int64, by *int64) (photo *st
 		}
 		if err := scrubWarnings(ctx, tx, id); err != nil {
 			return err
+		}
+		for _, table := range []string{"deck_submissions", "t_decks"} {
+			if _, err := tx.ExecContext(ctx, "UPDATE "+table+" SET name = NULL WHERE player_id = ?", id); err != nil {
+				return err
+			}
 		}
 		links, grants, err := revokeErasedPlayerLinks(ctx, tx, id, by)
 		if err != nil {
@@ -421,14 +434,23 @@ func (s *Store) PlayerPhoto(ctx context.Context, id int64) (path string, ok bool
 	return p.String, p.Valid, err
 }
 
-// ErasedPlayerSources is the source ids of the imported players who were erased.
-func (s *Store) ErasedPlayerSources(ctx context.Context) (map[string]bool, error) {
+// ErasedSourceID replaces an erased player's source id, which holds their
+// name: the importer still recognises them by it.
+func ErasedSourceID(sourceID string) string { return "erased:" + erasedHash(sourceID) }
+
+// ErasedPlayers recognises the erased players by their source id in data from
+// outside.
+type ErasedPlayers map[string]bool
+
+func (e ErasedPlayers) Has(sourceID string) bool { return e[ErasedSourceID(sourceID)] }
+
+func (s *Store) ErasedPlayers(ctx context.Context) (ErasedPlayers, error) {
 	rows, err := s.db.QueryContext(ctx, "SELECT source_id FROM players WHERE erased_at IS NOT NULL AND source_id IS NOT NULL")
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	out := map[string]bool{}
+	out := ErasedPlayers{}
 	for rows.Next() {
 		var id string
 		if err := rows.Scan(&id); err != nil {

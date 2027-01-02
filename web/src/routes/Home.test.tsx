@@ -49,6 +49,14 @@ test("a live stream is featured with links to the stream and the match", async (
   expect(document.querySelector("iframe")).toBeNull();
 });
 
+test("a stream of a hidden profile names nobody", async () => {
+  stubAPI({ "/api/public/streams": { streams: [stream(127, { isLive: true, mainStreamer: null, streamer: null })] } });
+  renderWithProviders(<Home />);
+  const card = within(await featured());
+  expect(card.getByRole("link", { name: /Zum Stream/ })).toBeInTheDocument();
+  expect(card.queryByText(/Gestreamt von/)).not.toBeInTheDocument();
+});
+
 test("otherwise the next stream within a week is featured", async () => {
   stubAPI({
     "/api/public/streams": {

@@ -651,7 +651,9 @@ export const admin = {
     erase: "Anonymisieren",
     eraseConfirm: (name: string) => `${name} anonymisieren?`,
     eraseHint:
-      "Für eine Löschung auf Wunsch der Person. In allen Ergebnissen steht dann „Gelöschte Person“ statt des Namens, und das Profil bekommt eine neue Adresse. Spitzname, Discord-Name, Foto, frühere Adressen und die Nennungen im Aktivitätsprotokoll werden gelöscht. Kader, Tische und Decks bleiben bei den Teams. Das lässt sich nicht rückgängig machen.",
+      "Für eine Löschung auf Wunsch der Person. In allen Ergebnissen steht dann „Gelöschte Person“ statt des Namens, und das Profil bekommt eine neue Adresse. Spitzname, Discord-Name, Foto, frühere Adressen, die Namen der eigenen Decks und die Nennungen im Aktivitätsprotokoll werden gelöscht. Kader, Tische und Decks bleiben bei den Teams. Das lässt sich nicht rückgängig machen.",
+    eraseByHand:
+      "Freie Texte anderer musst du selbst prüfen, der Name kann dort noch stehen: News, Match-Chat, Begründungen zu Kader, Ergebnis und abgelehnten Decks, Verwarnungen und Punktabzüge des Teams, die Namen anderer Decks und die Platzierungen bei den Set Champs.",
     eraseNameLabel: (name: string) => `Zur Bestätigung „${name}“ eingeben`,
     eraseButton: "Endgültig anonymisieren",
     erasedDone: "Person anonymisiert",

@@ -801,13 +801,19 @@ func hasWarnings(ctx context.Context, q querier, playerID int64) (bool, error) {
 }
 
 // scrubWarnings empties the free texts about a player who is being erased:
-// their warnings' notes and the reasons of deductions issued with them. The
-// warnings stay, linked to the anonymised player.
+// their warnings' notes, the reasons of deductions issued with them, and the
+// name in a draft room's warnings. The warnings stay, linked to the anonymised
+// player.
 func scrubWarnings(ctx context.Context, tx *sql.Tx, playerID int64) error {
 	if _, err := tx.ExecContext(ctx, "UPDATE warnings SET note = '' WHERE player_id = ?", playerID); err != nil {
 		return err
 	}
-	_, err := tx.ExecContext(ctx, "UPDATE point_deductions SET reason = '' WHERE warning_id IN (SELECT id FROM warnings WHERE player_id = ?)", playerID)
+	if _, err := tx.ExecContext(ctx, "UPDATE point_deductions SET reason = '' WHERE warning_id IN (SELECT id FROM warnings WHERE player_id = ?)", playerID); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `UPDATE room_events SET payload = json_set(payload, '$.playerName', ?1)
+		WHERE type = 'warning' AND (payload ->> 'player' = ?2 OR payload ->> 'warning' IN (SELECT id FROM warnings WHERE player_id = ?2))`,
+		ErasedName, playerID)
 	return err
 }
 

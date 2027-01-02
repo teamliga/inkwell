@@ -11,7 +11,7 @@ export const contact = {
     messageLabel: "Deine Nachricht",
     messageHint: "Mindestens 10 Zeichen.",
     honeypot: "Bitte leer lassen",
-    privacy: "Wir nutzen deine Angaben nur, um dir zu antworten, und löschen sie danach. Mehr dazu in der",
+    privacy: "Wir nutzen deine Angaben nur, um dir zu antworten. Wir löschen sie 180 Tage nach der Bearbeitung, spätestens nach 2 Jahren. Mehr dazu in der",
     privacyLink: "Datenschutzerklärung",
     send: "Absenden",
     sending: "Wird gesendet …",

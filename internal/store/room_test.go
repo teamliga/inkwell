@@ -376,10 +376,28 @@ func TestRoomWarning(t *testing.T) {
 	if len(st.Warnings) != 1 || st.Warnings[0].PlayerName == nil || *st.Warnings[0].PlayerName != "P4" || st.Warnings[0].CategoryName == "" {
 		t.Errorf("room warnings %+v", st.Warnings)
 	}
+	for _, other := range []int64{5, 6} {
+		if _, err := s.RoomCommand(ctx, 1, draft.Command{Type: draft.ActWarn, Team: draft.SideB, Player: &other, Category: category}, r.judge, roomStart); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// An import that merges P5 into P4 moves the warning, not the room's event.
+	mustExec(t, s, "UPDATE warnings SET player_id = 4 WHERE player_id = 5")
+	if _, err := s.ErasePlayer(ctx, player, nil); err != nil {
+		t.Fatal(err)
+	}
+	room, _ = s.Room(ctx, 1)
+	st, _ = draft.Replay(room, roomStart)
+	if len(st.Warnings) != 3 || *st.Warnings[0].PlayerName != ErasedName || *st.Warnings[1].PlayerName != ErasedName || *st.Warnings[2].PlayerName != "P6" {
+		t.Errorf("room warnings after erasing P4: %s", rows(t, s, "SELECT payload FROM room_events WHERE type = 'warning' ORDER BY seq"))
+	}
+	if got := rows(t, s, "SELECT count(*) FROM room_events WHERE instr(payload, 'P4') + instr(payload, 'P5') > 0"); got != "0" {
+		t.Errorf("%s room events still name the erased player", got)
+	}
 	if _, err := s.RoomCommand(ctx, 1, draft.Command{Type: draft.ActWarn, Team: draft.SideB, Category: category}, r.a, roomStart); !errors.Is(err, draft.ErrForbidden) {
 		t.Errorf("a team warns: %v", err)
 	}
-	if got := rows(t, s, "SELECT count(*) FROM warnings"); got != "1" {
+	if got := rows(t, s, "SELECT count(*) FROM warnings"); got != "3" {
 		t.Errorf("%s warnings after a refused one", got)
 	}
 }

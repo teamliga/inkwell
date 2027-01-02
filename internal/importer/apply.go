@@ -1,6 +1,7 @@
 package importer
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -44,7 +45,7 @@ func Apply(ctx context.Context, st *store.Store, plan *Plan, sink FileSink, dry 
 		return nil, ErrDemoDatabase
 	}
 	diff := &Diff{Warnings: slices.Clone(plan.Warnings)}
-	erased, err := st.ErasedPlayerSources(ctx)
+	erased, err := st.ErasedPlayers(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -60,7 +61,7 @@ func Apply(ctx context.Context, st *store.Store, plan *Plan, sink FileSink, dry 
 	err = st.Write(ctx, func(tx *sql.Tx) error {
 		w := &writer{ctx: ctx, tx: tx, plan: plan, paths: paths, diff: diff,
 			teams: map[string]int64{}, players: map[string]int64{}, matchdays: map[string]int64{}, matches: map[string]int64{},
-			streamers: map[string]int64{}, editedMatches: map[string]bool{}, teamKeys: map[string]string{},
+			streamers: map[string]int64{}, editedMatches: map[string]bool{}, teamKeys: map[string]string{}, erasedPlayers: map[string]string{},
 			kept: map[string]map[string]string{}, removed: map[seasonTeam]bool{}, now: time.Now().UTC().Format(time.RFC3339)}
 		demo, err := store.DemoSeeded(ctx, tx)
 		if err != nil {
@@ -84,7 +85,7 @@ func Apply(ctx context.Context, st *store.Store, plan *Plan, sink FileSink, dry 
 		if err != nil {
 			return err
 		}
-		compare(diff, plan, w.teamKeys, w.kept, before, after)
+		compare(diff, plan, w.teamKeys, w.erasedPlayers, w.kept, before, after)
 		if diff.Empty() {
 			return errNoChange
 		}
@@ -183,14 +184,14 @@ type fileKey struct{ kind, owner string }
 
 // saveFiles fetches the plan's files, except the photos of players erased on
 // request: those must not come back, not even unused on disk.
-func saveFiles(ctx context.Context, plan *Plan, sink FileSink, dry bool, diff *Diff, erased map[string]bool) (map[fileKey]string, error) {
+func saveFiles(ctx context.Context, plan *Plan, sink FileSink, dry bool, diff *Diff, erased store.ErasedPlayers) (map[fileKey]string, error) {
 	paths := map[fileKey]string{}
 	if sink == nil {
 		return paths, nil
 	}
 	seen := map[string]bool{}
 	for _, f := range plan.Files {
-		if f.Kind == FilePhoto && erased[f.OwnerSourceID] {
+		if f.Kind == FilePhoto && erased.Has(f.OwnerSourceID) {
 			continue
 		}
 		saved, err := sink.Save(ctx, f, dry)
@@ -229,6 +230,8 @@ type writer struct {
 	nextFreeMatchID                               int64
 	// A plan team's source_id → the one its row keeps (see adoptTeam).
 	teamKeys map[string]string
+	// The source_id of a plan player erased here → the one their row has now.
+	erasedPlayers map[string]string
 	// Table → the diff key of a row not written → why.
 	kept map[string]map[string]string
 	// The plan's teams an admin took out of a season.
@@ -548,12 +551,14 @@ func (w *writer) writeSeasonTeams() error {
 func (w *writer) writePlayers() error {
 	for _, p := range w.plan.Players {
 		var erased int64
-		err := w.tx.QueryRowContext(w.ctx, "SELECT id FROM players WHERE source_id = ? AND erased_at IS NOT NULL", p.SourceID).Scan(&erased)
+		key := store.ErasedSourceID(p.SourceID)
+		err := w.tx.QueryRowContext(w.ctx, "SELECT id FROM players WHERE source_id = ?", key).Scan(&erased)
 		switch {
 		case err == nil:
 			// Erased on request: the results stay theirs, the details stay gone.
 			w.players[p.SourceID] = erased
-			w.keep("players", p.SourceID, "erased")
+			w.erasedPlayers[p.SourceID] = key
+			w.keep("players", key, "erased")
 			continue
 		case !errors.Is(err, sql.ErrNoRows):
 			return err
@@ -857,9 +862,13 @@ func (w *writer) writeDecks() error {
 		if err != nil {
 			return err
 		}
+		name := d.Name
+		if _, erased := w.erasedPlayers[d.PlayerSourceID]; erased {
+			name = nil
+		}
 		_, err = w.upsert("deck_submissions", d.SourceID, d.ID,
 			[]string{"match_id", "team_id", "slot", "player_id", "name", "inks", "list"},
-			[]any{w.matches[match], team, d.Slot, player, d.Name, d.Inks, d.List})
+			[]any{w.matches[match], team, d.Slot, player, name, d.Inks, d.List})
 		if err != nil {
 			return err
 		}
@@ -1354,13 +1363,9 @@ func formatValue(v any) string {
 	return fmt.Sprint(v)
 }
 
-func planKeys(plan *Plan, teamKeys map[string]string) map[string]map[string]bool {
-	team := func(sourceID string) string {
-		if k, ok := teamKeys[sourceID]; ok {
-			return k
-		}
-		return sourceID
-	}
+func planKeys(plan *Plan, teamKeys, erasedPlayers map[string]string) map[string]map[string]bool {
+	team := func(sourceID string) string { return cmp.Or(teamKeys[sourceID], sourceID) }
+	player := func(sourceID string) string { return cmp.Or(erasedPlayers[sourceID], sourceID) }
 	keys := map[string]map[string]bool{}
 	add := func(table, key string) {
 		if keys[table] == nil {
@@ -1378,10 +1383,10 @@ func planKeys(plan *Plan, teamKeys map[string]string) map[string]map[string]bool
 		add("season_teams", fmt.Sprintf("%d %s", st.SeasonID, team(st.TeamSourceID)))
 	}
 	for _, p := range plan.Players {
-		add("players", p.SourceID)
+		add("players", player(p.SourceID))
 	}
 	for _, r := range plan.Rosters {
-		add("rosters", fmt.Sprintf("%d %s", r.SeasonID, r.PlayerSourceID))
+		add("rosters", fmt.Sprintf("%d %s", r.SeasonID, player(r.PlayerSourceID)))
 	}
 	for _, md := range plan.Matchdays {
 		add("matchdays", md.SourceID)
@@ -1406,8 +1411,8 @@ func planKeys(plan *Plan, teamKeys map[string]string) map[string]map[string]bool
 
 // compare fills diff from the snapshots. kept is what the writer didn't write
 // (see writer.kept); a roster is kept per season and team, as season_teams keys.
-func compare(diff *Diff, plan *Plan, teamKeys map[string]string, kept map[string]map[string]string, before, after *dbSnapshot) {
-	keys := planKeys(plan, teamKeys)
+func compare(diff *Diff, plan *Plan, teamKeys, erasedPlayers map[string]string, kept map[string]map[string]string, before, after *dbSnapshot) {
+	keys := planKeys(plan, teamKeys, erasedPlayers)
 	for _, spec := range diffTables {
 		b, a, inPlan := before.tables[spec.name], after.tables[spec.name], keys[spec.name]
 		td := TableDiff{Table: spec.name}

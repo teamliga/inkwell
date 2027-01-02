@@ -267,3 +267,18 @@ func TestVerifyFailsASubWhoseOwnGamesAreMappedWrong(t *testing.T) {
 		t.Errorf("report:\n%s", out)
 	}
 }
+
+func TestVerifyKnowsAnErasedPlayer(t *testing.T) {
+	db := newTestDB(t)
+	plan := testPlan()
+	apply(t, db, plan)
+	snap := ownSnapshot(t, db)
+	if _, err := db.st.ErasePlayer(context.Background(), db.id(t, "SELECT id FROM players WHERE slug = 'nova'"), nil); err != nil {
+		t.Fatal(err)
+	}
+	apply(t, db, plan)
+	r := verify(t, db, snap, plan)
+	if r.Failed() {
+		t.Errorf("report:\n%s", r)
+	}
+}

@@ -10,7 +10,7 @@ import (
 // AdminEdits is what admins changed in imported rows, which an import run keeps.
 type AdminEdits struct {
 	Teams []EditedTeam
-	// By source_id.
+	// By source_id, with the erased ones (see ErasedSourceID).
 	Players map[string]string
 	// Seasons whose settings, or a team's entry in which, an admin changed.
 	Settings, Entries map[int64]bool
@@ -56,7 +56,7 @@ func (s *Store) AdminEdits(ctx context.Context) (AdminEdits, error) {
 		e.Teams = append(e.Teams, EditedTeam{source.String, slug, name})
 	})
 	if err == nil {
-		err = each("SELECT source_id, slug FROM players WHERE edited_at IS NOT NULL AND source_id IS NOT NULL",
+		err = each("SELECT source_id, slug FROM players WHERE (edited_at IS NOT NULL OR erased_at IS NOT NULL) AND source_id IS NOT NULL",
 			[]any{&source, &slug}, func() { e.Players[source.String] = slug })
 	}
 	if err == nil {

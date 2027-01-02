@@ -548,6 +548,21 @@ func TestNotifyStreamsOfTheDay(t *testing.T) {
 	}
 }
 
+func TestNotifyStreamsLeavesOutAHiddenStreamer(t *testing.T) {
+	s, _ := league(t)
+	d, h := testDiscord(t, status(http.StatusNoContent, ""))
+	n := &Notifier{Store: s, Mail: &fakeMail{}, Discord: d, PublicURL: "https://liga.example"}
+	run(t, n, t0)
+	exec(t, s, `UPDATE matches SET scheduled_at = '2026-12-03T18:00:00Z' WHERE id = 20;
+		INSERT INTO streamers (id, slug, name, public, created_at) VALUES (1, 'sina', 'Sina', 0, '2026-11-01T00:00:00Z');
+		INSERT INTO streams (match_id, streamer_id, co_streamer, channel, claimed_at) VALUES (20, 1, 'Kim', 'own', '2026-11-01T00:00:00Z')`)
+	run(t, n, time.Date(2026, 12, 3, 8, 0, 0, 0, time.UTC))
+	post, _ := h.last.Load().(string)
+	if !strings.Contains(post, "Soot Crows vs Bramble Badgers") || strings.Contains(post, "Sina") || strings.Contains(post, "Kim") {
+		t.Fatalf("post = %q", post)
+	}
+}
+
 // purposeHooks sends each purpose to its own webhook, and skips streams.
 type purposeHooks map[string]*Discord
 

@@ -80,7 +80,7 @@ test("the streamer team lists public streamers with photo or monogram, links and
     "/api/public/streams": {
       streams: [
         stream(127, { coStreamer: "Kim" }),
-        stream(126, { isLive: true, scheduledAt: new Date(Date.now() - 3600_000).toISOString() }),
+        stream(126, { isLive: true, scheduledAt: new Date(Date.now() - 3600_000).toISOString(), mainStreamer: null, streamer: null }),
         stream(101, { hasResult: true, scheduledAt: "2026-11-01T15:00:00Z", vodUrl: "https://twitch.tv/videos/1", pairing: "Glimmer Gang - Lore Owls" }),
       ],
     },
@@ -102,6 +102,7 @@ test("the streamer team lists public streamers with photo or monogram, links and
   expect(rows).toHaveLength(2);
   expect(within(rows[0]).getByText("LIVE")).toBeInTheDocument();
   expect(within(rows[0]).getByRole("link", { name: /Jetzt zuschauen/ })).toHaveAttribute("href", "https://twitch.tv/ltd1");
+  expect(within(rows[0]).queryByText(/^mit /)).not.toBeInTheDocument();
   expect(within(rows[1]).getByRole("link", { name: "mit Demo-Streamer und Kim" })).toHaveAttribute("href", "/streamer-team/demo-streamer");
   expect(within(rows[1]).getByRole("link", { name: /Auf Twitch/ })).toBeInTheDocument();
   expect(within(rows[1]).getByText(/Division 1 · Spieltag 7 · Liga-Kanal 1/)).toBeInTheDocument();
