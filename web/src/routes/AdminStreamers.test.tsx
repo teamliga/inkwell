@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 import App from "../App";
-import type { AdminStreamer, AdminStreamers, AdminStreams, AdminTwitch } from "../api/adminStreamers";
+import type { AdminStreamer, AdminStreamers, AdminStreams } from "../api/adminStreamers";
 import { renderWithProviders } from "../test/render";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -59,17 +59,9 @@ const streams = (): AdminStreams => ({
   ],
 });
 
-const twitch = (): AdminTwitch => ({
-  enabled: true,
-  channels: [
-    { channel: "ltd1", login: "lorcanaliga", connectedAt: "2026-11-01T10:00:00Z" },
-    { channel: "ltd2", login: null, connectedAt: null },
-  ],
-});
-
 function fake(over: { list?: AdminStreamers; streams?: AdminStreams } = {}) {
   const calls: Call[] = [];
-  const state = { list: list(), streams: streams(), twitch: twitch(), ...over };
+  const state = { list: list(), streams: streams(), ...over };
   const json = (b: unknown, status = 200) => Response.json(b, { status });
   vi.stubGlobal(
     "fetch",
@@ -88,11 +80,6 @@ function fake(over: { list?: AdminStreamers; streams?: AdminStreams } = {}) {
       if (url === "/api/admin/streamers/3/call") {
         state.list.streamers[0].callDone = sent.done;
         return json(state.list);
-      }
-      if (url === "/api/admin/twitch") return json(state.twitch);
-      if (url === "/api/admin/twitch/ltd1/disconnect") {
-        state.twitch.channels[0] = { channel: "ltd1", login: null, connectedAt: null };
-        return json(state.twitch);
       }
       if (url === "/api/admin/streams") return json(state.streams);
       if (url === "/api/admin/streams/127") {
@@ -175,30 +162,6 @@ test("deleting a streamer with streams is blocked", async () => {
   render("/admin/streamer");
   await user.click(await screen.findByRole("button", { name: "Aktionen für Demo-Streamer" }));
   expect(await screen.findByRole("menuitem", { name: /Löschen/ })).toHaveAttribute("aria-disabled", "true");
-});
-
-test("the Twitch box connects by plain link, disconnects after confirming, and says how OAuth went", async () => {
-  const calls = fake();
-  const user = userEvent.setup();
-  render("/admin/streamer?twitch=ok");
-  expect(await screen.findByText("Twitch-Kanal verbunden.")).toBeInTheDocument();
-  await vi.waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(/^\/admin\/streamer$/));
-  expect(await screen.findByText(/Verbunden als lorcanaliga/)).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Liga-Kanal 2 mit Twitch verbinden" })).toHaveAttribute("href", "/api/admin/twitch/connect/ltd2");
-  expect(screen.getByRole("link", { name: "Liga-Kanal 1 mit Twitch verbinden" })).toHaveAttribute("href", "/api/admin/twitch/connect/ltd1");
-
-  await user.click(screen.getByRole("button", { name: "Liga-Kanal 1 trennen" }));
-  const dialog = within(await screen.findByRole("dialog", { name: "Liga-Kanal 1 trennen?" }));
-  expect(posts(calls)).toEqual([]);
-  await user.click(dialog.getByRole("button", { name: "Trennen" }));
-  await vi.waitFor(() => expect(screen.queryByText(/Verbunden als lorcanaliga/)).not.toBeInTheDocument());
-  expect(posts(calls).map((c) => c.url)).toEqual(["/api/admin/twitch/ltd1/disconnect"]);
-});
-
-test("a failed Twitch connection says so", async () => {
-  fake();
-  render("/admin/streamer?twitch=error");
-  expect(await screen.findByText(/Twitch hat die Verbindung nicht bestätigt/)).toBeInTheDocument();
 });
 
 test("the streams tab assigns a stream to another streamer and links the CSV", async () => {

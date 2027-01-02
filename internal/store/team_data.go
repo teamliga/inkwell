@@ -21,8 +21,7 @@ type MatchCrew struct {
 func (s *Store) TeamMatchCrew(ctx context.Context, teamID, seasonID int64) (map[int64]MatchCrew, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT m.id, nullif(ja.name, ''), CASE WHEN st.public THEN st.name END,
 		coalesce(m.stream_url,
-		         CASE WHEN x.channel IN ('ltd1', 'ltd2') THEN (SELECT 'https://www.twitch.tv/' || login FROM twitch_channels WHERE channel = x.channel)
-		              WHEN x.channel = 'own' AND st.public THEN coalesce(st.stream_url, st.twitch) END),
+		         CASE WHEN x.channel = 'own' AND st.public THEN coalesce(st.stream_url, st.twitch) END),
 		m.vod_url
 		FROM matches m
 		LEFT JOIN accounts ja ON ja.id = m.judge_id

@@ -94,9 +94,6 @@ Wir verkaufen keine Daten und geben sie nur weiter, soweit es hier steht.
 {{- if .Discord}}
 - **Discord:** Ergebnisse, News und Streamtermine veröffentlichen wir auch auf dem Discord-Server der Liga, Rufe nach einem Judge in einem Kanal für die Judges (Discord Netherlands B.V., Niederlande; Verarbeitung auch in den USA, [[Grundlage der Übermittlung in die USA nach der Datenschutzerklärung von Discord nennen, etwa den Angemessenheitsbeschluss zum EU-US Data Privacy Framework]]). Genannt werden Teams und bei Streams die streamende Person, soweit sie öffentlich ist.
 {{- end}}
-{{- if .Twitch}}
-- **Twitch:** Streamer können ihren Kanal verbinden. Dann speichern wir Kanalkennung, Kanalnamen und verschlüsselte Zugangsschlüssel und setzen über Twitch (Twitch Interactive, Inc., USA; [[Grundlage der Übermittlung in die USA nach der Datenschutzerklärung von Twitch nennen]]) Titel, Werbung und Raids. Trennen geht jederzeit im Streamerprofil, wir löschen dann die Zugangsschlüssel. Die Freigabe selbst entfernst du in den Einstellungen deines Twitch-Kontos. Zuschauer sind davon nicht betroffen: Streams binden wir nicht ein, sondern verlinken sie.
-{{- end}}
 
 Links zu anderen Seiten übertragen Daten erst, wenn du sie anklickst. Es gilt dann die Datenschutzerklärung der jeweiligen Seite.
 

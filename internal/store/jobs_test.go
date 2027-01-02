@@ -17,8 +17,6 @@ func TestCleanupExpired(t *testing.T) {
 			(x'01', ?1, ?2, ?2, ?2), (x'02', ?1, ?2, ?2, ?3);
 		INSERT INTO tokens (token_hash, kind, account_id, created_at, expires_at, used_at) VALUES
 			(x'11', 'reset', ?1, ?2, ?2, NULL), (x'12', 'reset', ?1, ?2, ?3, ?2), (x'13', 'reset', ?1, ?2, ?3, NULL);
-		INSERT INTO twitch_oauth_states (state_hash, channel, account_id, expires_at) VALUES
-			(x'21', 'ltd1', ?1, ?2), (x'22', 'ltd2', ?1, ?3);
 		-- Match 23 was on 2 December (links end 2 days after it), 22 on 15 December
 		-- but moved to the 19th; 20 has no date (links end 30 days after they were made).
 		UPDATE matches SET scheduled_at = '2026-12-19T18:00:00Z' WHERE id = 22;
@@ -38,7 +36,7 @@ func TestCleanupExpired(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The signup's own session (idle since t0) and used invite count too.
-	if c != (Cleaned{Sessions: 2, Tokens: 3, TwitchStates: 1, CasterLinks: 2, JudgeTests: 2}) {
+	if c != (Cleaned{Sessions: 2, Tokens: 3, CasterLinks: 2, JudgeTests: 2}) {
 		t.Fatalf("cleaned %+v", c)
 	}
 	left := func(query string) []string {

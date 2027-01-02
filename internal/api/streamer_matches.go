@@ -63,9 +63,6 @@ type streamMatchJSON struct {
 	Active        bool             `json:"active"`
 	CanRelease    bool             `json:"canRelease"`
 	Stats         *streamStatsJSON `json:"stats"`
-	Twitch        struct {
-		Connected bool `json:"connected"`
-	} `json:"twitch"`
 }
 
 type streamMatchesJSON struct {
@@ -100,7 +97,7 @@ func matchdayLabel(no *int) *string {
 	return &l
 }
 
-func (a *API) toStreamMatches(list []store.StreamMatch, mine bool, active int64, twitchOn bool) []streamMatchJSON {
+func (a *API) toStreamMatches(list []store.StreamMatch, mine bool, active int64) []streamMatchJSON {
 	out := make([]streamMatchJSON, len(list))
 	for i, m := range list {
 		out[i] = streamMatchJSON{
@@ -109,7 +106,6 @@ func (a *API) toStreamMatches(list []store.StreamMatch, mine bool, active int64,
 			HasResult: m.HasResult, IsLive: m.IsLive, InReview: m.InReview, Fits: m.Fits, Channel: m.Channel, CoStreamer: m.CoStreamer,
 			Active: mine && m.ID == active, CanRelease: mine && m.CanRelease(a.now()), Stats: toStreamStats(m.Stats),
 		}
-		out[i].Twitch.Connected = m.TwitchConnected && twitchOn
 	}
 	return out
 }
@@ -127,8 +123,7 @@ func (a *API) writeStreamMatches(w http.ResponseWriter, r *http.Request, st stor
 	if err != nil {
 		return err
 	}
-	twitchOn := a.twitchEnabled(r.Context())
-	writeJSON(w, streamMatchesJSON{a.toStreamMatches(mine, true, active, twitchOn), a.toStreamMatches(open, false, 0, twitchOn)})
+	writeJSON(w, streamMatchesJSON{a.toStreamMatches(mine, true, active), a.toStreamMatches(open, false, 0)})
 	return nil
 }
 

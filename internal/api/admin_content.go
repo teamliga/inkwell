@@ -93,7 +93,7 @@ func (a *API) adminPage(w http.ResponseWriter, r *http.Request) error {
 // integrations that are set up now; nothing is saved.
 func (a *API) adminPageDraft(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
-	site := legal.Site{SessionCookie: a.cookieName(), Mail: a.mailOn(ctx), Twitch: a.twitchEnabled(ctx), Offsite: a.offsiteOn(), SetChamps: a.setChamps}
+	site := legal.Site{SessionCookie: a.cookieName(), Mail: a.mailOn(ctx), Offsite: a.offsiteOn(), SetChamps: a.setChamps}
 	if a.settings != nil {
 		for _, purpose := range settings.DiscordPurposes {
 			site.Discord = site.Discord || a.settings.Webhook(ctx, purpose) != nil

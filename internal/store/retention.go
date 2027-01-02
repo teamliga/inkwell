@@ -193,8 +193,7 @@ func (s *Store) PruneAccounts(ctx context.Context, now time.Time) (int64, error)
 	return n, errors.Join(errs...)
 }
 
-// releaseStreamer leaves the account's streamer profile without an account and
-// without access to the person's Twitch channel.
+// releaseStreamer leaves the account's streamer profile without an account.
 func releaseStreamer(ctx context.Context, tx *sql.Tx, accountID int64) error {
 	var id int64
 	var name string
@@ -203,9 +202,6 @@ func releaseStreamer(ctx context.Context, tx *sql.Tx, accountID int64) error {
 		return nil
 	}
 	if err != nil {
-		return err
-	}
-	if _, err := tx.ExecContext(ctx, "DELETE FROM streamer_twitch WHERE streamer_id = ?", id); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, "UPDATE streamers SET account_id = NULL WHERE id = ?", id); err != nil {

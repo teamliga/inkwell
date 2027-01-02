@@ -9,10 +9,8 @@ import (
 	"inkwell/internal/demo"
 	"inkwell/internal/jobs"
 	"inkwell/internal/mail"
-	"inkwell/internal/secretbox"
 	"inkwell/internal/settings"
 	"inkwell/internal/store"
-	"inkwell/internal/twitch"
 )
 
 type API struct {
@@ -33,11 +31,6 @@ type API struct {
 	views    *Views
 	viewPage func(r *http.Request, path string) (string, bool)
 	hub      *roomHub
-	// Seals the Twitch tokens; nil: INKWELL_SECRET_KEY unset, Twitch off.
-	secrets *secretbox.Box
-	// The env file's Twitch app (TWITCH_CLIENT_ID/SECRET), or nil; one stored
-	// in the settings takes its place (twitchClient).
-	twitch *twitch.Client
 	// The integrations an admin sets up (/admin/integrationen); nil: only
 	// the env file's values, nothing to edit.
 	settings *settings.Settings
@@ -85,7 +78,6 @@ func New(s *store.Store, publicURL string) *API {
 	a.routeJudgeTest()
 	a.routeStreamer()
 	a.routeCasters()
-	a.routeTwitch()
 	a.routeSetChamps()
 	a.routeSponsors()
 	a.routeRecruit()
@@ -131,12 +123,6 @@ func (a *API) WithClock(now func() time.Time) *API {
 
 func (a *API) WithSetChamps() *API {
 	a.setChamps = true
-	return a
-}
-
-// WithSecrets turns on what needs INKWELL_SECRET_KEY: the Twitch tokens.
-func (a *API) WithSecrets(b *secretbox.Box) *API {
-	a.secrets = b
 	return a
 }
 

@@ -166,16 +166,16 @@ func (s *Store) Backup(ctx context.Context, path string) error {
 
 // Cleaned counts what CleanupExpired deleted.
 type Cleaned struct {
-	Sessions, Tokens, TwitchStates, CasterLinks, JudgeTests int64
+	Sessions, Tokens, CasterLinks, JudgeTests int64
 }
 
 func (c Cleaned) Total() int64 {
-	return c.Sessions + c.Tokens + c.TwitchStates + c.CasterLinks + c.JudgeTests
+	return c.Sessions + c.Tokens + c.CasterLinks + c.JudgeTests
 }
 
 // CleanupExpired deletes what can't be used any more: expired sessions, used
-// or expired invite and reset links, expired Twitch OAuth states, caster links
-// past their end, and judge tests past their retention.
+// or expired invite and reset links, caster links past their end, and judge
+// tests past their retention.
 func (s *Store) CleanupExpired(ctx context.Context, now time.Time) (Cleaned, error) {
 	var c Cleaned
 	at := stamp(now)
@@ -186,7 +186,6 @@ func (s *Store) CleanupExpired(ctx context.Context, now time.Time) (Cleaned, err
 	}{
 		{&c.Sessions, "DELETE FROM sessions WHERE expires_at <= ?", []any{at}},
 		{&c.Tokens, "DELETE FROM tokens WHERE used_at IS NOT NULL OR expires_at <= ?", []any{at}},
-		{&c.TwitchStates, "DELETE FROM twitch_oauth_states WHERE expires_at <= ?", []any{at}},
 		{&c.CasterLinks, `DELETE FROM caster_links WHERE id IN (SELECT l.id FROM caster_links l JOIN matches m ON m.id = l.match_id
 			WHERE ` + casterExpiry + ` <= ?)`, []any{at}},
 		{&c.JudgeTests, "DELETE FROM judge_tests WHERE submitted_at IS NULL AND expires_at <= ? OR submitted_at <= ?",

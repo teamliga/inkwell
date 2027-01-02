@@ -46,9 +46,6 @@ type StreamMatch struct {
 	Channel    *string
 	CoStreamer *string
 	Stats      *StreamStats
-	// The channel is a league channel connected to Twitch, or the
-	// streamer's own channel, connected by the streamer.
-	TwitchConnected bool
 }
 
 const streamMatchQuery = `
@@ -57,9 +54,7 @@ const streamMatchQuery = `
 	       EXISTS (SELECT 1 FROM streamer_slots s WHERE s.streamer_id = ?1 AND s.starts_at <= m.scheduled_at AND s.ends_at > m.scheduled_at),
 	       m.competition_format IS 'dach2027', m.is_live, m.is_live AND m.in_review, x.streamer_id, x.channel, x.co_streamer, x.stats_at IS NOT NULL, coalesce(x.started_at, ''), coalesce(x.ended_at, ''),
 	       coalesce(x.peak_viewers, 0), coalesce(x.unique_viewers, 0), coalesce(x.unique_chatters, 0), coalesce(x.live_views, 0),
-	       coalesce(x.followers, 0), coalesce(x.subs, 0),
-	       EXISTS (SELECT 1 FROM twitch_channels tc WHERE tc.channel = x.channel)
-	         OR x.channel = 'own' AND EXISTS (SELECT 1 FROM streamer_twitch tw WHERE tw.streamer_id = x.streamer_id)
+	       coalesce(x.followers, 0), coalesce(x.subs, 0)
 	FROM matches m
 	LEFT JOIN matchdays md ON md.id = m.matchday_id
 	JOIN teams ta ON ta.id = m.team_a
@@ -80,7 +75,7 @@ func streamMatches(ctx context.Context, q querier, query string, args ...any) ([
 		if err := rows.Scan(&m.ID, &m.Stage, &m.MatchdayNo, &m.MatchdayFrom, &m.MatchdayTo, &m.Division, &m.ScheduledAt, &m.TeamA.ID, &m.TeamA.Slug, &m.TeamA.Name,
 			&m.TeamB.ID, &m.TeamB.Slug, &m.TeamB.Name, &m.HasResult, &m.Fits, &m.DACH, &m.IsLive, &m.InReview, &m.StreamerID, &m.Channel, &m.CoStreamer,
 			&hasStats, &st.StartedAt, &st.EndedAt, &st.PeakViewers, &st.UniqueViewers, &st.UniqueChatters, &st.LiveViews,
-			&st.Followers, &st.Subs, &m.TwitchConnected); err != nil {
+			&st.Followers, &st.Subs); err != nil {
 			return nil, err
 		}
 		if hasStats {
@@ -622,8 +617,7 @@ const publicStreamQuery = `SELECT m.id, m.season_id, m.competition_format IS 'da
 	(SELECT division FROM season_teams WHERE season_id = m.season_id AND team_id = m.team_a),
 	ta.id, ta.slug, ta.name, tb.id, tb.slug, tb.name, st.id, st.slug, st.name, st.public, x.co_streamer, x.channel,
 	coalesce(m.stream_url,
-	         CASE WHEN x.channel IN ('ltd1', 'ltd2') THEN (SELECT 'https://www.twitch.tv/' || login FROM twitch_channels WHERE channel = x.channel)
-	              WHEN x.channel = 'own' AND st.public THEN coalesce(st.stream_url, st.twitch) END),
+	         CASE WHEN x.channel = 'own' AND st.public THEN coalesce(st.stream_url, st.twitch) END),
 	m.vod_url, m.is_live AND NOT m.in_review, m.is_live AND m.in_review, m.has_result
 	FROM streams x JOIN matches m ON m.id = x.match_id JOIN streamers st ON st.id = x.streamer_id
 	LEFT JOIN matchdays md ON md.id = m.matchday_id

@@ -54,7 +54,4 @@ func apiJobs(s *jobs.Scheduler, st *store.Store, a *api.API) {
 	a.WithJobs(s)
 	s.Add(jobs.ScheduleJob(st, a.ScheduleBound))
 	s.Add(a.LimitsJob())
-	if j := a.TwitchTitleJob(); j != nil {
-		s.Add(*j)
-	}
 }

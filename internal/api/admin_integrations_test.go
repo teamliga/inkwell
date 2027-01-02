@@ -9,7 +9,6 @@ import (
 	"inkwell/internal/mail"
 	"inkwell/internal/secretbox"
 	"inkwell/internal/settings"
-	"inkwell/internal/twitch"
 )
 
 type integrationsResp struct {
@@ -24,12 +23,6 @@ type integrationsResp struct {
 		Hooks  map[string]bool `json:"hooks"`
 		Env    bool            `json:"env"`
 	} `json:"discord"`
-	Twitch struct {
-		Source      string `json:"source"`
-		ClientID    string `json:"clientId"`
-		HasSecret   bool   `json:"hasSecret"`
-		RedirectURL string `json:"redirectUrl"`
-	} `json:"twitch"`
 }
 
 func integrationsAPI(t *testing.T, withKey bool) (*API, *settings.Settings, []string) {
@@ -42,7 +35,6 @@ func integrationsAPI(t *testing.T, withKey bool) (*API, *settings.Settings, []st
 			t.Fatal(err)
 		}
 		cfg.Secrets = box
-		a.WithSecrets(box)
 	}
 	a.WithSettings(cfg).WithMail(settings.Mailer{Settings: cfg})
 	_, session := loggedIn(t, s, "admin@example.org", "admin")
@@ -55,8 +47,7 @@ func TestIntegrationsMail(t *testing.T) {
 	wantStatus(t, get(t, a, "/api/admin/integrations", cookieOf(mgr)...), http.StatusForbidden, "forbidden")
 
 	got := decode[integrationsResp](t, get(t, a, "/api/admin/integrations", admin...).Body.Bytes())
-	if !got.SecretKey || got.Mail.Source != "log" || got.Discord.Source != "off" || got.Twitch.Source != "off" ||
-		got.Twitch.RedirectURL != "https://liga.example/api/twitch/callback" {
+	if !got.SecretKey || got.Mail.Source != "log" || got.Discord.Source != "off" {
 		t.Fatalf("before %+v", got)
 	}
 
@@ -182,28 +173,5 @@ func TestIntegrationsDiscord(t *testing.T) {
 	wantStatus(t, post(t, a, "/api/admin/integrations/discord", `{"hooks":{"default":""}}`, admin...), http.StatusOK, "")
 	if h := cfg.Webhook(ctx, settings.DiscordResults); h == nil || h.URL != cfg.EnvDiscord {
 		t.Errorf("with no stored hooks, results go to %+v", h)
-	}
-}
-
-func TestIntegrationsTwitchApp(t *testing.T) {
-	f := twitchAPI(t)
-	cfg := &settings.Settings{Store: f.s, Secrets: f.a.secrets}
-	f.a.WithSettings(cfg)
-	// The env file's app is wrong; the stored one is the fake's.
-	f.a.WithTwitch(&twitch.Client{ClientID: "wrong", ClientSecret: "wrong", AuthBase: f.fake.URL, APIBase: f.fake.URL})
-	got := decode[integrationsResp](t, get(t, f.a, "/api/admin/integrations", f.admin...).Body.Bytes())
-	if got.Twitch.Source != "env" || got.Twitch.ClientID != "wrong" {
-		t.Fatalf("env app %+v", got.Twitch)
-	}
-	wantStatus(t, post(t, f.a, "/api/admin/integrations/twitch", `{"clientId":"cid"}`, f.admin...), http.StatusBadRequest, "bad_request")
-	rec := post(t, f.a, "/api/admin/integrations/twitch", `{"clientId":"cid","clientSecret":"csecret"}`, f.admin...)
-	wantStatus(t, rec, http.StatusOK, "")
-	if got := decode[integrationsResp](t, rec.Body.Bytes()); got.Twitch.Source != "settings" || got.Twitch.ClientID != "cid" || !got.Twitch.HasSecret ||
-		strings.Contains(rec.Body.String(), "csecret") {
-		t.Fatalf("saved %s", rec.Body)
-	}
-	connectLtd1(t, f)
-	if n := sqlString(t, f.s, "SELECT login FROM twitch_channels WHERE channel = 'ltd1'"); n != "teamliga1" {
-		t.Fatalf("connect with the stored app: %q", n)
 	}
 }

@@ -1,5 +1,5 @@
-// Package secretbox encrypts fields at rest (Twitch tokens, the integrations'
-// secrets) with AES-256-GCM under the key in INKWELL_SECRET_KEY.
+// Package secretbox encrypts fields at rest (the integrations' secrets)
+// with AES-256-GCM under the key in INKWELL_SECRET_KEY.
 package secretbox
 
 import (

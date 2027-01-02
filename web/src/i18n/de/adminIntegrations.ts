@@ -1,9 +1,9 @@
 export const adminIntegrations = {
   integrations: {
     intro:
-      "Mailserver, Discord und Twitch richtet ihr hier ein, ohne dass jemand an den Server muss. Was hier gespeichert ist, gilt vor den Werten aus der Server-Konfiguration. Passwörter, Webhooks und Secrets zeigt die Seite nie wieder an, nur ob eines gespeichert ist.",
+      "Mailserver und Discord richtet ihr hier ein, ohne dass jemand an den Server muss. Was hier gespeichert ist, gilt vor den Werten aus der Server-Konfiguration. Passwörter und Webhooks zeigt die Seite nie wieder an, nur ob eins gespeichert ist.",
     noKey:
-      "Der Server hat keinen INKWELL_SECRET_KEY. Ohne ihn lassen sich keine Passwörter, Webhooks oder Secrets speichern, und Twitch bleibt aus. Den Schlüssel trägt, wer den Server betreibt, in die Server-Konfiguration ein.",
+      "Der Server hat keinen INKWELL_SECRET_KEY. Ohne ihn lassen sich keine Passwörter oder Webhooks speichern. Den Schlüssel trägt, wer den Server betreibt, in die Server-Konfiguration ein.",
     source: {
       settings: "Hier eingerichtet",
       env: "Aus der Server-Konfiguration",
@@ -50,15 +50,6 @@ export const adminIntegrations = {
       test: (purpose: string) => `Testnachricht: ${purpose}`,
       testShort: "Testnachricht",
       testSent: "Testnachricht gepostet",
-    },
-    twitch: {
-      title: "Twitch",
-      intro:
-        "Mit einer Twitch-App verbinden Streamer ihren eigenen Kanal und die Liga ihre Ligakanäle, um Titel, Werbung und Raids aus Inkwell zu steuern. Die App legt ihr unter dev.twitch.tv an.",
-      redirect: "OAuth-Redirect-URL für die App",
-      clientId: "Client-ID",
-      clientSecret: "Client-Secret",
-      channels: "Die Ligakanäle verbindet ihr unter Streamer.",
     },
   },
 };
