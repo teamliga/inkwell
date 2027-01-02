@@ -184,7 +184,13 @@ func tieOfficialResult(ctx context.Context, q querier, t TransitionAdmin, tie Tr
 
 func (off tieOfficial) agrees(tie TransitionTie) bool {
 	return tie.Recorded && off.winner == tie.Winner &&
-		(off.score == nil || (*off.score == tie.Score && off.ruling == tie.Ruling))
+		(off.score == nil || (*off.score == tie.Score && sameRuling(off.ruling, tie.Ruling)))
+}
+
+// sameRuling compares a duel's ruling with the transition's copy; the prune
+// can have emptied one before the other.
+func sameRuling(a, b string) bool {
+	return a == b || a != "" && b != "" && (a == PrunedText || b == PrunedText)
 }
 
 // tieDecision is a tie's result as RecordTransitionTie stores it.

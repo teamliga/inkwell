@@ -51,7 +51,7 @@ export const adminSurveys = {
     openText: (audience: number) => `Die Manager von ${plural(audience, "Team", "Teams")} sehen die Umfrage dann und können antworten.`,
     reopenText: "Ein früherer Schluss entfällt; die Umfrage bleibt offen, bis du sie schließt.",
     closeTitle: (title: string) => `${title} schließen?`,
-    closeText: "Danach kann niemand mehr antworten. Die Antworten bleiben. Du kannst die Umfrage wieder öffnen.",
+    closeText: "Danach kann niemand mehr antworten. Die Antworten bleiben zwei Jahre gespeichert. Du kannst die Umfrage wieder öffnen.",
     deleteTitle: (title: string) => `${title} löschen?`,
     deleteText: (responses: number) =>
       responses ? `Die Umfrage und ihre ${plural(responses, "Antwort", "Antworten")} gehen verloren. Das lässt sich nicht rückgängig machen.` : "Die Umfrage geht verloren.",

@@ -5,6 +5,7 @@ package legal
 
 import (
 	"embed"
+	"fmt"
 	"regexp"
 	"strings"
 	"text/template"
@@ -17,7 +18,15 @@ import (
 //go:embed *.md
 var files embed.FS
 
-var templates = template.Must(template.ParseFS(files, "*.md"))
+var templates = template.Must(template.New("").Funcs(template.FuncMap{"months": months}).ParseFS(files, "*.md"))
+
+// months is n months in the dative, as after "nach".
+func months(n int) string {
+	if n == 1 {
+		return "einem Monat"
+	}
+	return fmt.Sprintf("%d Monaten", n)
+}
 
 // Site is what the drafts depend on besides the code.
 type Site struct {
@@ -39,6 +48,10 @@ type facts struct {
 	RecruitHandledDays, RecruitOpenDays  int
 	JudgeTestDays, JudgeTestExpiredDays  int
 	Backups                              int
+	ChatUndatedMonths, DuelTextMonths    int
+	SurveyAnswerYears, WarningKeepYears  int
+	SlotKeepMonths, UnusedAccountMonths  int
+	OfficeNoteYears                      int
 	ErasedPlayer                         string
 }
 
@@ -61,8 +74,12 @@ func Draft(slug string, site Site) (body string, ok bool, err error) {
 		RegistrationDays:   store.RegistrationKeepDays,
 		RecruitHandledDays: store.RecruitHandledDays, RecruitOpenDays: store.RecruitOpenDays,
 		JudgeTestDays: store.JudgeTestKeepDays, JudgeTestExpiredDays: store.JudgeTestExpiredDays,
-		Backups:      jobs.BackupsKept,
-		ErasedPlayer: store.ErasedName,
+		Backups:           jobs.BackupsKept,
+		ErasedPlayer:      store.ErasedName,
+		ChatUndatedMonths: store.ChatUndatedMonths, DuelTextMonths: store.DuelTextMonths,
+		SurveyAnswerYears: store.SurveyAnswerYears, WarningKeepYears: store.WarningKeepYears,
+		SlotKeepMonths: store.SlotKeepMonths, UnusedAccountMonths: store.UnusedAccountMonths,
+		OfficeNoteYears: store.OfficeNoteYears,
 	})
 	return b.String(), true, err
 }

@@ -26,8 +26,8 @@ const (
 	// AuditLoginDays is how long the log keeps logins and failed logins, the
 	// only entries with an IP address.
 	AuditLoginDays = 90
-	// AuditKeepYears is how long it keeps everything else: the regular
-	// limitation period (§ 195 BGB).
+	// AuditKeepYears is how long it keeps everything without a shorter period:
+	// the regular limitation period (§ 195 BGB).
 	AuditKeepYears = 3
 )
 
@@ -43,8 +43,10 @@ func (s *Store) PruneAuditLog(ctx context.Context, now time.Time) (int64, error)
 		res, err := tx.ExecContext(ctx, `DELETE FROM audit_log
 			WHERE (action IN ('account.login', 'account.login_failed') AND at < ?)
 			   OR (action IN ('judge_test.create', 'judge_test.submit', 'judge_test.delete') AND at < ?)
+			   OR ((action GLOB 'warning.*' OR action GLOB 'deduction.*' OR action = 'room.warning') AND at < ?)
 			   OR (action <> 'tournament.rating_season' AND at < ?)`,
-			stamp(now.AddDate(0, 0, -AuditLoginDays)), stamp(now.AddDate(0, 0, -AuditJudgeTestDays)), stamp(now.AddDate(-AuditKeepYears, 0, 0)))
+			stamp(now.AddDate(0, 0, -AuditLoginDays)), stamp(now.AddDate(0, 0, -AuditJudgeTestDays)),
+			stamp(now.AddDate(-WarningKeepYears, 0, 0)), stamp(now.AddDate(-AuditKeepYears, 0, 0)))
 		if err != nil {
 			return err
 		}
@@ -67,62 +69,77 @@ func (s *Store) EraseAccount(ctx context.Context, id int64, by *int64, now time.
 		if err != nil {
 			return err
 		}
-		if a.HasRole("admin") {
-			var others bool
-			if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM accounts a JOIN account_roles r ON r.account_id = a.id
-				WHERE r.role = 'admin' AND a.id <> ? AND a.disabled_at IS NULL AND a.password_hash IS NOT NULL)`, id).Scan(&others); err != nil {
-				return err
-			}
-			if !others {
-				return ErrLastAdmin
-			}
-		}
-		accountKeys, err := accountKeys(ctx, tx, a)
-		if err != nil {
+		if err := eraseAccount(ctx, tx, a, by, now); err != nil {
 			return err
 		}
-		streamerKeys, err := eraseStreamer(ctx, tx, id, now)
-		if err != nil {
-			return err
-		}
-		at := stamp(now)
-		steps := []struct {
-			query string
-			args  []any
-		}{
-			{"DELETE FROM sessions WHERE account_id = ?", []any{id}},
-			{"DELETE FROM tokens WHERE account_id = ?", []any{id}},
-			{"DELETE FROM account_roles WHERE account_id = ?", []any{id}},
-			{"DELETE FROM team_managers WHERE account_id = ?", []any{id}},
-			{"DELETE FROM judge_slots WHERE account_id = ?", []any{id}},
-			{"DELETE FROM twitch_oauth_states WHERE account_id = ?", []any{id}},
-			{"DELETE FROM recruit_applications WHERE lower(trim(email)) = ?", []any{a.Email}},
-			{"DELETE FROM judge_tests WHERE lower(trim(email)) = ?", []any{a.Email}},
-			{"DELETE FROM contact_messages WHERE email = ?", []any{a.Email}},
-			{"UPDATE quali_registrations SET email = NULL, manager_name = NULL, discord = NULL WHERE lower(trim(email)) = ? AND status <> 'pending'", []any{a.Email}},
-			{"UPDATE matches SET judge_id = NULL WHERE judge_id = ? AND NOT has_result", []any{id}},
-			{`UPDATE player_accounts SET revoked_at = coalesce(revoked_at, max(?, verified_at)), account_id = NULL, reason = ?
-				WHERE account_id = ?`, []any{at, ErasedAccountName, id}},
-			{"UPDATE team_deputies SET revoked_at = coalesce(revoked_at, max(?, granted_at)), account_id = NULL WHERE account_id = ?", []any{at, id}},
-			{`UPDATE audit_log SET detail = json_remove(detail, '$.account', '$.name', '$.reason')
-				WHERE json_extract(detail, '$.account') = ?`, []any{id}},
-			{"UPDATE audit_log SET detail = NULL WHERE action = 'account.login_failed' AND (account_id = ? OR target = ?)", []any{id, a.Email}},
-			{`UPDATE accounts SET email = ?, name = '', password_hash = NULL, password_at = NULL,
-				disabled_at = coalesce(disabled_at, ?), erased_at = ? WHERE id = ?`, []any{fmt.Sprintf("geloescht-%d", id), at, at, id}},
-		}
-		for _, st := range steps {
-			if _, err := tx.ExecContext(ctx, st.query, st.args...); err != nil {
+		for _, query := range []string{
+			"DELETE FROM recruit_applications WHERE lower(trim(email)) = ?",
+			"DELETE FROM judge_tests WHERE lower(trim(email)) = ?",
+			"DELETE FROM contact_messages WHERE email = ?",
+			"UPDATE quali_registrations SET email = NULL, manager_name = NULL, discord = NULL WHERE lower(trim(email)) = ? AND status <> 'pending'",
+		} {
+			if _, err := tx.ExecContext(ctx, query, a.Email); err != nil {
 				return err
 			}
 		}
-		if err := scrubAuditEmail(ctx, tx, a.Email); err != nil {
-			return err
-		}
-		if err := scrubAuditNames(ctx, tx, accountKeys, streamerKeys); err != nil {
-			return err
-		}
-		return audit(ctx, tx, by, "account.erase", ErasedAccountName, map[string]any{"account": id})
+		return nil
 	})
+}
+
+// eraseAccount is EraseAccount without what was sent under the address.
+func eraseAccount(ctx context.Context, tx *sql.Tx, a *Account, by *int64, now time.Time) error {
+	id := a.ID
+	if a.HasRole("admin") {
+		var others bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM accounts a JOIN account_roles r ON r.account_id = a.id
+			WHERE r.role = 'admin' AND a.id <> ? AND a.disabled_at IS NULL AND a.password_hash IS NOT NULL)`, id).Scan(&others); err != nil {
+			return err
+		}
+		if !others {
+			return ErrLastAdmin
+		}
+	}
+	accountKeys, err := accountKeys(ctx, tx, a)
+	if err != nil {
+		return err
+	}
+	streamerKeys, err := eraseStreamer(ctx, tx, id, now)
+	if err != nil {
+		return err
+	}
+	at := stamp(now)
+	steps := []struct {
+		query string
+		args  []any
+	}{
+		{"DELETE FROM sessions WHERE account_id = ?", []any{id}},
+		{"DELETE FROM tokens WHERE account_id = ?", []any{id}},
+		{"DELETE FROM account_roles WHERE account_id = ?", []any{id}},
+		{"DELETE FROM team_managers WHERE account_id = ?", []any{id}},
+		{"DELETE FROM judge_slots WHERE account_id = ?", []any{id}},
+		{"DELETE FROM twitch_oauth_states WHERE account_id = ?", []any{id}},
+		{"UPDATE matches SET judge_id = NULL WHERE judge_id = ? AND NOT has_result", []any{id}},
+		{`UPDATE player_accounts SET revoked_at = coalesce(revoked_at, max(?, verified_at)), account_id = NULL, reason = ?
+			WHERE account_id = ?`, []any{at, ErasedAccountName, id}},
+		{"UPDATE team_deputies SET revoked_at = coalesce(revoked_at, max(?, granted_at)), account_id = NULL WHERE account_id = ?", []any{at, id}},
+		{`UPDATE audit_log SET detail = json_remove(detail, '$.account', '$.name', '$.reason')
+			WHERE json_extract(detail, '$.account') = ?`, []any{id}},
+		{"UPDATE audit_log SET detail = NULL WHERE action = 'account.login_failed' AND (account_id = ? OR target = ?)", []any{id, a.Email}},
+		{`UPDATE accounts SET email = ?, name = '', password_hash = NULL, password_at = NULL,
+			disabled_at = coalesce(disabled_at, ?), erased_at = ? WHERE id = ?`, []any{fmt.Sprintf("geloescht-%d", id), at, at, id}},
+	}
+	for _, st := range steps {
+		if _, err := tx.ExecContext(ctx, st.query, st.args...); err != nil {
+			return err
+		}
+	}
+	if err := scrubAuditEmail(ctx, tx, a.Email); err != nil {
+		return err
+	}
+	if err := scrubAuditNames(ctx, tx, accountKeys, streamerKeys); err != nil {
+		return err
+	}
+	return audit(ctx, tx, by, "account.erase", ErasedAccountName, map[string]any{"account": id})
 }
 
 // identityKey makes names and links comparable: a link's spelling varies

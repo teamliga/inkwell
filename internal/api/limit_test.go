@@ -48,3 +48,16 @@ func TestLimitsPruneKeepsLockouts(t *testing.T) {
 		t.Fatalf("%d keys", len(l.keys))
 	}
 }
+
+func TestLimitsJobDropsOnlyExpiredKeys(t *testing.T) {
+	a := &API{}
+	now := time.Now()
+	a.limits.take(now.Add(-time.Hour), time.Minute, limitKey{"login:192.0.2.1", 5})
+	a.limits.take(now, time.Hour, limitKey{"login:192.0.2.2", 5})
+	if _, err := a.LimitsJob().Run(t.Context(), now); err != nil {
+		t.Fatal(err)
+	}
+	if len(a.limits.keys) != 1 || a.limits.keys["login:192.0.2.2"] == nil {
+		t.Fatalf("left %v", a.limits.keys)
+	}
+}

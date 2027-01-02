@@ -1,8 +1,12 @@
 package api
 
 import (
+	"context"
+	"fmt"
 	"sync"
 	"time"
+
+	"inkwell/internal/jobs"
 )
 
 // limits counts events per key in fixed windows, in memory: a restart forgets
@@ -70,11 +74,7 @@ func (l *limits) undo(key string) {
 }
 
 func (l *limits) prune(now time.Time) {
-	for k, w := range l.keys {
-		if !now.Before(w.until) {
-			delete(l.keys, k)
-		}
-	}
+	l.dropExpired(now)
 	if len(l.keys) < maxLimitKeys {
 		return
 	}
@@ -86,4 +86,25 @@ func (l *limits) prune(now time.Time) {
 	if len(l.keys) >= maxLimitKeys {
 		clear(l.keys)
 	}
+}
+
+// dropExpired needs the lock.
+func (l *limits) dropExpired(now time.Time) int {
+	before := len(l.keys)
+	for k, w := range l.keys {
+		if !now.Before(w.until) {
+			delete(l.keys, k)
+		}
+	}
+	return before - len(l.keys)
+}
+
+// LimitsJob clears the expired counters every night: their keys hold
+// addresses.
+func (a *API) LimitsJob() jobs.Job {
+	return jobs.Job{Name: "limits", Nightly: true, Run: func(_ context.Context, now time.Time) (string, error) {
+		a.limits.mu.Lock()
+		defer a.limits.mu.Unlock()
+		return fmt.Sprintf("Abgelaufene Zähler entfernt: %d", a.limits.dropExpired(now)), nil
+	}}
 }

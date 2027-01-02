@@ -14,7 +14,7 @@ E-Mail: [[E-Mail-Adresse für Datenschutz]]
 
 ## Aufruf der Seite
 
-Bei jedem Aufruf übermittelt dein Browser technisch bedingt deine IP-Adresse, die Zeit, die aufgerufene Adresse und Angaben zu Browser und Betriebssystem. Ohne diese Daten kann der Server die Seite nicht ausliefern. Die Anwendung selbst schreibt keine Zugriffsprotokolle. Um Missbrauch zu bremsen, zählt sie Anmeldeversuche, abgeschickte Formulare, gemeldete Seitenaufrufe und offene Live-Verbindungen je IP-Adresse, Anmeldeversuche auch je E-Mail-Adresse. Diese Zähler liegen nur im Arbeitsspeicher und nicht in der Datenbank.
+Bei jedem Aufruf übermittelt dein Browser technisch bedingt deine IP-Adresse, die Zeit, die aufgerufene Adresse und Angaben zu Browser und Betriebssystem. Ohne diese Daten kann der Server die Seite nicht ausliefern. Die Anwendung selbst schreibt keine Zugriffsprotokolle. Um Missbrauch zu bremsen, zählt sie Anmeldeversuche, abgeschickte Formulare, gemeldete Seitenaufrufe und offene Live-Verbindungen je IP-Adresse, Anmeldeversuche auch je E-Mail-Adresse. Diese Zähler liegen nur im Arbeitsspeicher und nicht in der Datenbank, abgelaufene entfernen wir jede Nacht.
 
 Der Server steht bei [[Hoster mit Anschrift und Land]]. [[Mit dem Hoster besteht ein Vertrag zur Auftragsverarbeitung (Art. 28 DSGVO). – Prüfen und anpassen.]] Der vorgeschaltete Proxy [[protokolliert Zugriffe mit IP-Adresse für … Tage / protokolliert keine Zugriffe]].
 
@@ -48,7 +48,9 @@ Die Daten kommen vom Teammanagement, von der Ligaleitung und aus dem Spielbetrie
 Für die Set Champs führen wir die Platzierungen bei Turnieren anderer Veranstalter, unter den Namen, unter denen die Veranstaltung sie veröffentlicht hat. Die Angaben stammen aus den veröffentlichten Ergebnissen (Art. 6 Abs. 1 lit. f DSGVO).
 {{- end}}
 
-Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO, soweit die Teilnahme an der Liga betroffen ist, sonst Art. 6 Abs. 1 lit. f DSGVO. Unser berechtigtes Interesse ist ein nachvollziehbarer Wettbewerb. Kader, Ergebnisse und Decklisten bleiben als Teil der Ligageschichte dauerhaft gespeichert und öffentlich. Auf Wunsch entfernen wir deinen Namen: Spitzname, Discord-Name, Foto und die Namen deiner Decks löschen wir, die Ergebnisse stehen dann unter „{{.ErasedPlayer}}“. Verwarnungen bleiben gespeichert, weil wiederholte Verstöße schwerer wiegen, nach dem Entfernen des Namens ohne Vermerk.
+Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO, soweit die Teilnahme an der Liga betroffen ist, sonst Art. 6 Abs. 1 lit. f DSGVO. Unser berechtigtes Interesse ist ein nachvollziehbarer Wettbewerb. Kader, Ergebnisse und Decklisten bleiben als Teil der Ligageschichte dauerhaft gespeichert und öffentlich. Auf Wunsch entfernen wir deinen Namen: Spitzname, Discord-Name, Foto und die Namen deiner Decks löschen wir, die Ergebnisse stehen dann unter „{{.ErasedPlayer}}“.
+
+Verwarnungen löschen wir nach {{.WarningKeepYears}} Jahren. So lange behalten wir sie, weil wiederholte Verstöße schwerer wiegen, nach dem Entfernen des Namens ohne Vermerk. Ein Punktabzug bleibt danach ohne Begründung in der Tabelle. Was Teams, Judges und Ligaleitung zu einem Duell schreiben, etwa Rufe nach einem Judge, Einsprüche und Begründungen von Entscheidungen, löschen wir nach {{months .DuelTextMonths}}, gerechnet ab dem Spieltag oder, wenn der Text später entstand, ab dann. Die Entscheidung selbst bleibt. Begründungen zu eingetragenen oder korrigierten Ergebnissen der Qualifikation löschen wir nach {{.OfficeNoteYears}} Jahren.
 
 ## Fotos, Profile und Links
 
@@ -65,9 +67,11 @@ Konten gibt es nur auf Einladung: für Teammanagement, Judges, Streamer und Liga
 Deine E-Mail-Adresse sieht nur die Ligaleitung. Deinen Namen sehen andere angemeldete Personen dort, wo ihr zusammenarbeitet, etwa im Match-Chat, im eigenen Team oder als Judge eines Matches.
 
 - Anmeldungen und fehlgeschlagene Anmeldungen protokollieren wir, letztere mit der verwendeten E-Mail-Adresse und der IP-Adresse. Diese Einträge löschen wir nach {{.AuditLoginDays}} Tagen (Art. 6 Abs. 1 lit. f DSGVO, Schutz der Konten).
-- Änderungen im Ligabetrieb und an Konten protokollieren wir mit dem handelnden Konto, um Entscheidungen nachvollziehen zu können (Art. 6 Abs. 1 lit. f DSGVO). Diese Einträge löschen wir nach {{.AuditKeepYears}} Jahren. Nur die Zuordnung eines Qualifikationsturniers zu einer Wertungssaison bleibt länger.
-- Den Match-Chat löschen wir {{.ChatDays}} Tage nach dem Termin des Matches.
-- Antworten in Umfragen bleiben, bis die Umfrage gelöscht wird. Alles Übrige speichern wir, solange das Konto besteht.
+- Änderungen im Ligabetrieb und an Konten protokollieren wir mit dem handelnden Konto, um Entscheidungen nachvollziehen zu können (Art. 6 Abs. 1 lit. f DSGVO). Diese Einträge löschen wir nach {{.AuditKeepYears}} Jahren, solche zu Verwarnungen und Punktabzügen schon nach {{.WarningKeepYears}} Jahren. Texte zu Duellen entfernen wir daraus nach {{months .DuelTextMonths}}, Notizen zur Kostenbeteiligung und Begründungen zur Qualifikation nach {{.OfficeNoteYears}} Jahren. Nur die Zuordnung eines Qualifikationsturniers zu einer Wertungssaison bleibt länger.
+- Den Match-Chat löschen wir {{.ChatDays}} Tage nach dem Termin des Matches, ohne Termin nach dem Ende des Spieltags. Fehlt auch das, löschen wir ihn {{.ChatDays}} Tage nach der letzten Nachricht, wenn das Match ein Ergebnis hat, sonst schon nach {{months .ChatUndatedMonths}}.
+- Antworten in Umfragen löschen wir nach {{.SurveyAnswerYears}} Jahren, eingetragene Verfügbarkeiten von Judges und Streamern nach {{months .SlotKeepMonths}}.
+- Konten, deren Einladung niemand annimmt, und gesperrte Konten löschen wir nach {{months .UnusedAccountMonths}}. Ein Streamerprofil bleibt dabei bestehen, bis du uns um die Löschung bittest. Was du uns geschrieben hast, hat eigene Fristen (siehe unten).
+- Der Stand der Kostenbeteiligung bleibt bei der Saison gespeichert. Eine Notiz dazu löschen wir {{.OfficeNoteYears}} Jahre nach der letzten Änderung. Alles Übrige speichern wir, solange das Konto besteht.
 - Unter „Mein Konto“ kannst du jederzeit eine Kopie der wichtigsten Daten zu deinem Konto herunterladen, eine vollständige Auskunft bekommst du auf Anfrage. Auf Wunsch löschen wir dein Konto. Was du für die Liga getan hast, etwa eingetragene Ergebnisse, bleibt dann ohne deinen Namen stehen.
 
 ## Kontaktformular, Anmeldungen und Bewerbungen

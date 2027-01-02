@@ -9,39 +9,35 @@ import (
 	"inkwell/internal/store"
 )
 
-// Prune deletes page view counts, contact messages, match chats, job runs,
-// recruit applications and activity log entries past their retention
-// (store.PageViewDays, store.ContactHandledDays, store.ContactKeepYears,
-// store.ChatRetentionDays, store.JobRunDays, store.RecruitHandledDays,
-// store.RecruitOpenDays, store.RegistrationKeepDays, store.AuditLoginDays,
-// store.AuditKeepYears), and the records of notifications that can't become
-// due again.
+// Prune deletes what is past its retention: each step's period is a constant
+// in internal/store. It also deletes the records of notifications that can't
+// become due again. A step that fails doesn't keep the others from running.
 func Prune(ctx context.Context, st *store.Store, now time.Time) error {
-	views, errViews := st.PrunePageViews(ctx, now)
-	messages, errMessages := st.PruneContactMessages(ctx, now)
-	if views > 0 || messages > 0 {
-		log.Printf("jobs: deleted %d rows of page views and %d contact messages past their retention", views, messages)
+	var errs []error
+	for _, step := range []struct {
+		run  func(context.Context, time.Time) (int64, error)
+		what string
+	}{
+		{st.PrunePageViews, "rows of page views"},
+		{st.PruneContactMessages, "contact messages"},
+		{st.PruneMatchChat, "chat messages"},
+		{st.PruneJobRuns, ""},
+		{st.PruneRecruitApplications, "recruit applications"},
+		{st.PruneRegistrations, "qualifier registrations' contact data"},
+		{st.PruneSurveyAnswers, "survey answers"},
+		{st.PruneWarnings, "warnings"},
+		{st.PruneSlots, "availability windows"},
+		{st.PruneDuelTexts, "free texts about duels"},
+		{st.PruneOfficeNotes, "notes on cost shares and qualifier results"},
+		{st.PruneAccounts, "accounts never activated or long disabled"},
+		{st.PruneAuditLog, "activity log entries"},
+		{st.PruneNotifications, "records of sent notifications"},
+	} {
+		n, err := step.run(ctx, now)
+		errs = append(errs, err)
+		if n > 0 && step.what != "" {
+			log.Printf("jobs: past their retention, deleted: %d %s", n, step.what)
+		}
 	}
-	chat, errChat := st.PruneMatchChat(ctx, now)
-	if chat > 0 {
-		log.Printf("jobs: deleted %d chat messages of matches past their retention", chat)
-	}
-	_, errRuns := st.PruneJobRuns(ctx, now)
-	applications, errApplications := st.PruneRecruitApplications(ctx, now)
-	if applications > 0 {
-		log.Printf("jobs: deleted %d recruit applications past their retention", applications)
-	}
-	registrations, errRegistrations := st.PruneRegistrations(ctx, now)
-	if registrations > 0 {
-		log.Printf("jobs: cleared the contact data of %d qualifier registrations past their retention", registrations)
-	}
-	entriesLogged, errAudit := st.PruneAuditLog(ctx, now)
-	if entriesLogged > 0 {
-		log.Printf("jobs: deleted %d activity log entries past their retention", entriesLogged)
-	}
-	notifications, errNotifications := st.PruneNotifications(ctx, now)
-	if notifications > 0 {
-		log.Printf("jobs: deleted %d records of sent notifications", notifications)
-	}
-	return errors.Join(errViews, errMessages, errChat, errRuns, errApplications, errRegistrations, errAudit, errNotifications)
+	return errors.Join(errs...)
 }
