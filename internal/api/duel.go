@@ -102,6 +102,7 @@ type duelCommandJSON struct {
 	Table      int                 `json:"table"`
 	Game       int                 `json:"game"`
 	Winner     string              `json:"winner"`
+	OnPlay     string              `json:"onPlay"`
 	Value      int                 `json:"value"`
 	Revision   int64               `json:"revision"`
 	Note       string              `json:"note"`
@@ -146,7 +147,7 @@ func (a *API) duelPost(w http.ResponseWriter, r *http.Request) error {
 		return BadRequest("Die Notiz ist zu lang (höchstens " + strconv.Itoa(maxNote) + " Zeichen).").On("note")
 	}
 	cmd := draft.DuelCommand{Type: req.Type, Team: req.Team, Lineup: req.Lineup, Player: req.Player, Table: req.Table,
-		Game: req.Game, Winner: req.Winner, Value: req.Value, Revision: req.Revision, Note: req.Note,
+		Game: req.Game, Winner: req.Winner, OnPlay: req.OnPlay, Value: req.Value, Revision: req.Revision, Note: req.Note,
 		Escalation: req.Escalation}
 	ctx := r.Context()
 	done, err := a.store.DuelCommand(ctx, id, cmd, who, a.now())

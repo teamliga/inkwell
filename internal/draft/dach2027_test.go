@@ -433,13 +433,30 @@ func TestDuelGames(t *testing.T) {
 	}
 }
 
-// Rooms from before keep the recorded choices of games 2 and 3.
-func TestDuelReplaysRecordedPlayChoice(t *testing.T) {
+func TestDuelOnPlayIsOptional(t *testing.T) {
 	r := duelRoom("regular")
 	toDuelPlaying(t, r)
 	duelMust(t, r, mgrA, kickoff, duelGame(1, 1, SideA))
-	r.Events = append(r.Events, Event{Seq: r.Events[len(r.Events)-1].Seq + 1, Type: EvPlayChoice, Account: ptr(mgrB.Account),
-		Payload: []byte(`{"table":1,"game":2,"onPlay":"b"}`), At: kickoff})
+	onPlay := func(table, game int, side string) DuelCommand {
+		return DuelCommand{Type: ActOnPlay, Table: table, Game: game, OnPlay: side}
+	}
+	duelIs(t, duelDo(r, viewer, kickoff, onPlay(1, 2, SideA)), ErrForbidden)
+	duelIs(t, duelDo(r, mgrA, kickoff, onPlay(1, 2, "draw")), ErrWinner)
+	duelIs(t, duelDo(r, mgrA, kickoff, onPlay(1, 2, "")), ErrUnchanged)
+	duelIs(t, duelDo(r, mgrA, kickoff, onPlay(1, 3, SideA)), ErrGame)
+	// The seating fixes who starts game 1.
+	duelIs(t, duelDo(r, mgrA, kickoff, onPlay(2, 1, SideA)), ErrGame)
+	rev := duelState(t, r, kickoff).Revision
+	duelMust(t, r, mgrA, kickoff, onPlay(1, 2, SideA))
+	duelIs(t, duelDo(r, mgrB, kickoff, onPlay(1, 2, SideA)), ErrUnchanged)
+	duelMust(t, r, reporterB, kickoff, onPlay(1, 2, ""))
+	if g := ProjectDuel(*r, duelState(t, r, kickoff), mgrA, kickoff).Tables[0]; g.NextOnPlay != nil {
+		t.Errorf("taken back, still %q", *g.NextOnPlay)
+	}
+	duelMust(t, r, reporterB, kickoff, onPlay(1, 2, SideB))
+	if now := duelState(t, r, kickoff).Revision; now != rev {
+		t.Errorf("who starts doesn't change the result: revision %d, was %d", now, rev)
+	}
 	duelMust(t, r, mgrA, kickoff, duelGame(1, 2, SideB))
 	starts := func(when, want string) {
 		t.Helper()
@@ -665,7 +682,12 @@ func TestDuelKnockoutDecider(t *testing.T) {
 	}
 	duelIs(t, duelDo(r, mgrA, after, duelGame(DeciderTable, 2, SideA)), ErrGame)
 	if g := s.decider().Games[0]; g.OnPlay != "" {
-		t.Errorf("the decider's start is recorded: %q", g.OnPlay)
+		t.Errorf("nobody entered the decider's start: %q", g.OnPlay)
+	}
+	duelMust(t, r, mgrB, after, DuelCommand{Type: ActVoid, Table: DeciderTable, Game: 1},
+		DuelCommand{Type: ActOnPlay, Table: DeciderTable, Game: 1, OnPlay: SideA}, duelGame(DeciderTable, 1, SideB))
+	if g := duelState(t, r, after).decider().Games[0]; g.OnPlay != SideA {
+		t.Errorf("the decider's entered start: %q", g.OnPlay)
 	}
 }
 

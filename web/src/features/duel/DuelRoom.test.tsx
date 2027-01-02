@@ -821,6 +821,30 @@ test("a level championship duel asks for captains without saying whom the other 
   await waitFor(() => expect(posts(calls)).toEqual([{ type: "captain", player: 11 }]));
 });
 
+test("a team can enter who starts a game and take it back, but not for game 1", async () => {
+  const playing = (nextOnPlay: "a" | null) =>
+    view({
+      phase: "playing",
+      viewer: { role: "team", side: "b", can: ["on_play", "game"] },
+      tables: [running(1, { games: [{ no: 1, onPlay: "a", winner: "a" }], nextOnPlay, score: { a: 1, b: 0 } }), running(2)],
+    });
+  const calls = stub({ "GET /api/duel/7": playing(null), "POST /api/duel/7": { ...playing("a"), seq: 9 } });
+  const user = userEvent.setup();
+  renderWithProviders(<DuelRoom matchId={7} />);
+  const card = await screen.findByRole("group", { name: "Tisch 1" });
+  expect(within(screen.getByRole("group", { name: "Tisch 2" })).queryByRole("combobox")).not.toBeInTheDocument();
+  expect(within(card).getByRole("combobox", { name: "Wer beginnt? (optional)" })).toHaveTextContent("Nicht eingetragen");
+  await pick(user, "Wer beginnt? (optional)", "Anna Alt beginnt");
+  await waitFor(() => expect(card).toHaveTextContent("Spiel 2 · Anna Alt ist auf dem Play"));
+  await pick(user, "Wer beginnt? (optional)", "Nicht eingetragen");
+  await waitFor(() =>
+    expect(posts(calls)).toEqual([
+      { type: "on_play", table: 1, game: 2, onPlay: "a" },
+      { type: "on_play", table: 1, game: 2, onPlay: "" },
+    ]),
+  );
+});
+
 test("the captains settle who starts their Bo1 at the table; a team reports it at once", async () => {
   const decider = running(5, { blind: null, nextOnPlay: null, a: { player: person("Ben Bär") }, b: { player: person("Fee Fuchs") } });
   const calls = stub({

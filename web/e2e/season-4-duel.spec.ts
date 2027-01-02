@@ -206,6 +206,13 @@ test("a Season 4 duel from the lineups to the published result, both managers an
     }
     for (const no of round) {
       for (const [i, won] of games[no].entries()) {
+        // Who starts is optional: entered for one game only.
+        if (no === 1 && i === 1) {
+          const starter = player(no, "b");
+          await table(bySide.b, no).getByRole("combobox", { name: t.tables.onPlayLabel }).click();
+          await bySide.b.getByRole("option", { name: t.tables.starts(starter), exact: true }).click();
+          await expect(table(spectator, no).getByText(t.tables.onPlay(starter))).toBeVisible();
+        }
         // Either team reports; the managers take turns.
         const reporter = table(i % 2 ? bySide.b : bySide.a, no);
         await reporter.getByRole("button", { name: t.tables.reportFor(t.tables.game(i + 1), player(no, won)) }).click();

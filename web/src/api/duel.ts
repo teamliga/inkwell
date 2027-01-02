@@ -15,6 +15,7 @@ export type DuelAction =
   | "roll"
   | "seat"
   | "start"
+  | "on_play"
   | "game"
   | "void"
   | "time"
@@ -133,6 +134,7 @@ export type DuelCommand = {
   table?: number;
   game?: number;
   winner?: DuelSide;
+  onPlay?: DuelSide | "";
   value?: number;
   revision?: number;
   note?: string;

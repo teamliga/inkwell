@@ -79,6 +79,7 @@ const (
 	ActCheckIn         = "check_in"
 	ActSeat            = "seat"
 	ActStart           = "start"
+	ActOnPlay          = "on_play"
 	ActTime            = "time"
 	ActEscalate        = "escalate"
 	ActTakeEscalation  = "take_escalation"
@@ -93,7 +94,7 @@ const (
 	ActVoidConcession  = "void_concession"
 )
 
-var duelActions = []string{ActOpen, ActLineup, ActCheckIn, ActRoll, ActSeat, ActStart, ActGame,
+var duelActions = []string{ActOpen, ActLineup, ActCheckIn, ActRoll, ActSeat, ActStart, ActOnPlay, ActGame,
 	ActVoid, ActTime, ActEscalate, ActTakeEscalation, ActCloseEscalation, ActCaptain, ActConfirm, ActDispute, ActCloseDispute,
 	ActNoShow, ActVoidNoShow, ActConcede, ActVoidConcession, ActReset}
 
@@ -104,7 +105,7 @@ type Right uint8
 const (
 	// Lineup, check-in, roll, seating, captain.
 	RightManage Right = 1 << iota
-	// Table start, games, time, concessions, corrections, dispute.
+	// Table start, who is on the play, games, time, concessions, corrections, dispute.
 	RightReport
 	// The result confirmation.
 	RightConfirm
@@ -176,6 +177,8 @@ type DuelCommand struct {
 	Table  int
 	Game   int
 	Winner string
+	// For on_play; "" takes the entry back.
+	OnPlay string
 	// The die for roll.
 	Value int
 	// The result revision the actor saw: confirm, no_show, void_no_show,
@@ -305,8 +308,7 @@ type DuelTable struct {
 	// The side whose player conceded the Bo3, "" if none did.
 	Conceded string
 	Games    []DuelGame
-	// Who starts a game not reported yet, by game number, in rooms from when
-	// that was recorded for the decider and games 2 and 3.
+	// Who starts a game not reported yet, by game number, when entered.
 	Choices map[int]string
 }
 
@@ -388,8 +390,8 @@ func (t DuelTable) Outcome() string {
 }
 
 // OnPlay is who is on the play in game no: the blind side in game 1.
-// "" for later games, where the loser chooses at the table (§4.2), and for the
-// decider, whose start the captains settle there; neither is recorded.
+// Later games (the loser chooses, §4.2) and the decider are settled at the
+// table; entering it is optional, "" if nobody did.
 func (t DuelTable) OnPlay(no int) string {
 	if g := slices.IndexFunc(t.Games, func(g DuelGame) bool { return g.No == no }); g >= 0 {
 		return t.Games[g].OnPlay
@@ -1126,7 +1128,7 @@ func (s DuelState) allowed(act string, a DuelActor, now time.Time) error {
 		if _, side, _ := s.NextSeat(); a.Role == RoleTeam && side != a.Side {
 			return ErrSeatTurn
 		}
-	case ActStart:
+	case ActStart, ActOnPlay:
 		return need(RightReport, DuelPhasePlaying, DuelPhaseDecider)
 	case ActGame, ActVoid:
 		if admin {
@@ -1366,6 +1368,20 @@ func (s DuelState) command(cmd DuelCommand, a DuelActor, now time.Time) (Event, 
 			return Event{}, ErrNotReady
 		}
 		return event(EvTableStart, nil, by, now, tableP{t.No}), nil
+	case ActOnPlay:
+		t, err := tableOf(cmd.Table)
+		if err != nil {
+			return Event{}, err
+		}
+		switch {
+		case t.StartedAt == nil || t.Done() || cmd.Game != len(t.Games)+1 || (cmd.Game == 1 && t.Blind != ""):
+			return Event{}, ErrGame
+		case cmd.OnPlay != "" && cmd.OnPlay != SideA && cmd.OnPlay != SideB:
+			return Event{}, ErrWinner
+		case t.OnPlay(cmd.Game) == cmd.OnPlay:
+			return Event{}, ErrUnchanged
+		}
+		return event(EvPlayChoice, nil, by, now, choiceP{t.No, cmd.Game, cmd.OnPlay}), nil
 	case ActGame:
 		t, err := tableOf(cmd.Table)
 		if err != nil {

@@ -72,8 +72,8 @@ type DuelTableJSON struct {
 	Score    ScoreJSON      `json:"score"`
 	Done     bool           `json:"done"`
 	Outcome  *string        `json:"outcome"`
-	// Who is on the play in the next game; nil once done and when it is
-	// settled at the table, see DuelTable.OnPlay.
+	// Who is on the play in the next game; nil once done and while not
+	// entered, see DuelTable.OnPlay.
 	NextOnPlay *string `json:"nextOnPlay"`
 }
 

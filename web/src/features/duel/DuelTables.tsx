@@ -2,7 +2,7 @@ import { Flag, Play, Timer, Trophy, Undo2 } from "lucide-react";
 import { useDuelCommand, type DuelSide, type DuelTable, type DuelView } from "../../api/duel";
 import { de } from "../../i18n/de";
 import { cn } from "../../lib/cn";
-import { Badge, Button, FormError } from "../../ui";
+import { Badge, Button, FormError, Select } from "../../ui";
 import { DialogSwitch, useDialog, type DialogControl } from "../admin/useDialog";
 import { duration } from "../draft/DraftRoom";
 import { RoomPanel } from "../draft/parts";
@@ -216,6 +216,17 @@ function TableCard({ view, table, now, dialog }: { view: DuelView; table: DuelTa
                 ? ` · ${t.onPlay(playerName(view, table, table.nextOnPlay))}`
                 : ` · ${lastWinner ? t.loserChooses(playerName(view, table, other(lastWinner))) : t.startAtTable}`}
             </p>
+            {can(view, "on_play") && !(next === 1 && table.blind) && (
+              <Select
+                label={t.onPlayLabel}
+                size="sm"
+                className="max-w-full self-start"
+                disabled={send.isPending}
+                value={table.nextOnPlay ?? "none"}
+                onValueChange={(v) => send.mutate({ type: "on_play", table: table.no, game: next, onPlay: v === "none" ? "" : (v as DuelSide) })}
+                options={[{ value: "none", label: t.onPlayUnknown }, ...sides.map((side) => ({ value: side, label: t.starts(playerName(view, table, side)) }))]}
+              />
+            )}
             {can(view, "game") && (
               <div className="flex flex-wrap gap-2">
                 {sides.map((side) => (
