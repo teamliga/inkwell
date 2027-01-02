@@ -448,7 +448,7 @@ func (w *world) stage(g int, c cast, crew crew, windows []calendar.Window) error
 	}); err != nil {
 		return err
 	}
-	w.step(g, "Laufendes Duell zu Ende melden", "Die Tische 3 und 4 laufen. Spiele, Startspielerwahl, Aufgabe oder Zeit melden. Für das andere Team bestätigt am Ende die Liga.", matchPath(c.live), crew.c)
+	w.step(g, "Laufendes Duell zu Ende melden", "Die Tische 3 und 4 laufen. Spiele, Aufgabe oder Zeit melden. Für das andere Team bestätigt am Ende die Liga.", matchPath(c.live), crew.c)
 	w.step(g, "Judge-Ruf beantworten", "An Tisch 4 wurde ein Judge gerufen: im Judge-Bereich übernehmen, im Raum ansehen und erledigen.", "/judge", crew.judge)
 	w.step(g, "Stream und Overlay", "Dieser Streamer überträgt das laufende Duell: das Overlay einrichten, die Lore mitzählen und einen Caster-Link erstellen.", "/streamer", crew.streamer)
 

@@ -41,7 +41,7 @@ export type DuelLineup = { submitted: boolean; players: DuelLineupPlayer[] | nul
 
 export type DuelTableSide = { player: DuelPlayer | null; ink?: string; inks?: string[]; list?: string };
 
-export type DuelGame = { no: number; onPlay: DuelSide; winner: DuelSide };
+export type DuelGame = { no: number; onPlay: DuelSide | null; winner: DuelSide };
 
 export type DuelTable = {
   no: number;
@@ -61,7 +61,6 @@ export type DuelTable = {
   done: boolean;
   outcome: DuelSide | "draw" | null;
   nextOnPlay: DuelSide | null;
-  chooser: DuelSide | null;
 };
 
 export type DuelResult = {

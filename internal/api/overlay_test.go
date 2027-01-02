@@ -89,7 +89,6 @@ func TestOverlayFollowsADuel(t *testing.T) {
 		got[1].ElapsedMs != (5*time.Minute).Milliseconds() {
 		t.Errorf("clocks of round 1: %+v", got)
 	}
-	do(f.mb, `{"type":"choose","table":1,"game":2,"onPlay":"b"}`)
 	do(f.ma, `{"type":"game","table":1,"game":2,"winner":"a"}`)
 	if got := timers(); len(got) != 1 || got[0].Table != 2 {
 		t.Errorf("clocks once table 1 is done: %+v", got)
@@ -130,21 +129,16 @@ func TestOverlayFollowsASemifinalToTheCaptainsGame(t *testing.T) {
 	do(f.ma, `{"type":"seat","player":2}`)
 	do(f.mb, `{"type":"seat","player":13}`)
 	do(f.ma, `{"type":"seat","player":3}`)
-	sweep := func(table int, winner, loser string) {
+	sweep := func(table int, winner string) {
 		t.Helper()
-		who := f.ma
-		if loser == "b" {
-			who = f.mb
-		}
 		do(f.ma, fmt.Sprintf(`{"type":"game","table":%d,"game":1,"winner":%q}`, table, winner))
-		do(who, fmt.Sprintf(`{"type":"choose","table":%d,"game":2,"onPlay":%q}`, table, loser))
 		do(f.ma, fmt.Sprintf(`{"type":"game","table":%d,"game":2,"winner":%q}`, table, winner))
 	}
 	at(f.a, duelKickoff)
 	do(f.ma, `{"type":"start","table":1}`, `{"type":"start","table":2}`)
 	at(f.a, duelKickoff.Add(30*time.Minute))
-	sweep(1, "a", "b")
-	sweep(2, "a", "b")
+	sweep(1, "a")
+	sweep(2, "a")
 	if clocks("round 2 not started", 3, 4)[0].Running {
 		t.Error("table 3 runs before its start")
 	}
@@ -152,8 +146,8 @@ func TestOverlayFollowsASemifinalToTheCaptainsGame(t *testing.T) {
 	do(f.admin, `{"type":"void","table":1,"game":2,"note":"Tippfehler"}`)
 	clocks("a game of round 1 corrected", 3, 4)
 	do(f.ma, `{"type":"game","table":1,"game":2,"winner":"a"}`)
-	sweep(3, "b", "a")
-	sweep(4, "b", "a")
+	sweep(3, "b")
+	sweep(4, "b")
 
 	do(f.ma, `{"type":"captain","player":1}`)
 	do(f.mb, `{"type":"captain","player":12}`)

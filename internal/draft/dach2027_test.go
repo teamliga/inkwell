@@ -136,18 +136,9 @@ func duelGame(table, no int, winner string) DuelCommand {
 	return DuelCommand{Type: ActGame, Table: table, Game: no, Winner: winner}
 }
 
-// bo3 reports winners at table, the previous loser choosing to be on the play.
 func bo3(t *testing.T, r *DuelRoom, now time.Time, table int, winners ...string) {
 	t.Helper()
 	for i, w := range winners {
-		if i > 0 {
-			loser := other(winners[i-1])
-			by := mgrA
-			if loser == SideB {
-				by = mgrB
-			}
-			duelMust(t, r, by, now, DuelCommand{Type: ActChoose, Table: table, Game: i + 1, OnPlay: loser})
-		}
 		duelMust(t, r, mgrA, now, duelGame(table, i+1, w))
 	}
 }
@@ -349,7 +340,7 @@ func TestDuelTableStartAndClock(t *testing.T) {
 	duelIs(t, duelDo(r, mgrA, timeUp.Add(-time.Second), callTime(1)), ErrTooEarly)
 	duelMust(t, r, mgrA, kickoff.Add(30*time.Minute), duelGame(1, 1, SideB))
 	v := ProjectDuel(*r, duelState(t, r, timeUp), viewer, timeUp)
-	if tj := v.Tables[0]; !tj.Overtime || tj.Chooser == nil || *tj.Chooser != SideA {
+	if tj := v.Tables[0]; !tj.Overtime || tj.NextOnPlay != nil {
 		t.Errorf("table 1 at time: %+v", tj)
 	}
 	duelIs(t, duelDo(r, viewer, timeUp, callTime(1)), ErrForbidden)
@@ -384,7 +375,6 @@ func TestDuelGamesAfterTime(t *testing.T) {
 	r := duelRoom("regular")
 	toDuelPlaying(t, r)
 	duelMust(t, r, mgrA, kickoff.Add(40*time.Minute), duelGame(1, 1, SideA))
-	duelMust(t, r, mgrB, timeUp, DuelCommand{Type: ActChoose, Table: 1, Game: 2, OnPlay: SideB})
 	// The game in progress at time is won in the extra turns.
 	duelMust(t, r, mgrA, timeUp.Add(5*time.Minute), duelGame(1, 2, SideA))
 	s := duelState(t, r, timeUp.Add(5*time.Minute))
@@ -396,7 +386,6 @@ func TestDuelGamesAfterTime(t *testing.T) {
 	r = duelRoom("regular")
 	toDuelPlaying(t, r)
 	duelMust(t, r, mgrA, kickoff.Add(40*time.Minute), duelGame(1, 1, SideA))
-	duelMust(t, r, mgrB, timeUp, DuelCommand{Type: ActChoose, Table: 1, Game: 2, OnPlay: SideB})
 	duelMust(t, r, mgrA, timeUp, duelGame(1, 2, SideB))
 	s = duelState(t, r, timeUp)
 	if tb := s.Tables[0]; tb.Done() || tb.Outcome() != "" {
@@ -414,7 +403,7 @@ func TestDuelGamesAfterTime(t *testing.T) {
 	}
 }
 
-func TestDuelGamesAndPlayChoice(t *testing.T) {
+func TestDuelGames(t *testing.T) {
 	r := duelRoom("regular")
 	toDuelPlaying(t, r)
 	duelIs(t, duelDo(r, viewer, kickoff, duelGame(1, 1, SideA)), ErrForbidden)
@@ -424,29 +413,50 @@ func TestDuelGamesAndPlayChoice(t *testing.T) {
 	duelIs(t, duelDo(r, mgrA, kickoff, duelGame(1, 1, "draw")), ErrWinner)
 	duelMust(t, r, reporterB, kickoff, duelGame(1, 1, SideA))
 	duelIs(t, duelDo(r, mgrB, kickoff, duelGame(1, 1, SideA)), ErrUnchanged)
-	duelIs(t, duelDo(r, mgrA, kickoff, duelGame(1, 2, SideA)), ErrChoice)
-	duelIs(t, duelDo(r, mgrA, kickoff, DuelCommand{Type: ActChoose, Table: 1, Game: 2, OnPlay: SideA}), ErrForbidden)
-	duelMust(t, r, mgrB, kickoff, DuelCommand{Type: ActChoose, Table: 1, Game: 2, OnPlay: SideA})
-	duelIs(t, duelDo(r, mgrB, kickoff, DuelCommand{Type: ActChoose, Table: 1, Game: 2, OnPlay: SideB}), ErrUnchanged)
+	// Play or draw from game 2 on is settled at the table, for an admin too.
+	duelIs(t, duelDo(r, mgrB, kickoff, DuelCommand{Type: ActChoose, Table: 1, Game: 2, OnPlay: SideA}), ErrPolicy)
+	duelIs(t, duelDo(r, duelAdmin, kickoff, DuelCommand{Type: ActChoose, Table: 1, Game: 2, OnPlay: SideA}), ErrPhase)
 	duelMust(t, r, mgrA, kickoff, duelGame(1, 2, SideB))
-	duelMust(t, r, mgrA, kickoff, DuelCommand{Type: ActChoose, Table: 1, Game: 3, OnPlay: SideB})
-	// Correcting game 2 drops the choice its loser made for game 3.
+	if g := ProjectDuel(*r, duelState(t, r, kickoff), mgrA, kickoff).Tables[0]; g.Games[0].OnPlay == nil || *g.Games[0].OnPlay != SideA ||
+		g.Games[1].OnPlay != nil || g.NextOnPlay != nil {
+		t.Errorf("only game 1 has a known start: %+v", g)
+	}
 	duelMust(t, r, mgrB, kickoff, duelGame(1, 2, SideA))
 	s := duelState(t, r, kickoff)
 	tb := s.Tables[0]
-	if tb.Outcome() != SideA || tb.Games[1].OnPlay != SideA || len(tb.Choices) != 0 {
+	if tb.Outcome() != SideA || len(tb.Games) != 2 || tb.Games[1].OnPlay != "" {
 		t.Fatalf("after correction: %+v", tb)
 	}
 	duelIs(t, duelDo(r, mgrA, kickoff, duelGame(1, 3, SideA)), ErrGame)
 	duelMust(t, r, mgrA, kickoff, DuelCommand{Type: ActVoid, Table: 1, Game: 2})
-	if on := duelState(t, r, kickoff).Tables[0].OnPlay(2); on != SideA {
-		t.Errorf("void keeps game 2's choice: %q", on)
-	}
 	duelIs(t, duelDo(r, mgrA, kickoff, DuelCommand{Type: ActVoid, Table: 1, Game: 2}), ErrGame)
 	duelMust(t, r, mgrA, kickoff, DuelCommand{Type: ActVoid, Table: 1, Game: 1})
 	if on := duelState(t, r, kickoff).Tables[0].OnPlay(1); on != SideA {
 		t.Errorf("game 1 is the blind seat's again: %q", on)
 	}
+}
+
+// Rooms from before keep the recorded choices of games 2 and 3.
+func TestDuelReplaysRecordedPlayChoice(t *testing.T) {
+	r := duelRoom("regular")
+	toDuelPlaying(t, r)
+	duelMust(t, r, mgrA, kickoff, duelGame(1, 1, SideA))
+	r.Events = append(r.Events, Event{Seq: r.Events[len(r.Events)-1].Seq + 1, Type: EvPlayChoice, Account: ptr(mgrB.Account),
+		Payload: []byte(`{"table":1,"game":2,"onPlay":"b"}`), At: kickoff})
+	duelMust(t, r, mgrA, kickoff, duelGame(1, 2, SideB))
+	starts := func(when, want string) {
+		t.Helper()
+		if on := duelState(t, r, kickoff).Tables[0].OnPlay(2); on != want {
+			t.Errorf("%s: game 2 on the play %q, want %q", when, on, want)
+		}
+	}
+	starts("reported", SideB)
+	duelMust(t, r, mgrA, kickoff, duelGame(1, 2, SideA))
+	starts("corrected", SideB)
+	duelMust(t, r, mgrA, kickoff, DuelCommand{Type: ActVoid, Table: 1, Game: 2})
+	starts("voided", SideB)
+	duelMust(t, r, mgrA, kickoff, duelGame(1, 1, SideB))
+	starts("game 1 corrected", "")
 }
 
 func TestDuelConfirmAndPublish(t *testing.T) {
@@ -470,8 +480,7 @@ func TestDuelConfirmAndPublish(t *testing.T) {
 	// b corrects table 4 instead of confirming: a's confirmation lapses.
 	duelMust(t, r, mgrB, after, duelGame(4, 2, SideA))
 	duelIs(t, duelDo(r, mgrB, after, DuelCommand{Type: ActConfirm, Revision: rev}), ErrPhase)
-	bo3Tail := DuelCommand{Type: ActChoose, Table: 4, Game: 3, OnPlay: SideB}
-	duelMust(t, r, mgrB, after, bo3Tail, duelGame(4, 3, SideB))
+	duelMust(t, r, mgrB, after, duelGame(4, 3, SideB))
 	s = duelState(t, r, after)
 	if s.Revision == rev || s.Confirmed[SideA] == s.Revision {
 		t.Fatal("an edit invalidates the confirmation")
@@ -590,7 +599,7 @@ func TestDuelConfirmerIdentity(t *testing.T) {
 	if s := duelState(t, r, after); len(s.ConfirmedBy) != 0 {
 		t.Fatalf("correction keeps confirmers %v", s.ConfirmedBy)
 	}
-	duelMust(t, r, duelAdmin, after, DuelCommand{Type: ActChoose, Table: 4, Game: 3, OnPlay: SideB}, duelGame(4, 3, SideB))
+	duelMust(t, r, duelAdmin, after, duelGame(4, 3, SideB))
 	rev = duelState(t, r, after).Revision
 	duelMust(t, r, duelAdmin, after, DuelCommand{Type: ActConfirm, Team: SideA, Revision: rev, Note: "x"})
 	duelMust(t, r, mgrB, after, DuelCommand{Type: ActConfirm, Revision: rev})
@@ -661,6 +670,10 @@ func TestDuelKnockoutDecider(t *testing.T) {
 		t.Fatalf("after decider: %s %+v", s.Phase, res)
 	}
 	duelIs(t, duelDo(r, mgrA, after, duelGame(DeciderTable, 2, SideA)), ErrGame)
+	duelMust(t, r, duelAdmin, after, DuelCommand{Type: ActVoid, Table: DeciderTable, Game: 1})
+	if on := duelState(t, r, after).decider().OnPlay(1); on != SideB {
+		t.Errorf("voiding the decider's game drops who starts: %q", on)
+	}
 }
 
 // Seat events name a table's player, the captains' at the decider too:

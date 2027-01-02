@@ -12,7 +12,7 @@ import { DuelTables } from "./DuelTables";
 import { Escalations } from "./Escalations";
 import { Lineups } from "./Lineups";
 import { can, isOfficial, sides, useServerNow } from "./parts";
-import { CheckIn, Roll, Seating } from "./PreGame";
+import { CheckIn, Roll, RollSummary, Seating } from "./PreGame";
 import { Captains, Result } from "./Result";
 
 const t = de.duel;
@@ -97,6 +97,9 @@ function Room({ view, connection }: { view: DuelView; connection: DuelConnection
   // The server refuses a reset while a result is current: the room's
   // published one or an admin's correction.
   const resetLocked = view.phase === "published";
+  // The roll stays in the same place when the second die moves the room on to
+  // the seating, so whoever just rolled sees the result.
+  const rollFirst = (view.phase === "roll" && view.blockers.length === 0) || view.phase === "seating";
   const adminActions = can(view, "open") || can(view, "no_show") || can(view, "void_no_show") || can(view, "reset");
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-6">
@@ -122,11 +125,13 @@ function Room({ view, connection }: { view: DuelView; connection: DuelConnection
       )}
       <Steps labels={stepLabels} current={stepOf[view.phase]} />
       {view.opened && <p className="rounded-xl border border-border bg-surface-2 px-3 py-2 text-sm">{t.opened}</p>}
+      {rollFirst && <Roll view={view} />}
       {view.phase === "seating" && <Seating view={view} />}
       {(preGame.includes(view.phase) || view.phase === "published") && <Lineups view={view} />}
       {(view.phase === "check_in" || view.phase === "roll") && <CheckIn view={view} />}
-      {(view.phase === "roll" || view.roll.rounds.length > 0) && preGame.includes(view.phase) && <Roll view={view} />}
+      {view.phase === "roll" && !rollFirst && <Roll view={view} />}
       {view.phase === "decider" && view.captainsNamed && <Captains view={view} />}
+      {!preGame.includes(view.phase) && view.phase !== "seating" && <RollSummary view={view} />}
       {view.tables.length > 0 && view.phase !== "seating" && <DuelTables view={view} />}
       {showResult && <Result view={view} result={view.result!} />}
       {view.escalations && <Escalations view={view} list={view.escalations} />}

@@ -181,7 +181,6 @@ func TestDuelDecksStayHiddenUntilPublication(t *testing.T) {
 	for table := 1; table <= 4; table++ {
 		do(f.ma, fmt.Sprintf(`{"type":"start","table":%d}`, table), fmt.Sprintf(`{"type":"game","table":%d,"game":1,"winner":"a"}`, table))
 		decks(fmt.Sprintf("table %d played", table), false)
-		do(f.mb, fmt.Sprintf(`{"type":"choose","table":%d,"game":2,"onPlay":"b"}`, table))
 		do(f.ma, fmt.Sprintf(`{"type":"game","table":%d,"game":2,"winner":"a"}`, table))
 	}
 	decks("all played", false)

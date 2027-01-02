@@ -409,7 +409,7 @@ func duelRefusal(err error) error {
 	case errors.Is(err, draft.ErrWinner):
 		return BadRequest("Wähle a oder b.").On("winner")
 	case errors.Is(err, draft.ErrChoice):
-		return Conflict("Erst wählt der Verlierer des letzten Spiels, wer beginnt.")
+		return Conflict("Erst legt die Ligaleitung fest, wer das Kapitäns-Bo1 beginnt.")
 	case errors.Is(err, draft.ErrTooEarly):
 		return Conflict("Nach Zeit endet ein Tisch erst, wenn seine 60 Minuten und die Zusatzzüge gespielt sind.")
 	case errors.Is(err, draft.ErrRevision):

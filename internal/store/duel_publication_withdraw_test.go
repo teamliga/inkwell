@@ -87,7 +87,6 @@ func TestDuelGameCorrectionWithdrawsThePublishedResult(t *testing.T) {
 		t.Fatalf("room still published after the correction")
 	}
 
-	duelDo(t, s, duelMgrA, duelAfter, draft.DuelCommand{Type: draft.ActChoose, Table: 4, Game: 3, OnPlay: draft.SideA})
 	duelDo(t, s, duelAdmin, duelAfter, draft.DuelCommand{Type: draft.ActGame, Table: 4, Game: 3, Winner: draft.SideB})
 	if v := duelView(t, s, duelMgrA, duelAfter); v.Phase != draft.DuelPhaseReview {
 		t.Fatalf("phase after the corrected table: %s", v.Phase)
