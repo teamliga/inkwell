@@ -2,7 +2,7 @@ import { Flag, Play, Timer, Trophy, Undo2 } from "lucide-react";
 import { useDuelCommand, type DuelSide, type DuelTable, type DuelView } from "../../api/duel";
 import { de } from "../../i18n/de";
 import { cn } from "../../lib/cn";
-import { Badge, Button, FormError } from "../../ui";
+import { Badge, Button, FormError, Select } from "../../ui";
 import { DialogSwitch, useDialog, type DialogControl } from "../admin/useDialog";
 import { duration } from "../draft/DraftRoom";
 import { RoomPanel } from "../draft/parts";
@@ -159,8 +159,7 @@ function TableCard({ view, table, now, dialog }: { view: DuelView; table: DuelTa
   const next = table.games.length + 1;
   const admin = view.viewer.role === "admin";
   const earlierRoundOpen = table.round === 2 && view.tables.some((tb) => tb.round === 1 && !tb.done);
-  const chooserActs = table.chooser !== null && can(view, "choose") && (admin || view.viewer.side === table.chooser);
-  const deciderChoice = running && table.nextOnPlay === null && table.chooser === null;
+  const lastWinner = table.games.at(-1)?.winner;
   const timed = table.no <= 4;
   const callsTime = running && timed && can(view, "time") && (overtime || admin);
   const revision = view.result?.revision;
@@ -192,7 +191,7 @@ function TableCard({ view, table, now, dialog }: { view: DuelView; table: DuelTa
             {table.games.map((g) => (
               <li key={g.no} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                 <span className="label-caps text-muted">{t.game(g.no)}</span>
-                <span className="text-muted">{t.onPlay(playerName(view, table, g.onPlay))}</span>
+                {g.onPlay && <span className="text-muted">{t.onPlay(playerName(view, table, g.onPlay))}</span>}
                 <Badge tone="win">{t.won(playerName(view, table, g.winner))}</Badge>
               </li>
             ))}
@@ -209,40 +208,25 @@ function TableCard({ view, table, now, dialog }: { view: DuelView; table: DuelTa
             {timed ? t.overtime : t.deciderOvertime}
           </p>
         )}
-        {running && table.nextOnPlay === null && table.chooser !== null && (
-          <div className="flex flex-col gap-2">
-            <p className="text-sm">{chooserActs && !admin ? t.yourChoice : t.choose(playerName(view, table, table.chooser))}</p>
-            {chooserActs && (
-              <div className="flex flex-wrap gap-2">
-                <Button size="sm" disabled={send.isPending} onClick={() => send.mutate({ type: "choose", table: table.no, game: next, onPlay: table.chooser! })}>
-                  {t.play}
-                </Button>
-                <Button size="sm" variant="secondary" disabled={send.isPending} onClick={() => send.mutate({ type: "choose", table: table.no, game: next, onPlay: other(table.chooser!) })}>
-                  {t.draw}
-                </Button>
-              </div>
-            )}
-          </div>
-        )}
-        {deciderChoice && (
-          <div className="flex flex-col gap-2">
-            <p className="text-sm text-muted">{t.deciderChoice}</p>
-            {admin && can(view, "choose") && (
-              <div className="flex flex-wrap gap-2">
-                {sides.map((side) => (
-                  <Button key={side} size="sm" variant="secondary" disabled={send.isPending} onClick={() => send.mutate({ type: "choose", table: table.no, game: next, onPlay: side })}>
-                    {t.starts(playerName(view, table, side))}
-                  </Button>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-        {running && table.nextOnPlay !== null && (
+        {running && (
           <div className="flex flex-col gap-2 rounded-xl border border-border bg-surface-2 p-3">
             <p className="text-sm text-muted">
-              {t.game(next)} · {t.onPlay(playerName(view, table, table.nextOnPlay))}
+              {t.game(next)}
+              {table.nextOnPlay
+                ? ` · ${t.onPlay(playerName(view, table, table.nextOnPlay))}`
+                : ` · ${lastWinner ? t.loserChooses(playerName(view, table, other(lastWinner))) : t.startAtTable}`}
             </p>
+            {can(view, "on_play") && !(next === 1 && table.blind) && (
+              <Select
+                label={t.onPlayLabel}
+                size="sm"
+                className="max-w-full self-start"
+                disabled={send.isPending}
+                value={table.nextOnPlay ?? "none"}
+                onValueChange={(v) => send.mutate({ type: "on_play", table: table.no, game: next, onPlay: v === "none" ? "" : (v as DuelSide) })}
+                options={[{ value: "none", label: t.onPlayUnknown }, ...sides.map((side) => ({ value: side, label: t.starts(playerName(view, table, side)) }))]}
+              />
+            )}
             {can(view, "game") && (
               <div className="flex flex-wrap gap-2">
                 {sides.map((side) => (

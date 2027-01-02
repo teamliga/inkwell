@@ -47,9 +47,10 @@ type DuelSideJSON struct {
 }
 
 type DuelGameJSON struct {
-	No     int    `json:"no"`
-	OnPlay string `json:"onPlay"`
-	Winner string `json:"winner"`
+	No int `json:"no"`
+	// nil when not recorded, see DuelTable.OnPlay.
+	OnPlay *string `json:"onPlay"`
+	Winner string  `json:"winner"`
 }
 
 type DuelTableJSON struct {
@@ -71,10 +72,9 @@ type DuelTableJSON struct {
 	Score    ScoreJSON      `json:"score"`
 	Done     bool           `json:"done"`
 	Outcome  *string        `json:"outcome"`
-	// Who is on the play in the next game; nil while undecided or done.
+	// Who is on the play in the next game; nil once done and while not
+	// entered, see DuelTable.OnPlay.
 	NextOnPlay *string `json:"nextOnPlay"`
-	// The side choosing play or draw for the next game, when one has to.
-	Chooser *string `json:"chooser"`
 }
 
 type SeatTurnJSON struct {
@@ -351,17 +351,18 @@ func (s DuelState) tableJSON(t DuelTable, a DuelActor, now time.Time, lists bool
 	}
 	tj.Score.A, tj.Score.B = t.ScoredWins()
 	for _, g := range t.Games {
-		tj.Games = append(tj.Games, DuelGameJSON{g.No, g.OnPlay, g.Winner})
+		gj := DuelGameJSON{No: g.No, Winner: g.Winner}
+		if g.OnPlay != "" {
+			gj.OnPlay = ptr(g.OnPlay)
+		}
+		tj.Games = append(tj.Games, gj)
 	}
 	if o := t.Outcome(); o != "" {
 		tj.Outcome = ptr(o)
 	}
 	if !tj.Done && t.Seated() {
-		next := len(t.Games) + 1
-		if on := t.OnPlay(next); on != "" {
+		if on := t.OnPlay(len(t.Games) + 1); on != "" {
 			tj.NextOnPlay = ptr(on)
-		} else if c := t.Chooser(next); c != "" {
-			tj.Chooser = ptr(c)
 		}
 	}
 	return tj

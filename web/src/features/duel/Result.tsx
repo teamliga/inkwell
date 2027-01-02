@@ -3,11 +3,12 @@ import { useState } from "react";
 import { useDuelOptions, type DuelResult, type DuelSide, type DuelView } from "../../api/duel";
 import { de } from "../../i18n/de";
 import { formatDateTime } from "../../lib/format";
-import { Badge, Button, Select, type BadgeTone } from "../../ui";
+import { Badge, Button, FormError, Select, type BadgeTone } from "../../ui";
 import { DialogSwitch, useDialog } from "../admin/useDialog";
 import { RoomPanel } from "../draft/parts";
 import { CommandDialog } from "./CommandDialog";
-import { actingSides, can, sides, teamField } from "./parts";
+import { inkLabel } from "../InkPair";
+import { actingSides, can, rosterPlayer, sides, teamField } from "./parts";
 
 const t = de.duel;
 
@@ -180,10 +181,14 @@ export function Captains({ view }: { view: DuelView }) {
         <CaptainPicker
           key={side}
           label={view.viewer.side ? t.captain.name : t.captain.nameFor(view.teams[side].name)}
-          players={(options.data?.[side] ?? []).filter((p) => p.eligible)}
+          players={(view.lineups[side].players ?? []).flatMap((p) => {
+            const id = rosterPlayer(options.data, side, p.player.slug)?.id;
+            return id === undefined ? [] : [{ id, name: p.player.name, deck: inkLabel(p.ink.toLowerCase()) }];
+          })}
           onPick={(player, name) => dialog.open("captain", { side, player, name })}
         />
       ))}
+      {editors.length > 0 && options.isError && <FormError>{t.lineup.noOptions}</FormError>}
       <DialogSwitch
         dialog={dialog}
         views={{
@@ -203,12 +208,12 @@ export function Captains({ view }: { view: DuelView }) {
   );
 }
 
-function CaptainPicker({ label, players, onPick }: { label: string; players: { id: number; name: string }[]; onPick: (id: number, name: string) => void }) {
+function CaptainPicker({ label, players, onPick }: { label: string; players: { id: number; name: string; deck: string }[]; onPick: (id: number, name: string) => void }) {
   const [pick, setPick] = useState("");
   const picked = players.find((p) => String(p.id) === pick);
   return (
     <div className="flex flex-wrap items-end gap-3">
-      <Select label={t.captain.pick} placeholder={t.lineup.pickPlayer} value={pick} onValueChange={setPick} options={players.map((p) => ({ value: String(p.id), label: p.name }))} />
+      <Select label={t.captain.pick} placeholder={t.lineup.pickPlayer} value={pick} onValueChange={setPick} options={players.map((p) => ({ value: String(p.id), label: `${p.name} (${p.deck})` }))} />
       <Button disabled={!picked} onClick={() => picked && onPick(picked.id, picked.name)}>
         <Crown />
         {label}

@@ -226,7 +226,6 @@ function duelTable(no: number, a: string, b: string, over: Partial<DuelTable> = 
     done: false,
     outcome: null,
     nextOnPlay: null,
-    chooser: null,
     ...over,
   };
 }

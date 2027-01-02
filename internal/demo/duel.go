@@ -316,12 +316,6 @@ func (w *world) play(m match, do store.DuelDo, lineups map[*team]draft.DuelComma
 			if winner == "t" {
 				return act(draft.SideA, begin.Add(draft.DuelTableTime+6*time.Minute), draft.DuelCommand{Type: draft.ActTime, Table: no})
 			}
-			if g > 0 {
-				loser := st.Tables[no-1].Chooser(g + 1)
-				if err := act(loser, when.Add(-15*time.Minute), draft.DuelCommand{Type: draft.ActChoose, Table: no, Game: g + 1, OnPlay: loser}); err != nil {
-					return err
-				}
-			}
 			if err := act(draft.SideA, when, draft.DuelCommand{Type: draft.ActGame, Table: no, Game: g + 1, Winner: winner}); err != nil {
 				return err
 			}

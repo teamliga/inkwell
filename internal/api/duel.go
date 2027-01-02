@@ -408,8 +408,6 @@ func duelRefusal(err error) error {
 		return BadRequest("Dieses Spiel kann jetzt nicht eingetragen werden.").On("game")
 	case errors.Is(err, draft.ErrWinner):
 		return BadRequest("Wähle a oder b.").On("winner")
-	case errors.Is(err, draft.ErrChoice):
-		return Conflict("Erst wählt der Verlierer des letzten Spiels, wer beginnt.")
 	case errors.Is(err, draft.ErrTooEarly):
 		return Conflict("Nach Zeit endet ein Tisch erst, wenn seine 60 Minuten und die Zusatzzüge gespielt sind.")
 	case errors.Is(err, draft.ErrRevision):

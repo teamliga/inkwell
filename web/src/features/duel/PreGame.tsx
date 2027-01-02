@@ -1,4 +1,4 @@
-import { Armchair, Dices, Video } from "lucide-react";
+import { Armchair, Dices, Trophy, Video } from "lucide-react";
 import {
   useDuelCommand,
   useDuelOptions,
@@ -66,37 +66,34 @@ function needsRoll(view: DuelView, side: DuelSide) {
   return last.a !== undefined && last.b !== undefined && last.a === last.b;
 }
 
+function rollHeadline(view: DuelView, winner: DuelSide) {
+  const { side } = view.viewer;
+  if (side === winner) return t.roll.youWon;
+  return side ? t.roll.youLost(view.teams[winner].name) : t.roll.winner(view.teams[winner].name);
+}
+
 export function Roll({ view }: { view: DuelView }) {
   const send = useDuelCommand(view.matchId);
-  const { rounds } = view.roll;
+  const { rounds, winner } = view.roll;
+  const last = rounds.at(-1);
+  const ties = rounds.slice(0, -1).map((r) => `${r.a}:${r.b}`);
+  const tied = last?.a !== undefined && last.a === last.b;
   const rollers = can(view, "roll") ? actingSides(view).filter((s) => needsRoll(view, s)) : [];
   return (
-    <RoomPanel title={t.roll.title} strong={view.phase === "roll"}>
-      {rounds.length > 0 && (
-        <ol className="flex flex-col gap-3">
-          {rounds.map((r, i) => (
-            <li key={i} className="flex flex-col gap-2">
-              <span className="label-caps text-muted">{t.roll.round(i + 1)}</span>
-              <div className="grid grid-cols-2 gap-3">
-                {sides.map((side) => {
-                  const value = r[side];
-                  return (
-                    <div key={side} className="flex min-w-0 flex-col items-center gap-1 rounded-xl border border-border bg-surface-2 p-3 text-center">
-                      <span className="max-w-full text-sm break-words">{view.teams[side].name}</span>
-                      {value === undefined ? (
-                        <span className="text-sm text-muted">{t.roll.waiting}</span>
-                      ) : (
-                        <span className="font-display text-3xl leading-none font-semibold tabular-nums">{value}</span>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-              {r.a !== undefined && r.a === r.b && <p className="text-sm">{t.roll.tie}</p>}
-            </li>
-          ))}
-        </ol>
-      )}
+    <RoomPanel title={winner ? t.roll.resultTitle : t.roll.title} strong={view.phase === "roll"}>
+      <div aria-live="polite" className={last ? "flex flex-col gap-3" : "sr-only"}>
+        {winner && <p className="font-display text-xl font-semibold break-words sm:text-2xl">{rollHeadline(view, winner)}</p>}
+        {last && (
+          <div className="grid grid-cols-2 gap-3">
+            {sides.map((side) => (
+              <Die key={side} view={view} side={side} value={last[side]} />
+            ))}
+          </div>
+        )}
+        {tied && <p className="text-sm font-medium">{t.roll.tie}</p>}
+        {ties.length > 0 && <p className="text-sm text-muted">{t.roll.ties(ties.join(", "))}</p>}
+        {winner && <p className="text-sm text-muted">{t.roll.order}</p>}
+      </div>
       {rollers.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {rollers.map((side) => (
@@ -107,8 +104,48 @@ export function Roll({ view }: { view: DuelView }) {
           ))}
         </div>
       )}
-      <FormError>{send.error?.message}</FormError>
+      {!winner && <FormError>{send.error?.message}</FormError>}
     </RoomPanel>
+  );
+}
+
+function Die({ view, side, value }: { view: DuelView; side: DuelSide; value?: number }) {
+  const { winner } = view.roll;
+  const won = winner === side;
+  return (
+    <div
+      role="group"
+      aria-label={view.teams[side].name}
+      className={cn("flex min-w-0 flex-col items-center gap-2 rounded-xl bg-surface-2 p-3 text-center", won ? "border-2 border-accent" : "border border-border")}
+    >
+      <span className={cn("max-w-full text-sm break-words", won && "font-semibold")}>
+        {view.teams[side].name}
+        {winner && <span className="block text-xs font-normal text-muted">{won ? t.seating.teamA : t.seating.teamB}</span>}
+      </span>
+      {value === undefined ? (
+        <span className="text-sm text-muted">{t.roll.waiting}</span>
+      ) : (
+        <span className={cn("font-display leading-none font-semibold tabular-nums", won ? "text-5xl" : "text-3xl", winner && !won && "text-muted")}>{value}</span>
+      )}
+      {won && (
+        <Badge tone="win">
+          <Trophy aria-hidden className="size-3.5" />
+          {t.roll.won}
+        </Badge>
+      )}
+    </div>
+  );
+}
+
+export function RollSummary({ view }: { view: DuelView }) {
+  const { rounds, winner } = view.roll;
+  const last = rounds.at(-1);
+  if (!winner || last?.a === undefined || last.b === undefined) return null;
+  return (
+    <p className="flex items-center gap-2 rounded-xl border border-border bg-surface-2 px-3 py-2 text-sm font-medium">
+      <Dices aria-hidden className="size-4 shrink-0 text-muted" />
+      <span className="min-w-0 break-words">{t.roll.summary(view.teams[winner].name, Math.max(last.a, last.b), Math.min(last.a, last.b))}</span>
+    </p>
   );
 }
 
@@ -165,7 +202,6 @@ export function Seating({ view }: { view: DuelView }) {
         })}
       </div>
       <p className="text-sm text-muted">
-        {view.roll.winner && `${t.roll.winner(view.teams[view.roll.winner].name)} `}
         {t.seating.order}
       </p>
       <DialogSwitch
@@ -209,7 +245,6 @@ function FreePlayer({ player, table, id, onSeat }: { player: DuelLineupPlayer; t
 }
 
 function SeatingTable({ view }: { view: DuelView }) {
-  const roll = view.roll.rounds.at(-1);
   return (
     <div className="-mx-1 sm:-mx-2">
       <table aria-label={t.seating.title} className="w-full table-fixed border-separate border-spacing-x-1 border-spacing-y-1.5 sm:border-spacing-x-2">
@@ -224,7 +259,6 @@ function SeatingTable({ view }: { view: DuelView }) {
                 {view.teamA && (
                   <span className="block text-xs font-normal text-muted">
                     {view.teamA === side ? t.seating.teamA : t.seating.teamB}
-                    {roll?.[side] !== undefined && ` · ${t.seating.rolled(roll[side])}`}
                   </span>
                 )}
               </th>

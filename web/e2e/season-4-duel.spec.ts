@@ -159,6 +159,8 @@ test("a Season 4 duel from the lineups to the published result, both managers an
   const { teams, roll } = await view(spectator);
   const winner = roll.winner!;
   await expect(spectator.getByText(t.roll.winner(teams[winner].name))).toBeVisible();
+  await expect(bySide[winner].getByText(t.roll.youWon)).toBeVisible();
+  await expect(bySide[winner === "a" ? "b" : "a"].getByText(t.roll.youLost(teams[winner].name))).toBeVisible();
 
   const turns: string[] = [];
   for (let next = (await view(admin)).nextSeat; next; next = (await view(admin)).nextSeat) {
@@ -204,11 +206,12 @@ test("a Season 4 duel from the lineups to the published result, both managers an
     }
     for (const no of round) {
       for (const [i, won] of games[no].entries()) {
-        if (i > 0) {
-          const loser = games[no][i - 1] === "a" ? "b" : "a";
-          const chooser = table(bySide[loser], no);
-          await expect(chooser.getByText(t.tables.yourChoice)).toBeVisible();
-          await chooser.getByRole("button", { name: t.tables.play, exact: true }).click();
+        // Who starts is optional: entered for one game only.
+        if (no === 1 && i === 1) {
+          const starter = player(no, "b");
+          await table(bySide.b, no).getByRole("combobox", { name: t.tables.onPlayLabel }).click();
+          await bySide.b.getByRole("option", { name: t.tables.starts(starter), exact: true }).click();
+          await expect(table(spectator, no).getByText(t.tables.onPlay(starter))).toBeVisible();
         }
         // Either team reports; the managers take turns.
         const reporter = table(i % 2 ? bySide.b : bySide.a, no);

@@ -79,7 +79,7 @@ const (
 	ActCheckIn         = "check_in"
 	ActSeat            = "seat"
 	ActStart           = "start"
-	ActChoose          = "choose"
+	ActOnPlay          = "on_play"
 	ActTime            = "time"
 	ActEscalate        = "escalate"
 	ActTakeEscalation  = "take_escalation"
@@ -94,7 +94,7 @@ const (
 	ActVoidConcession  = "void_concession"
 )
 
-var duelActions = []string{ActOpen, ActLineup, ActCheckIn, ActRoll, ActSeat, ActStart, ActChoose, ActGame,
+var duelActions = []string{ActOpen, ActLineup, ActCheckIn, ActRoll, ActSeat, ActStart, ActOnPlay, ActGame,
 	ActVoid, ActTime, ActEscalate, ActTakeEscalation, ActCloseEscalation, ActCaptain, ActConfirm, ActDispute, ActCloseDispute,
 	ActNoShow, ActVoidNoShow, ActConcede, ActVoidConcession, ActReset}
 
@@ -105,8 +105,7 @@ type Right uint8
 const (
 	// Lineup, check-in, roll, seating, captain.
 	RightManage Right = 1 << iota
-	// Table start, play/draw choice, games, time, concessions, corrections,
-	// dispute.
+	// Table start, who is on the play, games, time, concessions, corrections, dispute.
 	RightReport
 	// The result confirmation.
 	RightConfirm
@@ -178,6 +177,7 @@ type DuelCommand struct {
 	Table  int
 	Game   int
 	Winner string
+	// For on_play; "" takes the entry back.
 	OnPlay string
 	// The die for roll.
 	Value int
@@ -198,7 +198,6 @@ var (
 	ErrPlayer   = errors.New("draft: player can't take this place")
 	ErrStarted  = errors.New("draft: table already started")
 	ErrNotReady = errors.New("draft: table can't start yet")
-	ErrChoice   = errors.New("draft: the loser of the previous game chooses play or draw first")
 	ErrTooEarly = errors.New("draft: a table ends on time only after its 60 minutes")
 	ErrRevision = errors.New("draft: that result revision is no longer current")
 	ErrDisputed = errors.New("draft: the result is disputed")
@@ -291,6 +290,7 @@ type publishP struct {
 type DuelGame struct {
 	No     int
 	Winner string
+	// "" when not recorded, see DuelTable.OnPlay.
 	OnPlay string
 	By     *int64
 	At     time.Time
@@ -308,7 +308,7 @@ type DuelTable struct {
 	// The side whose player conceded the Bo3, "" if none did.
 	Conceded string
 	Games    []DuelGame
-	// Play/draw chosen for a game not reported yet, by game number.
+	// Who starts a game not reported yet, by game number, when entered.
 	Choices map[int]string
 }
 
@@ -389,8 +389,9 @@ func (t DuelTable) Outcome() string {
 	return ""
 }
 
-// OnPlay is who is on the play in game no: the blind side in game 1, then
-// the choice of the previous game's loser; "" while undecided.
+// OnPlay is who is on the play in game no: the blind side in game 1.
+// Later games (the loser chooses, §4.2) and the decider are settled at the
+// table; entering it is optional, "" if nobody did.
 func (t DuelTable) OnPlay(no int) string {
 	if g := slices.IndexFunc(t.Games, func(g DuelGame) bool { return g.No == no }); g >= 0 {
 		return t.Games[g].OnPlay
@@ -399,15 +400,6 @@ func (t DuelTable) OnPlay(no int) string {
 		return t.Blind
 	}
 	return t.Choices[no]
-}
-
-// Chooser is the side that picks play or draw for game no, "" when nobody
-// does (game 1 of a seated table) or the league hasn't decided (decider).
-func (t DuelTable) Chooser(no int) string {
-	if no < 2 || no > len(t.Games)+1 {
-		return ""
-	}
-	return other(t.Games[no-2].Winner)
 }
 
 func other(side string) string {
@@ -1136,7 +1128,7 @@ func (s DuelState) allowed(act string, a DuelActor, now time.Time) error {
 		if _, side, _ := s.NextSeat(); a.Role == RoleTeam && side != a.Side {
 			return ErrSeatTurn
 		}
-	case ActStart, ActChoose:
+	case ActStart, ActOnPlay:
 		return need(RightReport, DuelPhasePlaying, DuelPhaseDecider)
 	case ActGame, ActVoid:
 		if admin {
@@ -1376,29 +1368,23 @@ func (s DuelState) command(cmd DuelCommand, a DuelActor, now time.Time) (Event, 
 			return Event{}, ErrNotReady
 		}
 		return event(EvTableStart, nil, by, now, tableP{t.No}), nil
-	case ActChoose:
+	case ActOnPlay:
 		t, err := tableOf(cmd.Table)
 		if err != nil {
 			return Event{}, err
 		}
-		no := len(t.Games) + 1
+		if err := s.editable(t, a); err != nil {
+			return Event{}, err
+		}
 		switch {
-		case t.StartedAt == nil || t.Done() || cmd.Game != no:
+		case t.StartedAt == nil || t.Done() || cmd.Game != len(t.Games)+1 || (cmd.Game == 1 && t.Blind != ""):
 			return Event{}, ErrGame
-		case cmd.OnPlay != SideA && cmd.OnPlay != SideB:
+		case cmd.OnPlay != "" && cmd.OnPlay != SideA && cmd.OnPlay != SideB:
 			return Event{}, ErrWinner
-		case t.OnPlay(no) != "":
+		case t.OnPlay(cmd.Game) == cmd.OnPlay:
 			return Event{}, ErrUnchanged
 		}
-		chooser := t.Chooser(no)
-		switch {
-		case chooser == "" && a.Role != RoleAdmin:
-			// Who is on the play in the decider's one game is undecided.
-			return Event{}, ErrPolicy
-		case chooser != "" && a.Role == RoleTeam && a.Side != chooser:
-			return Event{}, ErrForbidden
-		}
-		return event(EvPlayChoice, nil, by, now, choiceP{t.No, no, cmd.OnPlay}), nil
+		return event(EvPlayChoice, nil, by, now, choiceP{t.No, cmd.Game, cmd.OnPlay}), nil
 	case ActGame:
 		t, err := tableOf(cmd.Table)
 		if err != nil {
@@ -1422,8 +1408,6 @@ func (s DuelState) command(cmd DuelCommand, a DuelActor, now time.Time) (Event, 
 			return Event{}, ErrGame
 		case t.StartedAt == nil || t.Done():
 			return Event{}, ErrGame
-		case t.OnPlay(cmd.Game) == "":
-			return Event{}, ErrChoice
 		}
 		return event(EvGame, nil, by, now, duelGameP{t.No, cmd.Game, cmd.Winner}), nil
 	case ActVoid:
@@ -1493,9 +1477,9 @@ func (s DuelState) command(cmd DuelCommand, a DuelActor, now time.Time) (Event, 
 		return event(EvEscalationClosed, nil, by, now, closeP{cmd.Escalation, note}), nil
 	case ActCaptain:
 		return sided(EvCaptain, func(side string) (any, error) {
-			m, ok := s.members[cmd.Player]
-			// Who may captain is undecided; any eligible roster player may.
-			if !ok || m.TeamID != s.room.teamOf(side) || !m.Eligible {
+			// Who may captain is undecided; the default is a player of the
+			// evening's lineup with the deck they played.
+			if !s.inLineup(side, cmd.Player) {
 				return nil, ErrPlayer
 			}
 			if s.Captains[side] == cmd.Player {
