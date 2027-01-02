@@ -251,6 +251,16 @@ func makeupFor(m MatchRef, weeks []TimeWindow) *TimeWindow {
 	return best
 }
 
+// MakeupWeek is the makeup week a postponed match is left with; nil for any
+// other match, and without one in the season's calendar.
+func (s *Store) MakeupWeek(ctx context.Context, m MatchRef, now time.Time) (*TimeWindow, error) {
+	if !Postponed(m, now) {
+		return nil, nil
+	}
+	weeks, err := makeupWeeks(ctx, s.db, m)
+	return makeupFor(m, weeks), err
+}
+
 // checkDate is whether start fits the match's window, or as a postponed
 // match the makeup week.
 func checkDate(m MatchRef, start, now time.Time, weeks []TimeWindow) error {

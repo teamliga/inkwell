@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { DayRange } from "../lib/format";
 import { getJSON, postFile, postJSON } from "./client";
 import type { JudgeSlot, NewJudgeSlot, TeamRef } from "./judge";
 import type { Consent } from "./manager";
@@ -53,6 +54,7 @@ export type StreamMatch = {
   format?: "dach2027";
   stage: Stage;
   matchday: string | null;
+  matchdayDates: DayRange | null;
   division: number | null;
   scheduledAt: string | null;
   teamA: TeamRef;

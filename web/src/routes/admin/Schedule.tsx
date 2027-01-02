@@ -359,7 +359,7 @@ function MatchDialog({ data, season, match, division, onDone }: { data: Data; se
             value={form.matchday}
             onValueChange={(v) => set("matchday", v)}
             placeholder={t.pickMatchday}
-            options={data.matchdays.map((x) => ({ value: String(x.id), label: t.matchday(x.no) }))}
+            options={data.matchdays.map((x) => ({ value: String(x.id), label: t.matchdayGroup(x.no, formatDayRange(x.dateFrom || null, x.dateTo || null)) }))}
             className="w-full"
           />
           <FieldError message={fieldError(err, "matchday")} />
@@ -497,13 +497,17 @@ function DeleteDialog({ match, onDone }: { match: ScheduleMatch; onDone: () => v
   );
 }
 
-function PlannedList({ matches }: { matches: PlannedMatch[] }) {
+function PlannedList({ matches, matchdays }: { matches: PlannedMatch[]; matchdays: Data["matchdays"] }) {
+  const dates = new Map(matchdays.map((md) => [md.no, formatDayRange(md.dateFrom || null, md.dateTo || null)]));
   return (
     <Card className="overflow-hidden">
       <ul className="max-h-72 divide-y divide-border overflow-y-auto">
         {matches.map((m) => (
           <li key={`${m.matchdayNo}-${m.teamA.id}-${m.teamB.id}`} className="flex gap-3 px-4 py-2 text-sm">
-            <span className="w-24 shrink-0 text-muted">{t.matchday(m.matchdayNo)}</span>
+            <span className="w-32 shrink-0">
+              {t.matchday(m.matchdayNo)}
+              <span className="block text-xs text-muted tabular-nums">{dates.get(m.matchdayNo)}</span>
+            </span>
             <span>{t.pairing(m.teamA.name, m.teamB.name)}</span>
           </li>
         ))}
@@ -548,13 +552,13 @@ function GenerateDialog({ data, season, initial, onDone }: { data: Data; season:
         ) : (
           <>
             <p className="text-sm">{t.previewSummary(plan.matches.length)}</p>
-            {plan.matches.length > 0 && <PlannedList matches={plan.matches} />}
+            {plan.matches.length > 0 && <PlannedList matches={plan.matches} matchdays={data.matchdays} />}
             {plan.skipped > 0 && <p className="text-sm text-muted">{t.skipped(plan.skipped)}</p>}
             {plan.unplaced.length > 0 && (
               <div className="flex flex-col gap-2">
                 <p className="text-sm font-medium">{t.unplacedTitle(plan.unplaced.length)}</p>
                 <p className="text-xs text-muted">{t.unplacedHint}</p>
-                <PlannedList matches={plan.unplaced} />
+                <PlannedList matches={plan.unplaced} matchdays={data.matchdays} />
               </div>
             )}
             {plan.check && <RoundRobinCheckCard check={plan.check} />}

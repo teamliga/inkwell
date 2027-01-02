@@ -108,6 +108,8 @@ type datesListMatchJSON struct {
 	// played; in dach2027 also ruling (the league sets the date) and postponed
 	// (left the makeup week).
 	Status string `json:"status"`
+	// dach2027: the week left for a postponed match that needs a date.
+	Makeup *windowJSON `json:"makeup"`
 }
 
 type datesListJSON struct {
@@ -214,6 +216,10 @@ func toSlots(list []store.ScheduleSlot) []slotJSON {
 	return out
 }
 
+func needsDate(m store.MatchRef, now time.Time) bool {
+	return m.ScheduledAt == nil || *m.ScheduledAt <= utc(now)
+}
+
 func datesStatus(m store.TeamScheduleMatch, now time.Time) string {
 	switch {
 	case m.HasResult:
@@ -222,7 +228,7 @@ func datesStatus(m store.TeamScheduleMatch, now time.Time) string {
 		return "awaiting_us"
 	case m.PendingOwn > 0:
 		return "proposed"
-	case store.Postponed(m.MatchRef, now) && (m.ScheduledAt == nil || *m.ScheduledAt <= utc(now)):
+	case store.Postponed(m.MatchRef, now) && needsDate(m.MatchRef, now):
 		return "postponed"
 	case m.ScheduledAt != nil:
 		return "fixed"
@@ -273,7 +279,13 @@ func (a *API) writeSchedule(w http.ResponseWriter, r *http.Request, teamID int64
 			return err
 		}
 		for _, m := range list {
-			out.Matches = append(out.Matches, datesListMatchJSON{toDatesMatch(m.MatchRef, now), datesStatus(m, now)})
+			var makeup *store.TimeWindow
+			if needsDate(m.MatchRef, now) {
+				if makeup, err = a.store.MakeupWeek(ctx, m.MatchRef, now); err != nil {
+					return err
+				}
+			}
+			out.Matches = append(out.Matches, datesListMatchJSON{toDatesMatch(m.MatchRef, now), datesStatus(m, now), toWindow(makeup)})
 		}
 	}
 	writeJSON(w, out)

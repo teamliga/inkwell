@@ -7,6 +7,7 @@ import type { de } from "../i18n/de";
 import { Panel, slotText } from "../routes/manager/scheduleParts";
 import { Button, Field, FormError, Query, Skeleton, useToast } from "../ui";
 import { onSubmit } from "./AuthCard";
+import { MatchdayDates } from "./MatchdayDates";
 
 export type SlotTexts = typeof de.judge.slots;
 
@@ -73,6 +74,7 @@ export function AvailabilitySlots({ query, create, remove, t }: Props) {
                     ))}
                   </ul>
                 )}
+                <MatchdayDates />
                 <form className="flex flex-col gap-3" onSubmit={onSubmit(submit)}>
                   <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
                     <Field

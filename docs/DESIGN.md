@@ -121,6 +121,10 @@ Not used: gradient washes across cards, coloured left-border cards, emoji.
 - **Match:** see the live scoreboard above; side column with the stream (click to load), head-to-head and the revealed decklists.
 - **Team:** banner with a large crest, division, founding year and Discord; tabs; stat tiles (position, record, games, favourite ink); roster cards (games, win rate, ELO); fixtures; the position-by-matchday chart.
 
+## Matchday dates
+
+Where a match's date is agreed, its matchday stands with its first and last day and their weekdays ("Spieltag 7 Mo., 30.11. – So., 13.12.2026"), marked "läuft" while it runs: in a team's list of dates, on the match's own page and in the reminder on the team's start page. A postponed match that still needs a date shows the makeup week too. The forms for availability (teams, judges, streamers) list the running and the coming matchdays, and the hint of the date field says which days it takes. Lists of matches on the dashboards name the days only for a match without a date. The selects and the preview of the admin's match schedule show them without weekdays.
+
 ## Layout and accessibility
 
 A 16 px gutter and no horizontal page scroll at 375 px, tables drop columns rather than becoming cards, every text/background pair passes WCAG AA, no dimming with `opacity`.

@@ -38,15 +38,15 @@ export const managerSchedule = {
     calendarSubscribe: "Kalender abonnieren",
     calendarDownload: "Als Datei laden",
     back: "Alle Termine",
-    window: (range: string) => `Spielzeitraum ${range}`,
+    window: "Spielzeitraum",
     noWindow: "K.-o.-Spiel: Der Termin muss mindestens 5 Tage vorher feststehen.",
     fixedAt: (when: string) => `Termin: ${when}`,
     deadline: (when: string) => `Vorschläge beantworten bis ${when}`,
     reportDeadline: (when: string) => `Termin vereinbaren bis ${when} (Tag 7 des Fensters)`,
     agreementOnly: "Ein Termin gilt nur, wenn beide Teams zustimmen oder die Ligaleitung ihn festlegt. Unbeantwortete Vorschläge verfallen an ihrer Frist.",
     awaitingRuling: "Die Meldefrist ist vorbei, ohne dass ihr euch geeinigt habt. Die Ligaleitung legt den Termin fest; schreibt ihr im Chat, wann ihr könnt.",
-    postponed: (range: string) =>
-      `Verschoben: Im Spieltagsfenster geht kein Termin mehr. Einigt euch auf einen Termin in der Nachholwoche (${range}). Spieltag, Spielberechtigung und Set bleiben die des ursprünglichen Spieltags. Bei Streit entscheidet die Ligaleitung.`,
+    postponed:
+      "Verschoben: Im Spieltagsfenster geht kein Termin mehr. Einigt euch auf einen Termin in der Nachholwoche. Spieltag, Spielberechtigung und Set bleiben die des ursprünglichen Spieltags. Bei Streit entscheidet die Ligaleitung.",
     postponedNoMakeup: "Verschoben: Im Spieltagsfenster geht kein Termin mehr, und es gibt keine Nachholwoche mehr. Den Termin legt die Ligaleitung fest.",
     proposalsTitle: "Vorschläge",
     noProposals: "Noch keine Vorschläge.",
@@ -74,7 +74,6 @@ export const managerSchedule = {
     proposeTitle: "Termin vorschlagen",
     proposeLabel: "Datum und Uhrzeit",
     proposeHint: "Deutsche Zeit. Höchstens 3 offene Vorschläge.",
-    proposeMakeupHint: "Deutsche Zeit, in der Nachholwoche. Höchstens 3 offene Vorschläge.",
     propose: "Vorschlagen",
     proposed: "Vorschlag gemacht.",
     cantProposeDach:

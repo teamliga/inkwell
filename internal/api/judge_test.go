@@ -19,12 +19,13 @@ type judgeMatchesResp struct {
 }
 
 type judgeMatchResp struct {
-	ID          int64   `json:"id"`
-	Stage       string  `json:"stage"`
-	Matchday    *string `json:"matchday"`
-	Division    *int    `json:"division"`
-	ScheduledAt *string `json:"scheduledAt"`
-	TeamA       struct {
+	ID            int64         `json:"id"`
+	Stage         string        `json:"stage"`
+	Matchday      *string       `json:"matchday"`
+	MatchdayDates *dayRangeJSON `json:"matchdayDates"`
+	Division      *int          `json:"division"`
+	ScheduledAt   *string       `json:"scheduledAt"`
+	TeamA         struct {
 		Slug string `json:"slug"`
 		Name string `json:"name"`
 	} `json:"teamA"`
@@ -229,7 +230,7 @@ func TestJudgeUndatedClaim(t *testing.T) {
 	body := fmt.Sprintf(`{"matchday":%d,"teamA":%d,"teamB":%d,"scheduledAt":"","judge":%d}`, *m.MatchdayID, m.TeamA.ID, m.TeamB.ID, acc.ID)
 	wantStatus(t, post(t, a, "/api/admin/schedule/127", body, admin...), http.StatusOK, "")
 
-	if mine, open := judgeMatches(t, a, judge).find(127); mine == nil || mine.ScheduledAt != nil || !mine.CanRelease || open != nil {
+	if mine, open := judgeMatches(t, a, judge).find(127); mine == nil || mine.ScheduledAt != nil || !mine.CanRelease || mine.MatchdayDates == nil || mine.MatchdayDates.From >= mine.MatchdayDates.To || open != nil {
 		t.Fatalf("undated claim: mine %+v, open %+v", mine, open)
 	}
 	rec := post(t, a, "/api/judge/matches/127/release", `{}`, judge...)

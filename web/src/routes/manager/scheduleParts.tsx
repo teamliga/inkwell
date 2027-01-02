@@ -1,7 +1,7 @@
 import { useId, type ReactNode } from "react";
-import type { ScheduleSlot } from "../../api/managerSchedule";
+import type { ScheduleSlot, ScheduleWindow } from "../../api/managerSchedule";
 import { de } from "../../i18n/de";
-import { formatMatchDate } from "../../lib/format";
+import { dayInBerlin, formatMatchDate, type DayRange } from "../../lib/format";
 import { Badge, Card, CardBody, CardHeader, CardTitle } from "../../ui";
 
 export function Panel({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
@@ -24,6 +24,11 @@ const endTime = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-d
 export function slotText(s: ScheduleSlot) {
   const end = new Date(s.endsAt);
   return `${formatMatchDate(s.startsAt) ?? ""}–${Number.isNaN(end.getTime()) ? "" : endTime.format(end)}`;
+}
+
+// windowDays is a window's first and last German calendar day; to is exclusive.
+export function windowDays(w: ScheduleWindow): DayRange {
+  return { from: dayInBerlin(new Date(w.from)), to: dayInBerlin(new Date(Date.parse(w.to) - 1)) };
 }
 
 export function ProvisionalNote() {

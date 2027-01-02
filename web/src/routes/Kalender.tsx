@@ -5,7 +5,7 @@ import { useMatches, type Matchday, type MatchesResponse, type MatchListItem } f
 import { CalendarEntries } from "../features/CalendarEntries";
 import { MatchCard } from "../features/MatchCard";
 import { de } from "../i18n/de";
-import { dayInBerlin, formatDayRange } from "../lib/format";
+import { dayInBerlin, formatWeekdayRange } from "../lib/format";
 import { currentMatchday } from "../lib/matchdays";
 import { useTitle } from "../lib/useTitle";
 import { Badge, Button, Card, EmptyState, Query, Select, Skeleton } from "../ui";
@@ -53,14 +53,14 @@ function groups(data: MatchesResponse, matches: MatchListItem[]): Group[] {
 
 function GroupSection({ group, current, team }: { group: Group; current: boolean; team?: string }) {
   const md = group.matchday;
-  const range = md ? formatDayRange(md.dateFrom, md.dateTo) : null;
+  const range = md?.dateFrom && md.dateTo ? formatWeekdayRange({ from: md.dateFrom, to: md.dateTo }) : null;
   return (
     <section id={group.key} aria-labelledby={`${group.key}-title`} className="scroll-mt-20">
       <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2 id={`${group.key}-title`} className="text-xl">
           {group.title}
         </h2>
-        {range && <span className="text-sm text-muted tabular-nums">{range}</span>}
+        {range && <span className="tabular-nums">{range}</span>}
         {md?.setNo != null && <Badge>{t.set(md.setNo)}</Badge>}
         {current && <Badge tone="accent">{t.current}</Badge>}
       </div>
