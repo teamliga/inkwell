@@ -28,6 +28,7 @@ func Prune(ctx context.Context, st *store.Store, now time.Time) error {
 		{st.PruneWarnings, "warnings"},
 		{st.PruneSlots, "availability windows"},
 		{st.PruneDuelTexts, "free texts about duels"},
+		{st.PruneOfficeNotes, "notes on cost shares and qualifier results"},
 		{st.PruneAccounts, "accounts never activated or long disabled"},
 		{st.PruneAuditLog, "activity log entries"},
 		{st.PruneNotifications, "records of sent notifications"},

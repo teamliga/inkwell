@@ -2,11 +2,13 @@ package store
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"inkwell/internal/draft"
+	"inkwell/internal/elo"
 	"inkwell/internal/league"
 )
 
@@ -222,4 +224,48 @@ func TestPruneAccounts(t *testing.T) {
 
 	mustExec(t, s, "UPDATE accounts SET disabled_at = '2029-01-01T00:00:00Z' WHERE id = ?", admin.ID)
 	pruned(t, s.PruneAccounts, pruneNow, 0)
+}
+
+func TestPruneOfficeNotes(t *testing.T) {
+	s := dachResultStore(t)
+	mustExec(t, s, `INSERT INTO team_cost_shares (season_id, team_id, status, paid_on, note, updated_at) VALUES
+			(4, 1, 'paid', '2027-03-01', 'SECRET', '2027-06-14T00:00:00Z'), (4, 2, 'waived', NULL, 'neu', '2027-06-16T00:00:00Z');
+		INSERT INTO audit_log (at, action, detail) VALUES
+			('2027-06-14T00:00:00Z', 'cost_share.update', '{"from":{"note":null,"status":"open"},"to":{"note":"SECRET","status":"paid"}}'),
+			('2027-06-14T00:00:00Z', 'quali.bo3s', '{"pairing":1,"reason":"SECRET"}'),
+			('2027-06-16T00:00:00Z', 'quali.bo3s', '{"pairing":1,"reason":"neu"}')`)
+	pruned(t, s.PruneOfficeNotes, pruneNow, 3)
+	if got := strings.Join(names(t, s.db, "SELECT status || ':' || coalesce(note, '-') FROM team_cost_shares ORDER BY team_id"), " "); got != "paid:- waived:neu" {
+		t.Errorf("cost shares %s", got)
+	}
+	if got := strings.Join(names(t, s.db, "SELECT detail FROM audit_log ORDER BY id"), " "); got != `{"from":{"status":"open"},"to":{"status":"paid"}} {"pairing":1} {"pairing":1,"reason":"neu"}` {
+		t.Errorf("log %s", got)
+	}
+	pruned(t, s.PruneOfficeNotes, pruneNow, 0)
+}
+
+func TestPruneQualifierReasons(t *testing.T) {
+	s, ctx := qualifierRatingStore(t), context.Background()
+	entry := QualifierBo3Entry{Tournament: 7, Pairing: 1, Reason: "SECRET", Tables: []QualifierBo3Table{qt(1, elo.StatusCompleted, 11, 21, 2, 1, elo.OutcomeA)}}
+	if _, _, err := s.SubmitQualifierBo3s(ctx, entry, nil, qualiNow); err != nil {
+		t.Fatal(err)
+	}
+	entry.BaseRevision, entry.Tables = 1, []QualifierBo3Table{qt(1, elo.StatusCompleted, 11, 21, 0, 2, elo.OutcomeB)}
+	if _, _, err := s.SubmitQualifierBo3s(ctx, entry, nil, qualiNow); err != nil {
+		t.Fatal(err)
+	}
+	mustExec(t, s, "UPDATE audit_log SET at = ?", stamp(qualiNow))
+	rated := rate(t, s)
+	pruned(t, s.PruneOfficeNotes, qualiNow.AddDate(OfficeNoteYears, 0, 0), 0)
+	pruned(t, s.PruneOfficeNotes, pruneNow, 4)
+	p, err := s.QualifierBo3s(ctx, 1)
+	if err != nil || len(p.Revisions) != 2 || p.Revisions[0].Reason != nil || *p.Revisions[1].Reason != PrunedText {
+		t.Fatalf("revisions %+v, %v", p.Revisions, err)
+	}
+	if got := rate(t, s); !slices.Equal(got, rated) {
+		t.Errorf("games %v, want %v", got, rated)
+	}
+	if n := count(t, s, "SELECT count(*) FROM audit_log WHERE detail LIKE '%SECRET%'"); n != 0 {
+		t.Errorf("%d log entries with a reason", n)
+	}
 }

@@ -15,6 +15,7 @@ const (
 	ChatUndatedMonths   = 2
 	SurveyAnswerYears   = 2
 	WarningKeepYears    = 2
+	OfficeNoteYears     = 2
 	SlotKeepMonths      = 1
 	DuelTextMonths      = 2
 	UnusedAccountMonths = 2
@@ -109,6 +110,32 @@ func (s *Store) PruneDuelTexts(ctx context.Context, now time.Time) (int64, error
 			`UPDATE audit_log SET detail = json_remove(detail, '$.note', '$.reason', '$.ruling') WHERE at < ?1
 				AND (action GLOB 'duel.*' OR action IN ('match.dach_result', 'match.dach_ruling', 'match.dach_reopen', 'match.dach_withdrawn', 'transition.tie'))
 				AND coalesce(json_type(detail, '$.note'), json_type(detail, '$.reason'), json_type(detail, '$.ruling')) IS NOT NULL`,
+		} {
+			changed, err := execRows(ctx, tx, q, before)
+			if err != nil {
+				return err
+			}
+			n += changed
+		}
+		return nil
+	})
+	return n, err
+}
+
+// PruneOfficeNotes takes the notes on cost shares and the reasons for entered or
+// corrected qualifier results away OfficeNoteYears after they were last saved,
+// and their copies in the log. The status and the results stay.
+func (s *Store) PruneOfficeNotes(ctx context.Context, now time.Time) (int64, error) {
+	before := stamp(now.AddDate(-OfficeNoteYears, 0, 0))
+	var n int64
+	err := s.Write(ctx, func(tx *sql.Tx) error {
+		for _, q := range []string{
+			"UPDATE team_cost_shares SET note = NULL WHERE note IS NOT NULL AND updated_at < ?1",
+			`UPDATE qualifier_bo3_submissions SET reason = CASE WHEN revision > 1 THEN '` + PrunedText + `' END
+				WHERE reason <> '` + PrunedText + `' AND entered_at < ?1`,
+			`UPDATE audit_log SET detail = json_remove(detail, '$.from.note', '$.to.note', '$.reason') WHERE at < ?1
+				AND action IN ('cost_share.update', 'quali.bo3s')
+				AND coalesce(json_type(detail, '$.from.note'), json_type(detail, '$.to.note'), json_type(detail, '$.reason')) IS NOT NULL`,
 		} {
 			changed, err := execRows(ctx, tx, q, before)
 			if err != nil {

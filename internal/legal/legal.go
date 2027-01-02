@@ -51,6 +51,7 @@ type facts struct {
 	ChatUndatedMonths, DuelTextMonths    int
 	SurveyAnswerYears, WarningKeepYears  int
 	SlotKeepMonths, UnusedAccountMonths  int
+	OfficeNoteYears                      int
 	ErasedPlayer                         string
 }
 
@@ -78,6 +79,7 @@ func Draft(slug string, site Site) (body string, ok bool, err error) {
 		ChatUndatedMonths: store.ChatUndatedMonths, DuelTextMonths: store.DuelTextMonths,
 		SurveyAnswerYears: store.SurveyAnswerYears, WarningKeepYears: store.WarningKeepYears,
 		SlotKeepMonths: store.SlotKeepMonths, UnusedAccountMonths: store.UnusedAccountMonths,
+		OfficeNoteYears: store.OfficeNoteYears,
 	})
 	return b.String(), true, err
 }
