@@ -103,6 +103,24 @@ func TestRoutes(t *testing.T) {
 	}
 }
 
+func TestHealthzFailsWithoutTheDatabase(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "test.db")
+	st, err := store.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	cfg := config{dataDir: t.TempDir(), webDir: t.TempDir()}
+	h := routes(st, cfg, cfg.images(st))
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	rec := get(t, h, "/healthz")
+	if rec.Code != http.StatusServiceUnavailable || strings.Contains(rec.Body.String(), path) {
+		t.Errorf("GET /healthz = %d %q, want 503 without the path", rec.Code, rec.Body)
+	}
+}
+
 func TestSPARejectsWrites(t *testing.T) {
 	h, _ := newTestHandler(t)
 	rec := httptest.NewRecorder()
