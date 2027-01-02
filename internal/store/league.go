@@ -205,7 +205,7 @@ func (s *Store) knockouts(ctx context.Context, where string, seasonID int64) ([]
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT m.id, m.stage, sa.division,
 		       ta.slug, ta.name, ta.logo_path IS NOT NULL, tb.slug, tb.name, tb.logo_path IS NOT NULL,
-		       m.scheduled_at, m.stream_url, m.is_live AND NOT m.in_review, m.is_live AND m.in_review, m.published, m.has_result,
+		       m.scheduled_at, `+matchStreamLink+`, m.is_live AND NOT m.in_review, m.is_live AND m.in_review, m.published, m.has_result,
 		       COALESCE(m.score_a, COUNT(CASE WHEN g.winner = 'a' THEN 1 END)),
 		       COALESCE(m.score_b, COUNT(CASE WHEN g.winner = 'b' THEN 1 END)),
 		       COUNT(DISTINCT CASE WHEN g.table_no > 3 THEN g.table_no END), `+duelColumns+`
