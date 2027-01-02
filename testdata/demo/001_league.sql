@@ -18,11 +18,11 @@
 -- Other tables include assorted overtime games, some of them drawn.
 -- Div 2 #10 (team 18) dropped out after Saison 1 (inactive); qualifier winner 21 joined Div 2.
 
--- Saison 1 counts only regular-season games for ELO and has no ELO prizes.
+-- Saison 1 counts only regular-season games for ELO.
 INSERT INTO seasons (id, name, starts_on, is_current, playoff_divisions, direct_moves,
-                     elo_includes_playoffs, elo_prizes) VALUES
+                     elo_includes_playoffs, cost_share_cents) VALUES
     (1, 'Saison 1', '2025-09-08', 0, 2, 1, 0, NULL),
-    (2, 'Saison 2', '2026-09-07', 1, 2, 2, 1, '[25,15,10]');
+    (2, 'Saison 2', '2026-09-07', 1, 2, 2, 1, 1000);
 
 INSERT INTO teams (id, slug, name, short, active, discord, founded) VALUES
     (1, 'tintenfische-koeln', 'Tintenfische Köln', 'TFK', 1, 'https://discord.example/tintenfische', '2023'),
@@ -2029,7 +2029,7 @@ INSERT INTO matches (id, season_id, matchday_id, stage, team_a, team_b, schedule
 -- Saison 2, Spieltag 7
 INSERT INTO matches (id, season_id, matchday_id, stage, team_a, team_b, scheduled_at, published, has_result, score_a, score_b, stream_url, vod_url, is_live, featured, blind_mode) VALUES
     (131, 2, 18, 'regular', 7, 4, '2026-11-30T18:30:00Z', 0, 0, NULL, NULL, NULL, NULL, 0, 0, 0),
-    (132, 2, 18, 'regular', 9, 1, '2026-12-01T18:30:00Z', 0, 0, NULL, NULL, NULL, NULL, 0, 0, 0),
+    (132, 2, 18, 'regular', 9, 1, NULL, 0, 0, NULL, NULL, NULL, NULL, 0, 0, 0),
     (133, 2, 18, 'regular', 5, 6, '2026-12-02T18:30:00Z', 0, 0, NULL, NULL, NULL, NULL, 0, 0, 0),
     (134, 2, 18, 'regular', 13, 2, '2026-12-03T18:30:00Z', 0, 0, NULL, NULL, NULL, NULL, 0, 0, 0),
     (135, 2, 18, 'regular', 10, 19, '2026-12-04T18:30:00Z', 0, 0, NULL, NULL, NULL, NULL, 0, 0, 0),

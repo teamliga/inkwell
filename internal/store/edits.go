@@ -7,8 +7,7 @@ import (
 	"strings"
 )
 
-// AdminEdits is what admins changed in imported rows, which an import run keeps
-// (migration 006).
+// AdminEdits is what admins changed in imported rows, which an import run keeps.
 type AdminEdits struct {
 	Teams []EditedTeam
 	// By source_id.
@@ -21,7 +20,7 @@ type AdminEdits struct {
 	// players on those rosters.
 	RosterTeams   map[int64][]EditedTeam
 	RosterPlayers map[int64]map[string]bool
-	// By season: the matches an admin changed (migration 007), by source_id
+	// By season: the matches an admin changed, by source_id
 	// (empty for one an admin created), with the divisions of their teams and
 	// the slugs of the players who played in them.
 	Matches        map[int64][]string

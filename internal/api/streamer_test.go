@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"inkwell/internal/secretbox"
 	"inkwell/internal/store"
 )
 
@@ -30,7 +29,6 @@ type streamerProfileResp struct {
 	Overlay struct {
 		HasSecret bool `json:"hasSecret"`
 	} `json:"overlay"`
-	Paid bool `json:"paid"`
 }
 
 func (p streamerProfileResp) step(name string) (done, manual bool) {
@@ -87,18 +85,6 @@ func (r streamMatchesResp) find(id int64) (mine, open *streamMatchResp) {
 		}
 	}
 	return mine, open
-}
-
-type compensationResp struct {
-	Season *struct {
-		ID   int64  `json:"id"`
-		Name string `json:"name"`
-	} `json:"season"`
-	RateCents int     `json:"rateCents"`
-	Streams   int     `json:"streams"`
-	DueCents  int     `json:"dueCents"`
-	PaidCents int     `json:"paidCents"`
-	PaidAt    *string `json:"paidAt"`
 }
 
 // streamerAPI is the demo league on 10.11.2026, 12:00 UTC (judgeNow), with
@@ -328,13 +314,8 @@ func TestStreamerRelease(t *testing.T) {
 
 const demoStats = `{"startedAt":"2026-11-17T19:20","endedAt":"2026-11-17T22:45","peakViewers":120,"uniqueViewers":500,"uniqueChatters":80,"liveViews":700,"followers":12,"subs":4}`
 
-func TestStreamerStatsAndCompensation(t *testing.T) {
-	a, s, streamer, admin, _, now := streamerAPI(t)
-	c := decode[compensationResp](t, get(t, a, "/api/streamer/compensation", streamer...).Body.Bytes())
-	if c.Season == nil || c.Season.Name != "Saison 2" || c.RateCents != 1500 || c.Streams != 1 || c.DueCents != 1500 || c.PaidCents != 0 || c.PaidAt != nil {
-		t.Fatalf("compensation = %+v", c)
-	}
-
+func TestStreamerStats(t *testing.T) {
+	a, s, streamer, _, _, now := streamerAPI(t)
 	rec := post(t, a, "/api/streamer/matches/127/stats", demoStats, streamer...)
 	wantStatus(t, rec, http.StatusConflict, "conflict")
 
@@ -354,23 +335,6 @@ func TestStreamerStatsAndCompensation(t *testing.T) {
 	}
 	if hasAudit(t, s, "stream.stats") == nil {
 		t.Fatal("no stats audit")
-	}
-	c = decode[compensationResp](t, get(t, a, "/api/streamer/compensation", streamer...).Body.Bytes())
-	if c.Streams != 2 || c.DueCents != 3000 {
-		t.Fatalf("compensation after stats = %+v", c)
-	}
-
-	wantStatus(t, post(t, a, "/api/admin/streamers/1/payout", `{"paidCents":1500,"note":"Oktober"}`, admin...), http.StatusOK, "")
-	c = decode[compensationResp](t, get(t, a, "/api/streamer/compensation", streamer...).Body.Bytes())
-	if c.PaidCents != 1500 || c.PaidAt == nil {
-		t.Fatalf("compensation after payout = %+v", c)
-	}
-	if e := hasAudit(t, s, "streamer.payout"); e == nil {
-		t.Fatal("no payout audit")
-	}
-	wantStatus(t, post(t, a, "/api/admin/streamers/1/payout/delete", `{}`, admin...), http.StatusOK, "")
-	if c := decode[compensationResp](t, get(t, a, "/api/streamer/compensation", streamer...).Body.Bytes()); c.PaidAt != nil {
-		t.Fatalf("compensation after deleting the payout = %+v", c)
 	}
 }
 
@@ -393,48 +357,6 @@ func TestStreamerSlots(t *testing.T) {
 	id := int64(slots[2]["id"].(float64))
 	wantStatus(t, post(t, a, "/api/streamer/slots/"+strconv.FormatInt(id, 10)+"/delete", `{}`, streamer...), http.StatusOK, "")
 	wantStatus(t, post(t, a, "/api/streamer/slots/"+strconv.FormatInt(id, 10)+"/delete", `{}`, streamer...), http.StatusNotFound, "not_found")
-}
-
-func TestStreamerKit(t *testing.T) {
-	a, s, streamer, admin, _, _ := streamerAPI(t)
-	if k := decode[kitResp](t, get(t, a, "/api/streamer/kit", streamer...).Body.Bytes()); k.Enabled {
-		t.Fatalf("kit without a key = %+v", k)
-	}
-	wantStatus(t, post(t, a, "/api/streamer/kit", demoAddress, streamer...), http.StatusConflict, "conflict")
-
-	box, err := secretbox.FromKey(strings.Repeat("ab", 32))
-	if err != nil {
-		t.Fatal(err)
-	}
-	a.WithSecrets(box)
-	rec := post(t, a, "/api/streamer/kit", demoAddress, streamer...)
-	wantStatus(t, rec, http.StatusOK, "")
-	if k := decode[kitResp](t, rec.Body.Bytes()); !k.Enabled || k.Address == nil || k.Address.Name != "Jo Judge" {
-		t.Fatalf("saved kit = %+v", k)
-	}
-	list := decode[adminStreamersResp](t, get(t, a, "/api/admin/streamers", admin...).Body.Bytes())
-	if !list.KitEnabled || !list.find("demo-streamer").Kit.HasAddress {
-		t.Fatalf("admin list = %+v", list)
-	}
-	rec = post(t, a, "/api/admin/streamers/1/kit/reveal", `{}`, admin...)
-	wantStatus(t, rec, http.StatusOK, "")
-	if !strings.Contains(rec.Body.String(), `"street":"Sternweg 7"`) {
-		t.Fatal(rec.Body)
-	}
-	if e := hasAudit(t, s, "kit.viewed"); e == nil || e.Target == nil || *e.Target != "streamer@example.org" {
-		t.Fatalf("kit.viewed audit = %+v", e)
-	}
-	wantStatus(t, post(t, a, "/api/admin/streamers/2/kit/reveal", `{}`, admin...), http.StatusNotFound, "not_found")
-	rec = post(t, a, "/api/admin/streamers/1/kit/shipped", `{}`, admin...)
-	wantStatus(t, rec, http.StatusOK, "")
-	if s := decode[adminStreamersResp](t, rec.Body.Bytes()).find("demo-streamer"); s.Kit.HasAddress || s.Kit.ShippedAt == nil {
-		t.Fatalf("after shipping = %+v", s)
-	}
-	if hasAudit(t, s, "kit.shipped") == nil {
-		t.Fatal("no kit.shipped audit")
-	}
-	rec = post(t, a, "/api/streamer/kit/delete", `{}`, streamer...)
-	wantStatus(t, rec, http.StatusOK, "")
 }
 
 type overlayResp struct {
@@ -550,8 +472,7 @@ func TestStreamerChannelFixedFromTheDeckCheck(t *testing.T) {
 	}
 }
 
-// During a dach2027 season streams run on the own channel, without stats or
-// pay, while the season before can still be settled.
+// During a dach2027 season streams run on the own channel, without stats.
 func TestStreamerDACHSeason(t *testing.T) {
 	a, s, streamer, admin, _, now := streamerAPI(t)
 	exec(t, s, `UPDATE seasons SET is_current = 0;
@@ -581,32 +502,4 @@ func TestStreamerDACHSeason(t *testing.T) {
 
 	*now = time.Date(2026, 11, 20, 23, 0, 0, 0, time.UTC)
 	wantStatus(t, post(t, a, "/api/streamer/matches/900/stats", demoStats, streamer...), http.StatusConflict, "conflict")
-
-	pay := func() (profile streamerProfileResp, list adminStreamersResp, c compensationResp) {
-		t.Helper()
-		return decode[streamerProfileResp](t, get(t, a, "/api/streamer/me", streamer...).Body.Bytes()),
-			decode[adminStreamersResp](t, get(t, a, "/api/admin/streamers", admin...).Body.Bytes()),
-			decode[compensationResp](t, get(t, a, "/api/streamer/compensation", streamer...).Body.Bytes())
-	}
-	me, list, c := pay()
-	if d := list.find("demo-streamer"); !me.Paid || !list.Paid || list.Season.Name != "Saison 2" || d.Streams != 1 || d.DueCents != 1500 ||
-		c.Season.Name != "Saison 2" || c.DueCents != 1500 {
-		t.Fatalf("before settling: %+v, %+v, %+v", me, list, c)
-	}
-	if f := list.find("funkenfee"); f.StatsMissing != 1 {
-		t.Fatalf("a stream without numbers in the season being settled: %+v", f)
-	}
-	if other := decode[streamerProfileResp](t, get(t, a, "/api/streamer/me?streamer=funkenfee", admin...).Body.Bytes()); other.Paid {
-		t.Fatalf("a streamer who earned nothing sees the pay page: %+v", other)
-	}
-	wantStatus(t, post(t, a, "/api/admin/streamers/rate", `{"rateCents":2000}`, admin...), http.StatusOK, "")
-	wantStatus(t, post(t, a, "/api/admin/streamers/1/payout", `{"paidCents":1500}`, admin...), http.StatusOK, "")
-	if _, _, c := pay(); c.RateCents != 2000 || c.PaidCents != 1500 || c.Season.Name != "Saison 2" {
-		t.Fatalf("after settling = %+v", c)
-	}
-
-	exec(t, s, "DELETE FROM streamer_payouts; UPDATE streams SET stats_at = NULL")
-	if me, list, c := pay(); me.Paid || list.Paid || list.Season != nil || c.Season != nil {
-		t.Fatalf("with nothing earned: %+v, %+v, %+v", me, list, c)
-	}
 }

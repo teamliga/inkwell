@@ -31,21 +31,26 @@ type adminOverviewResponse struct {
 	Season           *store.Season `json:"season"`
 	TeamsWithoutLogo []namedJSON   `json:"teamsWithoutLogo"`
 	// Teams with fewer than minRoster on the season's roster.
-	ShortRosters          []shortRosterJSON `json:"shortRosters"`
-	MinRoster             int               `json:"minRoster"`
-	DACH                  bool              `json:"dach2027"`
-	MatchdaysWithoutDates []int             `json:"matchdaysWithoutDates"`
-	ResultsMissing        []openMatchJSON   `json:"resultsMissing"`
-	Unpublished           []openMatchJSON   `json:"unpublished"`
-	OpenMessages          []openMessageJSON `json:"openMessages"`
-	// Teams whose fee for the season is open or invoiced, and when it is due
-	// (the first matchday; null without dated matchdays).
-	UnpaidFees []unpaidFeeJSON `json:"unpaidFees"`
-	FeeDueOn   *string         `json:"feeDueOn"`
+	ShortRosters          []shortRosterJSON    `json:"shortRosters"`
+	MinRoster             int                  `json:"minRoster"`
+	DACH                  bool                 `json:"dach2027"`
+	MatchdaysWithoutDates []int                `json:"matchdaysWithoutDates"`
+	ResultsMissing        []openMatchJSON      `json:"resultsMissing"`
+	Unpublished           []openMatchJSON      `json:"unpublished"`
+	DisputedResults       []disputedResultJSON `json:"disputedResults"`
+	OpenMessages          []openMessageJSON    `json:"openMessages"`
+	// Teams whose share of the season's costs is open; empty while the season
+	// has no amount.
+	OpenCostShares []namedJSON `json:"openCostShares"`
 	// Qualifier registrations waiting for a decision.
 	PendingRegistrations []pendingRegistrationJSON `json:"pendingRegistrations"`
 	// What the site needs to run and go public (systemIssues).
 	System []systemIssueJSON `json:"system"`
+}
+
+type disputedResultJSON struct {
+	openMatchJSON
+	Team string `json:"team"`
 }
 
 type pendingRegistrationJSON struct {
@@ -69,7 +74,7 @@ const backupMaxAge = 26 * time.Hour
 
 func (a *API) systemIssues(ctx context.Context) ([]systemIssueJSON, error) {
 	out := []systemIssueJSON{}
-	site, err := a.store.SiteContent(ctx, a.now())
+	site, err := a.store.SiteContent(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -115,12 +120,6 @@ func (a *API) systemIssues(ctx context.Context) ([]systemIssueJSON, error) {
 		}
 	}
 	return out, nil
-}
-
-type unpaidFeeJSON struct {
-	namedJSON
-	Status  string `json:"status"`
-	Overdue bool   `json:"overdue"`
 }
 
 type openMessageJSON struct {
@@ -179,9 +178,13 @@ func (a *API) adminOverview(w http.ResponseWriter, r *http.Request) error {
 		MatchdaysWithoutDates: o.MatchdaysWithoutDates,
 		ResultsMissing:        toOpenMatches(o.ResultsMissing),
 		Unpublished:           toOpenMatches(o.Unpublished),
+		DisputedResults:       make([]disputedResultJSON, len(o.DisputedResults)),
 		OpenMessages:          make([]openMessageJSON, len(o.OpenMessages)),
-		UnpaidFees:            []unpaidFeeJSON{},
+		OpenCostShares:        []namedJSON{},
 		PendingRegistrations:  make([]pendingRegistrationJSON, len(o.PendingRegistrations)),
+	}
+	for i, d := range o.DisputedResults {
+		resp.DisputedResults[i] = disputedResultJSON{openMatchJSON{d.ID, d.TeamA, d.TeamB, d.Matchday, d.Stage}, d.Team}
 	}
 	for i, p := range o.PendingRegistrations {
 		resp.PendingRegistrations[i] = pendingRegistrationJSON{p.ID, p.TeamName, p.Tournament}
@@ -190,14 +193,19 @@ func (a *API) adminOverview(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	if season != nil {
-		due, billing, err := a.store.SeasonBilling(r.Context(), season.ID, a.now())
+		amount, err := a.store.CostShareAmount(r.Context(), season.ID)
 		if err != nil {
 			return err
 		}
-		resp.FeeDueOn = due
-		for _, b := range billing {
-			if b.Status == "open" || b.Status == "invoiced" {
-				resp.UnpaidFees = append(resp.UnpaidFees, unpaidFeeJSON{namedJSON{b.Team.ID, b.Team.Slug, b.Team.Name}, b.Status, b.Overdue})
+		if amount != nil && *amount > 0 {
+			shares, err := a.store.SeasonCostShares(r.Context(), season.ID)
+			if err != nil {
+				return err
+			}
+			for _, c := range shares {
+				if c.Status == "open" {
+					resp.OpenCostShares = append(resp.OpenCostShares, namedJSON{c.Team.ID, c.Team.Slug, c.Team.Name})
+				}
 			}
 		}
 	}

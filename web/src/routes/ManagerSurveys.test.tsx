@@ -1,8 +1,8 @@
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import App from "../App";
-import type { ManagerBilling, ManagerSurvey } from "../api/managerSurveys";
+import type { ManagerCostShare, ManagerSurvey } from "../api/managerSurveys";
 import { renderWithProviders } from "../test/render";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -34,16 +34,12 @@ const closed: ManagerSurvey = {
   submittedAt: "2026-10-05T10:00:00Z",
 };
 
-const fee: ManagerBilling = {
+const costShare: ManagerCostShare = {
   season: { id: 3, name: "Saison 3" },
-  format: "legacy",
-  division: 1,
-  status: "invoiced",
-  amountCents: 20000,
+  amountCents: 1000,
+  status: "open",
   paidOn: null,
-  note: "Rechnung kommt per Mail.",
-  dueOn: "2026-11-09",
-  overdue: true,
+  note: "Überweisung angekündigt.",
 };
 
 const dashboard = {
@@ -55,7 +51,7 @@ const dashboard = {
   onboarding: [],
 };
 
-function fakeManager(surveys: ManagerSurvey[], billing: ManagerBilling = fee) {
+function fakeManager(surveys: ManagerSurvey[], share: ManagerCostShare = costShare) {
   const calls: Call[] = [];
   const json = (b: unknown, status = 200) => Response.json(b, { status });
   vi.stubGlobal(
@@ -69,7 +65,7 @@ function fakeManager(surveys: ManagerSurvey[], billing: ManagerBilling = fee) {
       if (url === "/api/public/logos") return json({ teams: {} });
       if (url === "/api/manager/team/glimmer-gang") return json(dashboard);
       if (url === "/api/manager/team/glimmer-gang/surveys") return json({ surveys });
-      if (url === "/api/manager/team/glimmer-gang/billing") return json(billing);
+      if (url === "/api/manager/team/glimmer-gang/cost-share") return json(share);
       if (method === "POST" && url === "/api/manager/team/glimmer-gang/surveys/1") {
         if (!body.answers.q1) return json({ error: { code: "bad_request", message: "Diese Frage braucht eine Antwort.", field: "q1" } }, 400);
         return json({ ...open, answers: body.answers, submittedAt: "2026-11-08T12:00:00Z" });
@@ -118,39 +114,79 @@ test("without a survey the page says so", async () => {
   expect(await screen.findByText("Gerade gibt es keine Umfrage für euer Team.")).toBeInTheDocument();
 });
 
-test("/manager/beitrag shows the fee, its status, the due day and the admin's note", async () => {
+test("/manager/kostenbeteiligung shows the team's share, its status and the admin's note", async () => {
   fakeManager([]);
-  renderWithProviders(<App />, { route: "/manager/beitrag" });
-  const card = within(await screen.findByRole("region", { name: "Beitrag Saison 3" }));
-  expect(card.getByText("In Rechnung gestellt")).toBeInTheDocument();
-  expect(card.getByText("Überfällig")).toBeInTheDocument();
-  expect(card.getByText(/200,00/)).toBeInTheDocument();
-  expect(card.getByText("9. November 2026")).toBeInTheDocument();
-  expect(card.getByText("Rechnung kommt per Mail.")).toBeInTheDocument();
-  expect(card.getByText(/ist nicht spielberechtigt/)).toBeInTheDocument();
-  expect(screen.getByText(/Regelwerk §1.2/)).toBeInTheDocument();
+  renderWithProviders(<App />, { route: "/manager/kostenbeteiligung" });
+  const card = within(await screen.findByRole("region", { name: "Kostenbeteiligung Saison 3" }));
+  expect(card.getByText("Offen")).toBeInTheDocument();
+  expect(card.getByText(/10,00/)).toBeInTheDocument();
+  expect(card.getByText("Überweisung angekündigt.")).toBeInTheDocument();
+  expect(card.queryByText("Bezahlt am")).not.toBeInTheDocument();
+  expect(screen.getByText(/Die laufenden Kosten für Server und Domain teilen sich die Teams/)).toBeInTheDocument();
+  expect(screen.getByRole("heading", { level: 1, name: "Kostenbeteiligung" })).toBeInTheDocument();
+  expect(document.body).not.toHaveTextContent(/fällig|Forderung|Mahnung|Gebühr|Beitrag|Regelwerk|Ligakonzept|spielberechtigt/i);
 });
 
-test("/manager/beitrag quotes no old rules in a season under the 2027 concept", async () => {
-  fakeManager([], { ...fee, season: { id: 4, name: "Saison 4" }, format: "dach2027" });
-  renderWithProviders(<App />, { route: "/manager/beitrag" });
-  await screen.findByRole("region", { name: "Beitrag Saison 4" });
-  expect(screen.getByText(/entschieden ist das noch nicht/)).toBeInTheDocument();
-  expect(screen.queryByText(/Regelwerk §|nicht spielberechtigt/)).not.toBeInTheDocument();
+test("a paid share shows the day it was paid", async () => {
+  fakeManager([], { ...costShare, status: "paid", paidOn: "2026-11-07", note: null });
+  renderWithProviders(<App />, { route: "/manager/kostenbeteiligung" });
+  const card = within(await screen.findByRole("region", { name: "Kostenbeteiligung Saison 3" }));
+  expect(card.getByText("Bezahlt")).toBeInTheDocument();
+  expect(card.getByText("7. November 2026")).toBeInTheDocument();
 });
 
-test("a team that isn't entered sees that instead of a fee", async () => {
-  fakeManager([], { ...fee, division: null, status: null, amountCents: null, dueOn: null, note: null, overdue: false });
-  renderWithProviders(<App />, { route: "/manager/beitrag" });
+test("without an amount the page says that none is set yet and shows nothing as open", async () => {
+  fakeManager([], { ...costShare, amountCents: null, note: null });
+  renderWithProviders(<App />, { route: "/manager/kostenbeteiligung" });
+  const card = within(await screen.findByRole("region", { name: "Kostenbeteiligung Saison 3" }));
+  expect(card.getByText("Noch nicht festgelegt")).toBeInTheDocument();
+  expect(card.queryByText("Offen")).not.toBeInTheDocument();
+});
+
+test("a team that isn't entered sees that instead of a share", async () => {
+  fakeManager([], { ...costShare, status: null, note: null });
+  renderWithProviders(<App />, { route: "/manager/kostenbeteiligung" });
   expect(await screen.findByText("Euer Team ist für die Saison 3 nicht gemeldet.")).toBeInTheDocument();
 });
 
-test("the overview points to the fee and to a survey that waits", async () => {
+test("the overview points to the open cost share and to a survey that waits", async () => {
   fakeManager([open]);
   renderWithProviders(<App />, { route: "/manager" });
-  const panel = within(await screen.findByRole("region", { name: "Beitrag und Umfragen" }));
-  expect(await panel.findByText(/Beitrag: In Rechnung gestellt, 200,00/)).toBeInTheDocument();
-  expect(panel.getByText("Überfällig")).toBeInTheDocument();
+  const panel = within(await screen.findByRole("region", { name: "Kostenbeteiligung und Umfragen" }));
+  expect(await panel.findByText(/Kostenbeteiligung offen: 10,00/)).toBeInTheDocument();
+  expect(panel.getByRole("link", { name: "Zur Kostenbeteiligung" })).toHaveAttribute("href", "/manager/kostenbeteiligung");
   expect(await panel.findByText("Eine Umfrage wartet auf eure Antwort.")).toBeInTheDocument();
   expect(panel.getByRole("link", { name: "Zu den Umfragen" })).toHaveAttribute("href", "/manager/umfragen");
+});
+
+// Absence only means something once the answer has arrived and been rendered.
+async function costShareLoaded() {
+  const at = () => vi.mocked(fetch).mock.calls.findIndex(([url]) => url === "/api/manager/team/glimmer-gang/cost-share");
+  await vi.waitFor(() => expect(at()).toBeGreaterThanOrEqual(0));
+  await act(async () => {
+    await vi.mocked(fetch).mock.results[at()].value;
+    await new Promise((resolve) => setTimeout(resolve));
+  });
+}
+
+test.each([
+  ["is paid", { status: "paid", paidOn: "2026-11-07" }],
+  ["is waived", { status: "waived" }],
+  ["has no amount yet", { amountCents: null }],
+  ["costs nothing", { amountCents: 0 }],
+] as const)("the overview leaves the cost share out when it %s", async (_, over) => {
+  fakeManager([open], { ...costShare, ...over });
+  renderWithProviders(<App />, { route: "/manager" });
+  const panel = within(await screen.findByRole("region", { name: "Kostenbeteiligung und Umfragen" }));
+  expect(await panel.findByText("Eine Umfrage wartet auf eure Antwort.")).toBeInTheDocument();
+  await costShareLoaded();
+  expect(panel.queryByText(/Kostenbeteiligung offen/)).not.toBeInTheDocument();
+});
+
+test("the overview has no such panel when the share is settled and no survey waits", async () => {
+  fakeManager([], { ...costShare, status: "paid", paidOn: "2026-11-07" });
+  renderWithProviders(<App />, { route: "/manager" });
+  await screen.findByRole("heading", { level: 1, name: "Übersicht" });
+  await costShareLoaded();
+  expect(screen.queryByRole("region", { name: "Kostenbeteiligung und Umfragen" })).not.toBeInTheDocument();
 });

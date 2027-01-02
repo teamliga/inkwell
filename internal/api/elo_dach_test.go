@@ -29,8 +29,8 @@ func TestEloRankingDACH2027(t *testing.T) {
 	a, s := newTestAPI(t)
 	exec(t, s, `
 		INSERT INTO accounts (id, email) VALUES (100, 'a@x.test'), (101, 'b@x.test');
-		INSERT INTO seasons (id, name, starts_on, is_current, start_elo, k_factor, competition_format, elo_includes_playoffs, elo_prizes)
-			VALUES (4, 'Saison 4', '2027-02-15', 1, 1000, 20, 'dach2027', 1, '[25,15,10]');
+		INSERT INTO seasons (id, name, starts_on, is_current, start_elo, k_factor, competition_format, elo_includes_playoffs)
+			VALUES (4, 'Saison 4', '2027-02-15', 1, 1000, 20, 'dach2027', 1);
 		INSERT INTO teams (id, slug, name) VALUES (1, 'crows', 'Crows'), (2, 'bears', 'Bears');
 		INSERT INTO account_roles (account_id, role) VALUES (100, 'manager'), (101, 'manager');
 		INSERT INTO team_managers (team_id, account_id, added_at) VALUES (1, 100, '2027-01-01T00:00:00Z'), (2, 101, '2027-01-01T00:00:00Z');
@@ -51,7 +51,7 @@ func TestEloRankingDACH2027(t *testing.T) {
 	forfeit := store.DachTable{No: 4, PlayerA: ptrTo(int64(14)), PlayerB: ptrTo(int64(24)), Outcome: "b", Forfeit: "a",
 		Games: []store.DachGame{{No: 1, Winner: "a"}}}
 	for _, p := range []store.DachPublication{
-		confirmed(1, 7, dachBo3(1, 11, 21, "aba", "a"), dachBo3(2, 15, 22, "a", "draw"), dachBo3(3, 13, 23, "bb", "b"), forfeit),
+		confirmed(1, 7, dachBo3(1, 11, 21, "aba", "a"), dachBo3(2, 15, 22, "ab", "draw"), dachBo3(3, 13, 23, "b", "b"), forfeit),
 		// The final, level 2–2 and 4–4, goes to the captains: never rated.
 		confirmed(2, 3, dachBo3(1, 11, 21, "aa", "a"), dachBo3(2, 12, 22, "bb", "b"), dachBo3(3, 13, 23, "aa", "a"),
 			dachBo3(4, 14, 24, "bb", "b"), dachBo3(5, 11, 21, "b", "b")),
@@ -64,10 +64,6 @@ func TestEloRankingDACH2027(t *testing.T) {
 	resp := getJSON[eloResponse](t, a, "/api/public/elo")
 	if resp.Format != "dach2027" || resp.RatingMethod != "bo3" {
 		t.Fatalf("header %+v", resp)
-	}
-	// The 2027 concept has no prize pool, whatever the season still has stored.
-	if first := resp.Divisions[0].Players[0]; resp.Prizes != nil || first.Prize != nil {
-		t.Errorf("prizes %v, first place %v", resp.Prizes, first.Prize)
 	}
 	byslug := map[string]eloPlayer{}
 	for _, p := range resp.Divisions[0].Players {
@@ -198,7 +194,7 @@ func TestEloRankingDACH2027RatesQualifierBo3s(t *testing.T) {
 	if p := by["p11"]; p.Games != 2 || p.Wins != 1 || p.Draws != 1 {
 		t.Errorf("p11 %+v", p)
 	}
-	if p := by["p31"]; p.Elo != 990 || p.Games != 1 || p.TeamSlug != "ducks" || p.DivisionNo != 0 || p.Prize != nil {
+	if p := by["p31"]; p.Elo != 990 || p.Games != 1 || p.TeamSlug != "ducks" || p.DivisionNo != 0 {
 		t.Errorf("qualifier-only p31 %+v", p)
 	}
 	if p := by["p41"]; p.Elo != 1000 || p.Draws != 1 || p.TeamSlug != "hawks" || p.DivisionNo != 2 {
@@ -238,14 +234,10 @@ func TestEloRankingDACH2027FlagsMissingQualifierBo3s(t *testing.T) {
 
 func TestEloRankingDACH2027FlagsInvalidQualifierBo3s(t *testing.T) {
 	a, s := dachQualifierEloAPI(t)
-	// Entered before capture evidence existed, naming a player who isn't on
-	// the Ducks' roster.
-	exec(t, s, `INSERT INTO t_pairings (id, tournament_id, round_no, table_no, a_participant, b_participant, games_a, games_b, status)
-			VALUES (3, 9, 2, 1, 93, 92, 2, 0, 'confirmed');
-		INSERT INTO qualifier_bo3_submissions (id, pairing_id, revision, base_revision, digest, entered_at)
-			VALUES (900, 3, 1, 0, 'legacy', '2027-02-06T14:00:00Z');
-		INSERT INTO qualifier_bo3_tables (submission_id, table_no, kind, status, player_a, player_b, games_a, games_b, outcome)
-			VALUES (900, 1, 'table', 'completed', 41, 11, 2, 0, 'a');`)
+	// A damaged database: the trigger is what keeps a captured pairing's
+	// sides, and without them the capture's evidence no longer fits.
+	exec(t, s, `DROP TRIGGER t_pairings_sides_fixed_after_capture;
+		UPDATE t_pairings SET a_participant = 92, b_participant = 91 WHERE id = 1;`)
 	resp := getJSON[eloResponse](t, a, "/api/public/elo")
 	if q := resp.Qualifier; q == nil || q.Status != "invalid" {
 		t.Fatalf("qualifier %+v", q)

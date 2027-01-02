@@ -350,9 +350,9 @@ func (w *writer) writeSeasons() error {
 		}
 		_, err := w.upsert("seasons", s.SourceID, s.ID,
 			[]string{"name", "starts_on", "is_current", "playoff_divisions", "direct_moves", "start_elo", "k_factor",
-				"elo_includes_playoffs", "elo_prizes"},
+				"elo_includes_playoffs"},
 			[]any{s.Name, s.StartsOn, s.ID == current, s.PlayoffDivisions, s.DirectMoves, s.StartElo, s.KFactor,
-				s.EloIncludesPlayoffs, s.EloPrizes})
+				s.EloIncludesPlayoffs})
 		if err != nil {
 			return err
 		}
@@ -1192,9 +1192,9 @@ type tableSpec struct {
 
 var diffTables = []tableSpec{
 	{"seasons", []string{"id", "name", "starts_on", "is_current", "playoff_divisions", "direct_moves", "start_elo",
-		"k_factor", "elo_includes_playoffs", "elo_prizes"},
+		"k_factor", "elo_includes_playoffs"},
 		`SELECT coalesce(source_id, 'seasons#' || id), name, id, name, starts_on, is_current, playoff_divisions,
-			direct_moves, start_elo, k_factor, elo_includes_playoffs, elo_prizes FROM seasons`},
+			direct_moves, start_elo, k_factor, elo_includes_playoffs FROM seasons`},
 	{"teams", []string{"slug", "name", "short", "logo_path", "logo_scale", "active", "sort_order",
 		"homepage", "instagram", "twitch", "youtube", "twitter_x"},
 		`SELECT coalesce(source_id, 'teams#' || id), name, slug, name, short, logo_path, logo_scale, active, sort_order,

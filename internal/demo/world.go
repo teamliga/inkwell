@@ -175,8 +175,8 @@ func later(a, b time.Time) time.Time {
 func stamp(t time.Time) string { return t.UTC().Format(time.RFC3339) }
 
 // Tables whose dates belong to today rather than to the seasons played.
-var currentTables = []string{"calendar_events", "contest_entries", "contests", "judge_questions", "judge_tests",
-	"recruit_applications", "recruit_links", "set_champs_events", "sponsors"}
+var currentTables = []string{"calendar_events", "judge_questions", "judge_tests", "recruit_applications", "recruit_links",
+	"set_champs_events", "sponsors"}
 
 // moveDates shifts every date in the fixture league: its seasons to before
 // Season 4, what runs beside them to around now.
@@ -244,7 +244,7 @@ func (w *world) history() error {
 		"DELETE FROM streams WHERE match_id IN (SELECT id FROM matches WHERE NOT has_result)",
 		"UPDATE streamers SET active_match_id = NULL",
 		"UPDATE matches SET is_live = 0, featured = 0, scheduled_at = coalesce(scheduled_at, (SELECT date_to || 'T17:00:00Z' FROM matchdays WHERE id = matchday_id)) WHERE season_id = 2",
-		"INSERT OR REPLACE INTO team_billing (season_id, team_id, status, paid_on, updated_at) SELECT season_id, team_id, 'paid', (SELECT starts_on FROM seasons WHERE id = season_id), (SELECT starts_on || 'T10:00:00Z' FROM seasons WHERE id = season_id) FROM season_teams WHERE season_id = 2 AND NOT is_qualifier",
+		"INSERT OR REPLACE INTO team_cost_shares (season_id, team_id, status, paid_on, updated_at) SELECT season_id, team_id, 'paid', (SELECT starts_on FROM seasons WHERE id = season_id), (SELECT starts_on || 'T10:00:00Z' FROM seasons WHERE id = season_id) FROM season_teams WHERE season_id = 2 AND NOT is_qualifier",
 		"UPDATE accounts SET password_hash = NULL WHERE email <> 'admin@example.org'",
 	} {
 		if err := w.exec(q); err != nil {

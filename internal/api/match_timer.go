@@ -37,9 +37,6 @@ type tableTimerJSON struct {
 	DurationMs int64 `json:"durationMs"`
 	ElapsedMs  int64 `json:"elapsedMs"`
 	Running    bool  `json:"running"`
-	// Extra turns begun after the time; the captains' Bo1 has none.
-	ExtraTurns      int `json:"extraTurns"`
-	ExtraTurnsTotal int `json:"extraTurnsTotal"`
 }
 
 const timerStamp = "2006-01-02T15:04:05.000Z"
@@ -72,7 +69,7 @@ func (a *API) writeDuelTimers(w http.ResponseWriter, r *http.Request, id int64) 
 			if t.Done || t.Round != round {
 				continue
 			}
-			tj := tableTimerJSON{Table: t.No, DurationMs: draft.DuelTableTime.Milliseconds(), ExtraTurns: t.ExtraTurns, ExtraTurnsTotal: t.ExtraTurnsTotal}
+			tj := tableTimerJSON{Table: t.No, DurationMs: draft.DuelTableTime.Milliseconds()}
 			if t.Start != nil {
 				started, err := time.Parse(time.RFC3339, *t.Start)
 				if err != nil {

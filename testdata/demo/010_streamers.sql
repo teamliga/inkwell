@@ -42,5 +42,3 @@ INSERT INTO streamer_slots (streamer_id, starts_at, ends_at, note, created_at) V
 
 INSERT INTO streamer_onboarding (streamer_id, step, done_at, done_by)
 SELECT 1, 'rules', '2026-11-08T14:00:00Z', account_id FROM streamers WHERE id = 1;
-
-UPDATE seasons SET stream_rate_cents = 1500 WHERE is_current;

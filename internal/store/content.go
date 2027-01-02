@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// Page is a static page (007): its title and Markdown body.
+// Page is a static page: its title and Markdown body.
 type Page struct {
 	Slug      string
 	Title     string
@@ -27,7 +27,7 @@ func (s *Store) Page(ctx context.Context, slug string) (*Page, error) {
 	return p, err
 }
 
-// NewsPost is a post written by hand (007).
+// NewsPost is a post written by hand.
 type NewsPost struct {
 	ID          int64
 	Slug        string

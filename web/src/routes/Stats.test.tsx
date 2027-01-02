@@ -157,7 +157,6 @@ function player(rank: number, name: string, elo: number, extra: Partial<EloPlaye
     draws: 0,
     teamSlug: "ink-crows",
     divisionNo: 1,
-    prize: null,
     ...extra,
   };
 }
@@ -169,25 +168,24 @@ const elo: EloResponse = {
   availableSeasons: [2, 1],
   startElo: 1200,
   kFactor: 32,
-  prizes: [25, 15],
   includesPlayoffs: true,
   divisions: [
     {
       division: "Division 1",
       divisionNo: 1,
       players: [
-        player(1, "Zoe Weiß", 1288, { prize: 25 }),
-        player(2, "Bo Berg", 1240, { prize: 15, draws: 1, teamName: "Battle Bears", teamSlug: "battle-bears" }),
+        player(1, "Zoe Weiß", 1288),
+        player(2, "Bo Berg", 1240, { draws: 1, teamName: "Battle Bears", teamSlug: "battle-bears" }),
         player(3, "Cem Cakir", 1200, { games: 0, wins: 0, losses: 0 }),
       ],
     },
-    { division: "Division 2", divisionNo: 2, players: [player(1, "Anna Alt", 1216, { divisionNo: 2, prize: 25 })] },
+    { division: "Division 2", divisionNo: 2, players: [player(1, "Anna Alt", 1216, { divisionNo: 2 })] },
   ],
   seasonOptions: seasons,
   generatedAt: 0,
 };
 
-test("ranks players per division with prizes and the rules", async () => {
+test("ranks players per division and explains the rules", async () => {
   stubAPI({ "/api/public/elo": elo });
   const user = userEvent.setup();
   renderWithProviders(
@@ -204,12 +202,11 @@ test("ranks players per division with prizes and the rules", async () => {
     ["2", "BBBo BergBBBattle Bears", "1240", "1244", "8", "5–3–1"],
     ["3", "CCCem CakirICInk Crows", "1200", "1204", "0", "0–0"],
   ]);
-  expect(within(rows[0]).getByLabelText("1, Preis: 25 €")).toBeInTheDocument();
   expect(within(rows[1]).getByRole("link", { name: "Bo Berg" })).toHaveAttribute("href", "/player/bo-berg");
   expect(screen.getByText(/mit 1200 Punkten/)).toBeInTheDocument();
   expect(screen.getByText(/um 32 × \(Ergebnis − Erwartung\)/)).toBeInTheDocument();
   expect(screen.getByText("Playoffs zählen mit, die Relegation nicht.")).toBeInTheDocument();
-  expect(screen.getByText("Preise je Division für die Plätze 1 bis 2: 25 €, 15 €.")).toBeInTheDocument();
+  expect(screen.queryByText(/Preis/)).not.toBeInTheDocument();
 
   await user.type(screen.getByRole("searchbox", { name: "Suche" }), "bears");
   expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(2);
@@ -229,7 +226,6 @@ test("an empty season says so", async () => {
 
 const dachElo: EloResponse = {
   ...elo,
-  prizes: [],
   format: "dach2027",
   ratingMethod: "bo3",
   qualifier: { status: "rated", provisional: true, tournaments: 1, missingPairings: [] },

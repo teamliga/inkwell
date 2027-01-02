@@ -57,7 +57,7 @@ const (
 	OutcomeNone Outcome = ""
 	OutcomeA    Outcome = "a"
 	OutcomeB    Outcome = "b"
-	// A Bo3 still level when time ran out, whatever the game count.
+	// A Bo3 level when time ran out.
 	OutcomeDraw Outcome = "draw"
 )
 
@@ -168,11 +168,11 @@ func (b Bo3) validateResult() error {
 	ok := false
 	switch b.Winner {
 	case OutcomeA:
-		ok = b.GamesA == gamesToWin && b.GamesB < gamesToWin
+		ok = b.GamesA > b.GamesB
 	case OutcomeB:
-		ok = b.GamesB == gamesToWin && b.GamesA < gamesToWin
+		ok = b.GamesB > b.GamesA
 	case OutcomeDraw:
-		ok = b.GamesA < gamesToWin && b.GamesB < gamesToWin
+		ok = b.GamesA == b.GamesB && b.GamesA < gamesToWin
 	}
 	if !ok {
 		return fmt.Errorf("%w: duel %d table %d winner %q at %d–%d", ErrInvalidBo3, b.Duel, b.Table, b.Winner, b.GamesA, b.GamesB)

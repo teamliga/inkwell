@@ -100,7 +100,7 @@ func TestJudgeCantClaimTheirOwnTeamsDuel(t *testing.T) {
 		if _, open, err := s.JudgeMatches(ctx, id, before); err != nil || slices.ContainsFunc(open, func(m JudgeMatch) bool { return m.ID == 10 }) {
 			t.Errorf("account %d is offered %+v, %v", id, open, err)
 		}
-		if all, _, err := s.JudgeBoard(ctx, id); err != nil || !slices.ContainsFunc(all, func(m JudgeMatch) bool { return m.ID == 10 && m.OwnTeams }) {
+		if all, err := s.JudgeBoard(ctx, id); err != nil || !slices.ContainsFunc(all, func(m JudgeMatch) bool { return m.ID == 10 && m.OwnTeams }) {
 			t.Errorf("account %d's board %+v, %v", id, all, err)
 		}
 	}

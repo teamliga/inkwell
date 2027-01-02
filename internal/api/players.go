@@ -135,7 +135,7 @@ type recentTable struct {
 	Spieltag           string  `json:"spieltag"`
 	StageLabel         *string `json:"stageLabel"`
 	ScheduledAt        *string `json:"scheduledAt"`
-	// Time ended the Bo3 without a winner, whoever led in games.
+	// Time ended the Bo3 level on games.
 	TimedDraw bool `json:"timedDraw,omitempty"`
 }
 

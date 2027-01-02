@@ -331,6 +331,15 @@ test("shows a published duel's four Bo3s outside the room, with timed draws and 
   expect(screen.getByRole("button", { name: "Spielraum anzeigen" })).toBeInTheDocument();
 });
 
+test("marks a Bo3 won 1:0 when its time ran out, and no other table", async () => {
+  const onTime: MatchTable = { ...dachTables[1], outcome: "A" };
+  stubAPI({ "/api/public/match/7": dachDetail({ scoreA: 3, tables: [dachTables[0], onTime, ...dachTables.slice(2)] }) });
+  renderMatch("/match/7");
+  expect(await within(await screen.findByRole("group", { name: "Tisch 2" })).findByText("Sieg nach Zeit")).toBeInTheDocument();
+  expect(screen.getAllByText("Sieg nach Zeit")).toHaveLength(1);
+  expect(screen.queryByText("Remis (Zeit)")).not.toBeInTheDocument();
+});
+
 test("shows a duel no-show as 4:0 without inventing tables", async () => {
   stubAPI({
     "/api/public/match/7": dachDetail({ scoreA: 4, scoreB: 0, awarded: true, tables: [], dach: { ...dachResult, decidedBy: "no_show", noShow: "B", tablesA: 4, tablesB: 0, tablesDrawn: 0, gamesA: 8, gamesB: 0 } }),

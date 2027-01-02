@@ -1,10 +1,8 @@
 -- Date finding for /manager/termine (Saison 2, Spieltag 7, 30.11.–13.12.2026):
--- Mondlicht Mainz v Tintenfische Köln (match 132) loses its date, and Mondlicht
+-- Mondlicht Mainz v Tintenfische Köln (match 132) has no date yet, and Mondlicht
 -- proposes Thursday 3.12., 19:30, for the demo manager to answer by 25.11.
 -- (5 days before the matchday, Regelwerk §2.1 (4)). The admin has written in
 -- the match's chat, and both teams list when they can play.
-UPDATE matches SET scheduled_at = NULL WHERE id = 132;
-
 INSERT INTO schedule_proposals (match_id, team_id, starts_at, respond_by, created_at)
 VALUES (132, 9, '2026-12-03T18:30:00Z', '2026-11-24T23:00:00Z', '2026-11-08T13:00:00Z');
 

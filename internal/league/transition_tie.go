@@ -107,13 +107,14 @@ func (t RelegationTie) Decide(s TieScore, ruling *TieRuling) (winner string, rul
 }
 
 // validate keeps the totals within what four Bo3 tables can produce: a team wins
-// a table with two games and takes at most one in a table it does not win.
+// a table with two games, or with one when the time ran out, and takes at most
+// one in a table it does not win.
 func (s TieScore) validate() error {
 	tu, tl, gu, gl := s.TablesUpper, s.TablesLower, s.GamesUpper, s.GamesLower
 	if tu < 0 || tl < 0 || gu < 0 || gl < 0 || tu+tl > DuelTables {
 		return fmt.Errorf("%w: tables %d–%d", ErrInvalidTie, tu, tl)
 	}
-	if gu < tu*gamesToWinTable || gl < tl*gamesToWinTable ||
+	if gu < tu || gl < tl ||
 		gu > tu*gamesToWinTable+DuelTables-tu || gl > tl*gamesToWinTable+DuelTables-tl {
 		return fmt.Errorf("%w: games %d–%d with tables %d–%d", ErrInvalidTie, gu, gl, tu, tl)
 	}

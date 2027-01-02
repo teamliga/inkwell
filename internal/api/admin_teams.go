@@ -24,7 +24,6 @@ func (a *API) routeAdminTeams(admin func(handlerFunc) http.Handler) {
 	a.mux.Handle("POST /api/admin/teams", admin(a.mutation(a.adminCreateTeam)))
 	a.mux.Handle("POST /api/admin/teams/{id}", admin(a.mutation(a.adminUpdateTeam)))
 	a.mux.Handle("POST /api/admin/teams/{id}/delete", admin(a.mutation(a.adminDeleteTeam)))
-	a.mux.Handle("POST /api/admin/teams/{id}/addresses", admin(a.mutation(a.adminTeamAddresses)))
 	a.mux.Handle("POST /api/admin/teams/{id}/logo", admin(a.upload(a.adminUploadLogo)))
 	a.mux.Handle("POST /api/admin/teams/{id}/logo/delete", admin(a.mutation(a.adminDeleteLogo)))
 	a.mux.Handle("POST /api/admin/teams/{id}/seasons/{season}", admin(a.mutation(a.adminSetEntry)))

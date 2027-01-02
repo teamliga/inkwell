@@ -18,20 +18,12 @@ const streamer = (id: number, over: Partial<AdminStreamer> = {}): AdminStreamer 
   account: null,
   upcoming: 0,
   streams: 0,
-  statsMissing: 0,
-  dueCents: 0,
-  paidCents: 0,
-  paidAt: null,
-  kit: { hasAddress: false, updatedAt: null, shippedAt: null },
   onboarding: { done: 0, total: 7 },
   callDone: false,
   ...over,
 });
 
 const list = (): AdminStreamers => ({
-  kitEnabled: true,
-  season: { id: 2, name: "Saison 2", rateCents: 1500 },
-  paid: true,
   streamers: [
     streamer(3, {
       slug: "demo-streamer",
@@ -39,8 +31,6 @@ const list = (): AdminStreamers => ({
       account: { id: 9, email: "streamer@example.org", status: "active" },
       upcoming: 1,
       streams: 2,
-      statsMissing: 1,
-      dueCents: 1500,
       onboarding: { done: 5, total: 7 },
     }),
     streamer(4, { name: "Altprofil", public: false }),
@@ -95,10 +85,6 @@ function fake(over: { list?: AdminStreamers; streams?: AdminStreams } = {}) {
         state.list.streamers.push(streamer(5, { name: sent.name, account: sent.email ? { id: 12, email: sent.email, status: "pending" } : null }));
         return json(state.list);
       }
-      if (url === "/api/admin/streamers/rate") {
-        state.list.season!.rateCents = sent.rateCents;
-        return json(state.list);
-      }
       if (url === "/api/admin/streamers/3/call") {
         state.list.streamers[0].callDone = sent.done;
         return json(state.list);
@@ -136,7 +122,7 @@ const render = (route: string) =>
 
 const posts = (calls: Call[]) => calls.filter((c) => c.method === "POST");
 
-test("/admin/streamer lists the profiles with account, onboarding, streams and money, under Personal", async () => {
+test("/admin/streamer lists the profiles with account, onboarding and streams, under Personal", async () => {
   fake();
   render("/admin/streamer");
   const demo = (await screen.findByText("Demo-Streamer")).closest("tr")!;
@@ -145,14 +131,11 @@ test("/admin/streamer lists the profiles with account, onboarding, streams and m
   expect(within(demo).getByText("5/7")).toBeInTheDocument();
   expect(within(demo).getByText("1 anstehend")).toBeInTheDocument();
   expect(within(demo).getByText("2 Streams")).toBeInTheDocument();
-  expect(within(demo).getByText("1 ohne Zahlen")).toBeInTheDocument();
-  expect(within(demo).getByText("15,00 € fällig")).toBeInTheDocument();
   const old = screen.getByText("Altprofil").closest("tr")!;
   expect(within(old).getByText("Kein Konto")).toBeInTheDocument();
   expect(within(old).getByText("Versteckt")).toBeInTheDocument();
   const nav = within(screen.getByRole("navigation", { name: "Verwaltung" }));
   expect(nav.getByRole("link", { name: "Streamer" })).toHaveAttribute("aria-current", "page");
-  expect(screen.getByLabelText("Betrag in Euro")).toHaveValue("15");
 });
 
 test("a streamer is created with an email, and a refused email lands at its field", async () => {
@@ -176,17 +159,11 @@ test("a streamer is created with an email, and a refused email lands at its fiel
   expect(posts(calls).at(-1)).toEqual({ method: "POST", url: "/api/admin/streamers", body: { name: "Neo", email: "neo@example.org" } });
 });
 
-test("the rate is saved in cents, and the call step is ticked from the row menu", async () => {
+test("the call step is ticked from the row menu", async () => {
   const calls = fake();
   const user = userEvent.setup();
   render("/admin/streamer");
-  const rate = await screen.findByLabelText("Betrag in Euro");
-  await user.clear(rate);
-  await user.type(rate, "17,50");
-  await user.click(screen.getByRole("button", { name: "Satz speichern" }));
-  await vi.waitFor(() => expect(posts(calls).at(-1)?.body).toEqual({ rateCents: 1750 }));
-
-  await user.click(screen.getByRole("button", { name: "Aktionen für Demo-Streamer" }));
+  await user.click(await screen.findByRole("button", { name: "Aktionen für Demo-Streamer" }));
   await user.click(await screen.findByRole("menuitem", { name: "Gespräch als geführt markieren" }));
   await vi.waitFor(() => expect(within(screen.getByText("Demo-Streamer").closest("tr")!).getByText("Gespräch geführt")).toBeInTheDocument());
   expect(posts(calls).at(-1)).toEqual({ method: "POST", url: "/api/admin/streamers/3/call", body: { done: true } });
@@ -247,35 +224,25 @@ test("the streams tab assigns a stream to another streamer and links the CSV", a
   expect(posts(calls).at(-1)).toEqual({ method: "POST", url: "/api/admin/streams/127", body: { streamerId: 4, channel: "ltd2", coStreamer: "Kim" } });
 });
 
-test("audit labels name the kit and streamer actions", async () => {
+test("audit labels name the streamer actions", async () => {
   const { de } = await import("../i18n/de");
   const actions = de.admin.activity.actions;
-  expect(actions["kit.viewed"]).toBeTruthy();
-  expect(actions["kit.shipped"]).toBeTruthy();
-  expect(actions["judge.kit_viewed"]).toBeUndefined();
   for (const a of [
     "streamer.create", "streamer.update", "streamer.delete", "streamer.photo", "streamer.link", "streamer.onboarding",
-    "stream.claim", "stream.release", "stream.update", "stream.stats", "stream.assign", "streamer.payout", "season.stream_rate",
+    "stream.claim", "stream.release", "stream.update", "stream.stats", "stream.assign",
     "caster_link.create", "caster_link.delete", "twitch.connect", "twitch.disconnect", "twitch.title", "twitch.commercial", "twitch.raid",
   ]) {
     expect(actions[a], a).toBeTruthy();
   }
 });
 
-test("a dach2027 season has no rate, pay, stats or channel to pick", async () => {
+test("a dach2027 season has no stats or channel to pick", async () => {
   const s4 = streams();
   s4.streams[0] = { ...s4.streams[0], format: "dach2027", channel: "own" };
-  const calls = fake({ list: { ...list(), season: null, paid: false }, streams: s4 });
+  const calls = fake({ streams: s4 });
   const user = userEvent.setup();
   renderWithProviders(<App />, { route: "/admin/streamer" });
-  await user.click(await screen.findByRole("button", { name: /Demo-Streamer/ }));
-  expect(await screen.findByRole("menuitem", { name: "Profil bearbeiten" })).toBeInTheDocument();
-  expect(screen.queryByRole("menuitem", { name: "Auszahlung eintragen" })).not.toBeInTheDocument();
-  await user.keyboard("{Escape}");
-  expect(screen.queryByText("Satz pro Stream")).not.toBeInTheDocument();
-  expect(screen.queryByRole("columnheader", { name: "Vergütung" })).not.toBeInTheDocument();
-
-  await user.click(screen.getByRole("tab", { name: "Streams" }));
+  await user.click(await screen.findByRole("tab", { name: "Streams" }));
   await user.click(await screen.findByRole("button", { name: /^Stream für .* zuteilen$/ }));
   expect(screen.queryByRole("link", { name: "Zahlen als CSV" })).not.toBeInTheDocument();
   const dialog = within(await screen.findByRole("dialog"));

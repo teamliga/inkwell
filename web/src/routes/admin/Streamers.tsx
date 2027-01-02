@@ -1,4 +1,4 @@
-import { Copy, Download, Plus } from "lucide-react";
+import { Download, Plus } from "lucide-react";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import {
@@ -7,28 +7,21 @@ import {
   useAdminTwitch,
   useAssignStream,
   useCreateStreamer,
-  useDeletePayout,
   useDeleteStreamer,
   useDeleteStreamerPhotoAdmin,
   useDisconnectTwitch,
   useLinkStreamer,
-  useMarkStreamerShipped,
-  useRecordPayout,
-  useRevealStreamerKit,
   useSetCallDone,
-  useSetStreamRate,
   useUnlinkStreamer,
   useUpdateStreamer,
   useUploadStreamerPhotoAdmin,
   type AccountStatus,
   type AdminStream,
   type AdminStreamer,
-  type AdminStreamers,
   type TwitchChannel,
 } from "../../api/adminStreamers";
 import { fieldError, formError } from "../../api/client";
 import { useTwitchResult } from "../../lib/useTwitchResult";
-import type { Address } from "../../api/judge";
 import { useStreamerMe, type Channel, type StreamerProfile } from "../../api/streamer";
 import { AdminTable, DangerItem, RowMenu } from "../../features/admin/AdminTable";
 import { ConfirmDialog } from "../../features/admin/ConfirmDialog";
@@ -36,7 +29,6 @@ import { DialogSwitch, useDialog } from "../../features/admin/useDialog";
 import { onSubmit } from "../../features/AuthCard";
 import { de } from "../../i18n/de";
 import { formatDateTime } from "../../lib/format";
-import { euroInput, formatEuro, parseEuro } from "../../lib/money";
 import {
   Badge,
   Button,
@@ -46,7 +38,6 @@ import {
   CardTitle,
   Dialog,
   DialogCancel,
-  DialogClose,
   DialogContent,
   DialogTrigger,
   DropdownMenuItem,
@@ -84,18 +75,14 @@ type Dialogs = {
   link: AdminStreamer;
   unlink: AdminStreamer;
   photo: AdminStreamer;
-  payout: AdminStreamer;
-  payoutDelete: AdminStreamer;
-  address: { streamer: AdminStreamer; address: Address };
-  shipped: AdminStreamer;
   remove: AdminStreamer;
 };
 
 type View = "profiles" | "streams";
 
 // Streamers is /admin/streamer: the streamer profiles with their account,
-// onboarding, streams, pay and kit; the season's rate; the league's Twitch
-// channels; and, in ?ansicht=streams, the season's streams.
+// onboarding and streams; the league's Twitch channels; and, in
+// ?ansicht=streams, the season's streams.
 export default function Streamers() {
   const [params, setParams] = useSearchParams();
   const view: View = params.get("ansicht") === "streams" ? "streams" : "profiles";
@@ -132,14 +119,8 @@ export default function Streamers() {
 function Profiles() {
   const query = useAdminStreamers();
   const dialog = useDialog<Dialogs>();
-  const reveal = useRevealStreamerKit();
   const call = useSetCallDone();
   const toast = useToast();
-  const show = (s: AdminStreamer) =>
-    reveal.mutate(s.id, {
-      onSuccess: ({ address }) => dialog.open("address", { streamer: s, address }),
-      onError: (err) => toast({ title: err.message, tone: "danger" }),
-    });
   const toggleCall = (s: AdminStreamer) =>
     call.mutate(
       { id: s.id, done: !s.callDone },
@@ -153,15 +134,9 @@ function Profiles() {
       <Query query={query} loading={<Skeleton className="h-64" />}>
         {(data) => (
           <>
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2 lg:items-start">
-              {data.paid && <RateCard key={data.season?.rateCents ?? "none"} season={data.season} />}
+            <div className="lg:w-1/2">
               <TwitchCard />
             </div>
-            {!data.kitEnabled && (
-              <Card>
-                <CardBody className="text-sm">{t.kitOff}</CardBody>
-              </Card>
-            )}
             <div className="flex justify-end">
               <Button onClick={() => dialog.open("create")}>
                 <Plus />
@@ -171,7 +146,7 @@ function Profiles() {
             {data.streamers.length === 0 ? (
               <EmptyState title={t.empty} />
             ) : (
-              <StreamerTable data={data} onOpen={(kind, s) => dialog.open(kind, s)} onReveal={show} onCall={toggleCall} revealing={reveal.isPending} />
+              <StreamerTable streamers={data.streamers} onOpen={(kind, s) => dialog.open(kind, s)} onCall={toggleCall} />
             )}
           </>
         )}
@@ -184,10 +159,6 @@ function Profiles() {
           link: (s) => <LinkDialog streamer={s} onDone={dialog.close} />,
           unlink: (s) => <UnlinkDialog streamer={s} onDone={dialog.close} />,
           photo: (s) => <PhotoDialog streamer={s} />,
-          payout: (s) => <PayoutDialog streamer={s} season={query.data?.season?.name ?? ""} onDone={dialog.close} />,
-          payoutDelete: (s) => <PayoutDeleteDialog streamer={s} onDone={dialog.close} />,
-          address: ({ streamer, address }) => <AddressDialog streamer={streamer} address={address} onShipped={() => dialog.open("shipped", streamer)} />,
-          shipped: (s) => <ShippedDialog streamer={s} onDone={dialog.close} />,
           remove: (s) => <DeleteDialog streamer={s} onDone={dialog.close} />,
         }}
       />
@@ -195,21 +166,9 @@ function Profiles() {
   );
 }
 
-type RowDialog = Exclude<keyof Dialogs, "create" | "address">;
+type RowDialog = Exclude<keyof Dialogs, "create">;
 
-function StreamerTable({
-  data,
-  onOpen,
-  onReveal,
-  onCall,
-  revealing,
-}: {
-  data: AdminStreamers;
-  onOpen: (kind: RowDialog, s: AdminStreamer) => void;
-  onReveal: (s: AdminStreamer) => void;
-  onCall: (s: AdminStreamer) => void;
-  revealing: boolean;
-}) {
+function StreamerTable({ streamers, onOpen, onCall }: { streamers: AdminStreamer[]; onOpen: (kind: RowDialog, s: AdminStreamer) => void; onCall: (s: AdminStreamer) => void }) {
   return (
     <AdminTable
       head={
@@ -221,19 +180,11 @@ function StreamerTable({
           <TH align="left" className="max-sm:hidden">
             {t.streamsCol}
           </TH>
-          {data.paid && (
-            <TH align="left" className="max-lg:hidden">
-              {t.moneyCol}
-            </TH>
-          )}
-          <TH align="left" className="max-sm:hidden">
-            {t.kitCol}
-          </TH>
         </>
       }
     >
       <tbody>
-        {data.streamers.map((s) => (
+        {streamers.map((s) => (
           <TR key={s.id}>
             <TD align="left" wrap>
               <div className="flex flex-wrap items-center gap-2">
@@ -256,20 +207,6 @@ function StreamerTable({
             <TD align="left" wrap className="text-sm max-sm:hidden">
               <div className="tabular-nums">{t.upcoming(s.upcoming)}</div>
               <div className="text-xs text-muted tabular-nums">{t.streams(s.streams)}</div>
-              {data.paid && s.statsMissing > 0 && (
-                <Badge tone="warning" className="mt-1">
-                  {t.statsMissing(s.statsMissing)}
-                </Badge>
-              )}
-            </TD>
-            {data.paid && (
-              <TD align="left" wrap className="text-sm max-lg:hidden">
-                <div className="tabular-nums">{t.due(formatEuro(s.dueCents))}</div>
-                <div className="text-xs text-muted tabular-nums">{t.paid(formatEuro(s.paidCents))}</div>
-              </TD>
-            )}
-            <TD align="left" className="max-sm:hidden">
-              <KitBadge streamer={s} />
             </TD>
             <TD>
               <RowMenu label={common.actionsFor(s.name)}>
@@ -285,19 +222,6 @@ function StreamerTable({
                 )}
                 <DropdownMenuItem onSelect={() => onCall(s)}>{s.callDone ? t.unmarkCall : t.markCall}</DropdownMenuItem>
                 <DropdownMenuSeparator />
-                {data.paid && (
-                  <DropdownMenuItem disabled={data.season === null} onSelect={() => onOpen("payout", s)}>
-                    {t.payout}
-                  </DropdownMenuItem>
-                )}
-                {s.paidAt && <DropdownMenuItem onSelect={() => onOpen("payoutDelete", s)}>{t.payoutDelete}</DropdownMenuItem>}
-                <DropdownMenuItem disabled={!s.kit.hasAddress || revealing} hint={s.kit.hasAddress ? undefined : t.revealBlocked} onSelect={() => onReveal(s)}>
-                  {t.reveal}
-                </DropdownMenuItem>
-                <DropdownMenuItem disabled={!s.kit.hasAddress} onSelect={() => onOpen("shipped", s)}>
-                  {t.shipped}
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
                 <DangerItem blocked={s.upcoming + s.streams > 0 ? t.deleteBlocked : undefined} onSelect={() => onOpen("remove", s)}>
                   {t.delete}
                 </DangerItem>
@@ -307,55 +231,6 @@ function StreamerTable({
         ))}
       </tbody>
     </AdminTable>
-  );
-}
-
-function KitBadge({ streamer: s }: { streamer: AdminStreamer }) {
-  if (s.kit.hasAddress) return <Badge tone="warning">{t.kit.address}</Badge>;
-  if (s.kit.shippedAt) return <Badge tone="success">{t.kit.shipped}</Badge>;
-  return <Badge>{t.kit.none}</Badge>;
-}
-
-function RateCard({ season }: { season: AdminStreamers["season"] }) {
-  const save = useSetStreamRate();
-  const toast = useToast();
-  const [text, setText] = useState(season ? euroInput(season.rateCents) : "");
-  const [invalid, setInvalid] = useState(false);
-  const submit = () => {
-    const cents = parseEuro(text);
-    setInvalid(cents === null);
-    if (cents !== null) save.mutate(cents, { onSuccess: () => toast({ title: t.rateSaved, tone: "success" }) });
-  };
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t.rateTitle}</CardTitle>
-      </CardHeader>
-      <CardBody>
-        {!season ? (
-          <p className="text-sm text-muted">{t.noSeason}</p>
-        ) : (
-          <form className="flex flex-col gap-3" onSubmit={onSubmit(submit)}>
-            <p className="text-sm text-muted">{t.rateIntro(season.name)}</p>
-            <div className="flex flex-wrap items-end gap-3">
-              <Field
-                label={t.rateLabel}
-                inputMode="decimal"
-                required
-                className="w-full sm:w-40"
-                value={text}
-                error={invalid ? t.rateInvalid : fieldError(save.error, "rateCents")}
-                onChange={(e) => setText(e.target.value)}
-              />
-              <Button type="submit" variant="secondary" disabled={save.isPending} className={invalid || save.error ? "sm:mb-5" : undefined}>
-                {t.rateSave}
-              </Button>
-            </div>
-            <FormError>{formError(save.error, ["rateCents"])}</FormError>
-          </form>
-        )}
-      </CardBody>
-    </Card>
   );
 }
 
@@ -604,134 +479,6 @@ function PhotoDialog({ streamer }: { streamer: AdminStreamer }) {
         )}
       </Query>
     </DialogContent>
-  );
-}
-
-function PayoutDialog({ streamer, season, onDone }: { streamer: AdminStreamer; season: string; onDone: () => void }) {
-  const record = useRecordPayout();
-  const toast = useToast();
-  const initial = { amount: euroInput(streamer.paidAt ? streamer.paidCents : streamer.dueCents), note: "" };
-  const [form, setForm] = useState(initial);
-  const [invalid, setInvalid] = useState(false);
-  const dirty = form.amount !== initial.amount || form.note !== initial.note;
-  const submit = () => {
-    const cents = parseEuro(form.amount);
-    setInvalid(cents === null);
-    if (cents === null) return;
-    const note = form.note.trim();
-    record.mutate(
-      { id: streamer.id, paidCents: cents, ...(note ? { note } : {}) },
-      {
-        onSuccess: () => {
-          toast({ title: t.payoutSaved, tone: "success" });
-          onDone();
-        },
-      },
-    );
-  };
-  return (
-    <DialogContent title={t.payoutTitle(streamer.name)} description={t.payoutIntro(season, formatEuro(streamer.dueCents), formatEuro(streamer.paidCents))} dirty={dirty}>
-      <form className="flex flex-col gap-4" onSubmit={onSubmit(submit)}>
-        <Field
-          label={t.payoutLabel}
-          inputMode="decimal"
-          required
-          value={form.amount}
-          error={invalid ? t.rateInvalid : fieldError(record.error, "paidCents")}
-          onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))}
-        />
-        <Field label={t.payoutNote} maxLength={200} hint={t.payoutNoteHint} value={form.note} error={fieldError(record.error, "note")} onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))} />
-        <FormError>{formError(record.error, ["paidCents", "note"])}</FormError>
-        <div className="flex justify-end gap-2">
-          <DialogCancel>{common.cancel}</DialogCancel>
-          <Button type="submit" disabled={record.isPending} aria-busy={record.isPending || undefined}>
-            {t.payout}
-          </Button>
-        </div>
-      </form>
-    </DialogContent>
-  );
-}
-
-function PayoutDeleteDialog({ streamer, onDone }: { streamer: AdminStreamer; onDone: () => void }) {
-  const remove = useDeletePayout();
-  const toast = useToast();
-  return (
-    <ConfirmDialog
-      title={t.payoutDeleteConfirm(streamer.name)}
-      description={t.payoutDeleteHint}
-      action={t.payoutDelete}
-      pending={remove.isPending}
-      error={remove.error?.message}
-      onConfirm={() =>
-        remove.mutate(streamer.id, {
-          onSuccess: () => {
-            toast({ title: t.payoutDeleted, tone: "success" });
-            onDone();
-          },
-        })
-      }
-    />
-  );
-}
-
-const addressLines = (a: Address) => [a.name, a.street, a.extra, `${a.zip} ${a.city}`, a.country].filter(Boolean);
-
-function AddressDialog({ streamer, address, onShipped }: { streamer: AdminStreamer; address: Address; onShipped: () => void }) {
-  const toast = useToast();
-  const lines = addressLines(address);
-  const copy = () =>
-    void navigator.clipboard
-      ?.writeText(lines.join("\n"))
-      .then(() => toast({ title: t.copied, tone: "success" }))
-      .catch(() => undefined);
-  return (
-    <DialogContent title={t.addressTitle(streamer.name)} description={t.addressHint}>
-      <div className="flex flex-col gap-4">
-        <address className="rounded-xl border border-border bg-surface-2 p-4 not-italic">
-          {lines.map((line, i) => (
-            <p key={i} className="break-words">
-              {line}
-            </p>
-          ))}
-        </address>
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="secondary" onClick={copy}>
-            <Copy />
-            {t.copy}
-          </Button>
-          <Button variant="secondary" onClick={onShipped}>
-            {t.shipped}
-          </Button>
-          <DialogClose asChild>
-            <Button>{common.done}</Button>
-          </DialogClose>
-        </div>
-      </div>
-    </DialogContent>
-  );
-}
-
-function ShippedDialog({ streamer, onDone }: { streamer: AdminStreamer; onDone: () => void }) {
-  const shipped = useMarkStreamerShipped();
-  const toast = useToast();
-  return (
-    <ConfirmDialog
-      title={t.shippedConfirm(streamer.name)}
-      description={t.shippedHint}
-      action={t.shipped}
-      tone="primary"
-      pending={shipped.isPending}
-      error={shipped.error?.message}
-      onConfirm={() =>
-        shipped.mutate(streamer.id, {
-          onSuccess: () => {
-            toast({ title: t.markedShipped, tone: "success" });
-            onDone();
-          },
-        })
-      }
-    />
   );
 }
 

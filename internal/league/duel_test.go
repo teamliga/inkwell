@@ -82,14 +82,31 @@ func TestScoreDuelLevelTablesDecidedByGames(t *testing.T) {
 	if err != nil || s.GamesA != 6 || s.GamesB != 4 || s.Winner != SideA || s.PointsA != 3 {
 		t.Errorf("case 3 example = %+v, %v; want a wins 6:4", s, err)
 	}
-	// Case 7 and case 9 decided by games, including timed draws at 1–0 and 0–0.
-	s, _ = ScoreDuel(Duel{TeamA: "x", TeamB: "y", Tables: []TableResult{winA2_1, winB2_0, drawn1_1, {0, 1, SideNone, SideNone}}})
-	if s.Winner != SideB || s.GamesA != 3 || s.GamesB != 5 {
-		t.Errorf("case 7 = %+v, want b on games 3:5", s)
+	// Case 7 decided by games, with timed draws at 1–1 and 0–0.
+	s, _ = ScoreDuel(Duel{TeamA: "x", TeamB: "y", Tables: []TableResult{winA2_1, winB2_0, drawn1_1, drawn0_0}})
+	if s.Winner != SideB || s.GamesA != 3 || s.GamesB != 4 {
+		t.Errorf("case 7 = %+v, want b on games 3:4", s)
 	}
-	s, _ = ScoreDuel(Duel{TeamA: "x", TeamB: "y", Tables: []TableResult{drawn0_0, drawn1_1, {1, 0, SideNone, SideNone}, drawn0_0}})
-	if s.Winner != SideA || s.GamesA != 2 || s.GamesB != 1 {
-		t.Errorf("case 9 = %+v, want a on games 2:1", s)
+	// Four drawn tables are level on games too: a draw on time is level.
+	s, _ = ScoreDuel(Duel{TeamA: "x", TeamB: "y", Tables: []TableResult{drawn0_0, drawn1_1, drawn1_1, drawn0_0}})
+	if s.Winner != SideNone || s.DrawnTables != 4 || s.PointsA != 1 || s.PointsB != 1 {
+		t.Errorf("case 9 = %+v, want a draw", s)
+	}
+}
+
+func TestTableAheadOnTimeIsWon(t *testing.T) {
+	for _, tc := range []struct {
+		a, b int
+		want Side
+	}{{2, 0, SideA}, {2, 1, SideA}, {1, 0, SideA}, {0, 1, SideB}, {1, 2, SideB}, {0, 0, SideNone}, {1, 1, SideNone}} {
+		if got := TableWinner(tc.a, tc.b); got != tc.want {
+			t.Errorf("TableWinner(%d, %d) = %q, want %q", tc.a, tc.b, got, tc.want)
+		}
+	}
+	// The winner on time has one table and only the game played.
+	s, err := ScoreDuel(Duel{TeamA: "x", TeamB: "y", Tables: []TableResult{{1, 0, SideA, SideNone}, drawn1_1, drawn1_1, drawn0_0}})
+	if err != nil || s.TablesA != 1 || s.DrawnTables != 3 || s.GamesA != 3 || s.GamesB != 2 || s.Winner != SideA {
+		t.Errorf("1–0 on time = %+v, %v", s, err)
 	}
 }
 
@@ -99,7 +116,8 @@ func TestScoreDuelRejectsInvalidDuels(t *testing.T) {
 		"five tables":        {TeamA: "x", TeamB: "y", Tables: append(tables(2, 0, 2), winA2_0)},
 		"same team":          {TeamA: "x", TeamB: "x", Tables: tables(4, 0, 0)},
 		"no team":            {TeamB: "y", Tables: tables(4, 0, 0)},
-		"win without two":    {TeamA: "x", TeamB: "y", Tables: []TableResult{{1, 0, SideA, SideNone}, winA2_0, winA2_0, winA2_0}},
+		"win from behind":    {TeamA: "x", TeamB: "y", Tables: []TableResult{{0, 1, SideA, SideNone}, winA2_0, winA2_0, winA2_0}},
+		"win when level":     {TeamA: "x", TeamB: "y", Tables: []TableResult{{1, 1, SideB, SideNone}, winA2_0, winA2_0, winA2_0}},
 		"draw at two":        {TeamA: "x", TeamB: "y", Tables: []TableResult{{2, 1, SideNone, SideNone}, winA2_0, winA2_0, winA2_0}},
 		"three games":        {TeamA: "x", TeamB: "y", Tables: []TableResult{{3, 0, SideA, SideNone}, winA2_0, winA2_0, winA2_0}},
 		"negative games":     {TeamA: "x", TeamB: "y", Tables: []TableResult{{2, -1, SideA, SideNone}, winA2_0, winA2_0, winA2_0}},

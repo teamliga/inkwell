@@ -95,7 +95,6 @@ export type SeasonSettings = {
   startElo: number;
   kFactor: number;
   eloIncludesPlayoffs: boolean;
-  eloPrizes: number[];
   // How many matches managers may put on one day, over all divisions; 0 is no limit.
   matchesPerDay: number;
 };
@@ -486,11 +485,12 @@ export type AdminOverview = {
   matchdaysWithoutDates: number[];
   resultsMissing: OpenMatch[];
   unpublished: OpenMatch[];
+  // Season 4 duels with an open dispute, and the team that disputed.
+  disputedResults: (OpenMatch & { team: string })[];
   // Contact messages not handled yet (all seasons).
   openMessages: { id: number; name: string; topic: string }[];
-  // Teams whose fee is still open or invoiced, and when it is due (the first matchday).
-  unpaidFees: (Named & { status: "open" | "invoiced"; overdue: boolean })[];
-  feeDueOn: string | null;
+  // Teams whose share of the season's costs is open; empty while no amount is set.
+  openCostShares: Named[];
   // Qualifier registrations waiting for a decision.
   pendingRegistrations: { id: number; teamName: string; tournament: string }[];
   // What the site needs to run and go public: an empty imprint or privacy

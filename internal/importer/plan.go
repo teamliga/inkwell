@@ -39,8 +39,6 @@ type SeasonRow struct {
 	StartElo            int
 	KFactor             int
 	EloIncludesPlayoffs bool
-	// A JSON array such as "[25,15,10]".
-	EloPrizes *string
 }
 
 // TeamRow's SourceID is "team:<id>", or "team:name:<name>" for a team the

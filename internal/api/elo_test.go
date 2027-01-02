@@ -10,8 +10,8 @@ import (
 // A small season: two teams in division 1, one team in division 2, a qualifier
 // team, and games that must or mustn't count.
 const eloFixture = `
-	INSERT INTO seasons (id, name, is_current, start_elo, k_factor, elo_includes_playoffs, elo_prizes) VALUES
-		(1, 'Saison 1', 0, 1000, 20, 0, NULL), (2, 'Saison 2', 1, 1200, 32, 1, '[25,15]');
+	INSERT INTO seasons (id, name, is_current, start_elo, k_factor, elo_includes_playoffs) VALUES
+		(1, 'Saison 1', 0, 1000, 20, 0), (2, 'Saison 2', 1, 1200, 32, 1);
 	INSERT INTO teams (id, slug, name) VALUES (1, 'crows', 'Soot Crows'), (2, 'bears', 'Bramble Badgers'),
 		(3, 'ducks', 'Puddle Ducks'), (4, 'quali', 'Quali Team');
 	INSERT INTO season_teams (season_id, team_id, division, is_qualifier) VALUES
@@ -71,7 +71,7 @@ func TestEloRanking(t *testing.T) {
 	// so the name decides, though Dana is a hair ahead: the original's order.
 
 	if resp.Season == nil || *resp.Season != 2 || !resp.IsCurrent || resp.StartElo != 1200 || resp.KFactor != 32 ||
-		!resp.IncludesPlayoffs || fmt.Sprint(resp.Prizes) != "[25 15]" || fmt.Sprint(resp.AvailableSeasons) != "[2 1]" {
+		!resp.IncludesPlayoffs || fmt.Sprint(resp.AvailableSeasons) != "[2 1]" {
 		t.Fatalf("header = %+v", resp)
 	}
 	if len(resp.Divisions) != 2 || resp.Divisions[0].Division != "Division 1" || resp.Divisions[1].DivisionNo != 2 {
@@ -79,23 +79,19 @@ func TestEloRanking(t *testing.T) {
 	}
 	got := ""
 	for _, p := range resp.Divisions[0].Players {
-		prize := "-"
-		if p.Prize != nil {
-			prize = fmt.Sprint(*p.Prize)
-		}
-		got += fmt.Sprintf("%d %s %s %d %d/%d/%d/%d peak %d prize %s\n", p.Rank, p.Slug, p.TeamSlug, p.Elo,
-			p.Games, p.Wins, p.Losses, p.Draws, p.Peak, prize)
+		got += fmt.Sprintf("%d %s %s %d %d/%d/%d/%d peak %d\n", p.Rank, p.Slug, p.TeamSlug, p.Elo,
+			p.Games, p.Wins, p.Losses, p.Draws, p.Peak)
 	}
-	want := fmt.Sprintf("1 gus bears %d 1/1/0/0 peak %d prize 25\n", int(r(gus)), int(r(gus))) +
-		fmt.Sprintf("2 ann crows %d 3/2/1/0 peak 1216 prize 15\n", int(r(ann))) +
-		fmt.Sprintf("3 ben bears %d 2/1/1/0 peak %d prize -\n", int(r(ben)), int(r(ben))) +
-		fmt.Sprintf("4 cem bears %d 2/0/1/1 peak 1200 prize -\n", int(r(cem))) +
-		fmt.Sprintf("5 dana crows %d 2/0/1/1 peak 1200 prize -\n", int(r(dana)))
+	want := fmt.Sprintf("1 gus bears %d 1/1/0/0 peak %d\n", int(r(gus)), int(r(gus))) +
+		fmt.Sprintf("2 ann crows %d 3/2/1/0 peak 1216\n", int(r(ann))) +
+		fmt.Sprintf("3 ben bears %d 2/1/1/0 peak %d\n", int(r(ben)), int(r(ben))) +
+		fmt.Sprintf("4 cem bears %d 2/0/1/1 peak 1200\n", int(r(cem))) +
+		fmt.Sprintf("5 dana crows %d 2/0/1/1 peak 1200\n", int(r(dana)))
 	if got != want {
 		t.Errorf("division 1:\n%s\nwant\n%s", got, want)
 	}
 	// Eve has no games but a roster spot; Finn is on the qualifier team and left out.
-	if p := resp.Divisions[1].Players; len(p) != 1 || p[0].Slug != "eve" || p[0].Elo != 1200 || p[0].Games != 0 || p[0].Prize == nil {
+	if p := resp.Divisions[1].Players; len(p) != 1 || p[0].Slug != "eve" || p[0].Elo != 1200 || p[0].Games != 0 {
 		t.Errorf("division 2 = %+v", p)
 	}
 }
@@ -104,12 +100,12 @@ func TestEloRankingSeasonSettings(t *testing.T) {
 	a, s := newTestAPI(t)
 	exec(t, s, eloFixture)
 	resp := getJSON[eloResponse](t, a, "/api/public/elo?season=1")
-	// Saison 1: start 1000, K 20, the final left out, no prizes.
-	if resp.IsCurrent || resp.Prizes != nil || resp.IncludesPlayoffs || resp.StartElo != 1000 || len(resp.Divisions) != 1 {
+	// Saison 1: start 1000, K 20, the final left out.
+	if resp.IsCurrent || resp.IncludesPlayoffs || resp.StartElo != 1000 || len(resp.Divisions) != 1 {
 		t.Fatalf("header = %+v", resp)
 	}
 	p := resp.Divisions[0].Players
-	if len(p) != 2 || p[0].Slug != "ann" || p[0].Elo != 1010 || p[0].Games != 1 || p[1].Elo != 990 || p[1].Prize != nil {
+	if len(p) != 2 || p[0].Slug != "ann" || p[0].Elo != 1010 || p[0].Games != 1 || p[1].Elo != 990 {
 		t.Errorf("players = %+v", p)
 	}
 	if rec := get(t, a, "/api/public/elo?season=9"); rec.Code != http.StatusNotFound {

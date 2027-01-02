@@ -93,7 +93,7 @@ func (a *API) overlay(w http.ResponseWriter, r *http.Request) error {
 // asks: a stream must not show more. Nil while the room can't be played yet.
 func (a *API) spectatorDuel(ctx context.Context, id int64) (*draft.DuelView, error) {
 	dr, err := a.store.DuelRoom(ctx, id, a.now())
-	if errors.Is(err, store.ErrDuelRosterUnavailable) || errors.Is(err, store.ErrNoRoom) {
+	if errors.Is(err, store.ErrNoRoom) {
 		return nil, nil
 	}
 	if err != nil {

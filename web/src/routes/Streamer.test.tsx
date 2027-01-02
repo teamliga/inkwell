@@ -4,7 +4,7 @@ import { useLocation } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import App from "../App";
 import type { Role } from "../api/auth";
-import type { CasterLink, Compensation, LoreTable, StreamerProfile, StreamMatch, StreamMatches } from "../api/streamer";
+import type { CasterLink, LoreTable, StreamerProfile, StreamMatch, StreamMatches } from "../api/streamer";
 import { renderWithProviders } from "../test/render";
 
 // The fixtures' dates are fixed and the tests check them as calendar text, while
@@ -70,10 +70,9 @@ const profile = (): StreamerProfile => ({
   ],
   overlay: { hasSecret: false },
   twitchConnection: { enabled: true, login: null, connectedAt: null },
-  paid: true,
 });
 
-type State = { me: StreamerProfile; matches: StreamMatches; lore: LoreTable[]; links: CasterLink[]; compensation: Compensation };
+type State = { me: StreamerProfile; matches: StreamMatches; lore: LoreTable[]; links: CasterLink[] };
 
 function initial(): State {
   return {
@@ -93,7 +92,6 @@ function initial(): State {
       { table: 2, a: 3, b: 4 },
     ],
     links: [],
-    compensation: { season: { id: 4, name: "Saison 4" }, rateCents: 1500, streams: 3, dueCents: 4500, paidCents: 1000, paidAt: "2026-11-02T10:00:00Z" },
   };
 }
 
@@ -111,7 +109,7 @@ function fake({ roles = ["streamer"] as Role[], state = initial() } = {}) {
       if (url === "/api/auth/me") return json({ account: { id: 7, email: "sam@example.org", name: "Sam", roles } });
       if (url === "/api/public/logos") return json({ teams: {} });
       if (url === "/api/admin/streamers") {
-        return json({ kitEnabled: true, season: null, streamers: [{ id: 3, slug: "demo-streamer", name: "Demo-Streamer" }, { id: 4, slug: "zweite", name: "Zweite" }] });
+        return json({ season: null, streamers: [{ id: 3, slug: "demo-streamer", name: "Demo-Streamer" }, { id: 4, slug: "zweite", name: "Zweite" }] });
       }
       if (url === "/api/streamer/me" && roles.includes("streamer")) return json(s.me);
       if (url === "/api/streamer/me") return err(404, "Wähle einen Streamer.");
@@ -145,7 +143,6 @@ function fake({ roles = ["streamer"] as Role[], state = initial() } = {}) {
         s.lore = s.lore.map((r) => (r.table === sent.table ? sent : r));
         return json({ tables: s.lore });
       }
-      if (url === "/api/streamer/compensation") return json(s.compensation);
       if (url === "/api/streamer/matches/127/caster-links" && method === "GET") return json(s.links);
       if (url === "/api/streamer/matches/127/caster-links") {
         s.links = [{ id: 1, label: sent.label ?? "", createdAt: "2026-11-08T10:00:00Z", expiresAt: "2026-12-05T18:30:00Z" }];
@@ -315,15 +312,10 @@ test("the lore buttons count per table and stop at 0 and 20", async () => {
   expect(posts(calls)[1].body).toEqual({ table: 2, a: 3, b: 3 });
 });
 
-test("compensation shows the season's money in euros", async () => {
+test("/streamer/verguetung is gone", async () => {
   fake();
   render("/streamer/verguetung");
-  const panel = within(await screen.findByRole("region", { name: "Saison 4" }));
-  expect(panel.getByText("15,00 €")).toBeInTheDocument();
-  expect(panel.getByText("45,00 €")).toBeInTheDocument();
-  expect(panel.getByText("10,00 €")).toBeInTheDocument();
-  expect(panel.getByText("35,00 €")).toBeInTheDocument();
-  expect(panel.getByText(/Zuletzt ausgezahlt am 02\.11\.2026/)).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { level: 1, name: "Seite nicht gefunden" })).toBeInTheDocument();
 });
 
 test("the briefing page makes a caster link shown once, and sets the Twitch title on a connected channel", async () => {
@@ -439,17 +431,15 @@ test("an admin looking at a streamer's profile isn't offered to agree in their p
   expect(screen.queryByRole("button", { name: "Zustimmen" })).not.toBeInTheDocument();
 });
 
-test("a dach2027 season streams on the own channel, without stats or pay", async () => {
+test("a dach2027 season streams on the own channel, without stats", async () => {
   const state = initial();
-  state.me.paid = false;
   state.matches.mine = [match(127, { format: "dach2027", channel: "own", scheduledAt: "2026-11-30T18:30:00Z", hasResult: true, canRelease: false })];
   state.matches.open = [match(140, { format: "dach2027", teamA: kobolde, channel: null, canRelease: false })];
   const calls = fake({ state });
-  renderWithProviders(<App />, { route: "/streamer/verguetung" });
+  renderWithProviders(<App />, { route: "/streamer" });
   expect(await screen.findByRole("heading", { name: "Deine Streams" })).toBeInTheDocument();
   expect(await screen.findByText("Eigener Kanal")).toBeInTheDocument();
   expect(screen.getByText(/ · Liga 1 · /)).toBeInTheDocument();
-  expect(screen.queryByRole("link", { name: "Vergütung" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Zahlen eintragen" })).not.toBeInTheDocument();
   expect(screen.queryByText(/Zahlen fehlen/)).not.toBeInTheDocument();
 

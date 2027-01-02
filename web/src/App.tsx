@@ -55,12 +55,11 @@ const AdminJobs = lazyRoute(() => import("./routes/admin/Jobs"));
 const AdminIntegrations = lazyRoute(() => import("./routes/admin/Integrations"));
 const AdminInbox = lazyRoute(() => import("./routes/admin/Inbox"));
 const AdminSurveys = lazyRoute(() => import("./routes/admin/Surveys"));
-const AdminBilling = lazyRoute(() => import("./routes/admin/Billing"));
+const AdminCostShares = lazyRoute(() => import("./routes/admin/CostShares"));
 const AdminJudges = lazyRoute(() => import("./routes/admin/Judges"));
 const AdminJudgeTest = lazyRoute(() => import("./routes/admin/JudgeTest"));
 const AdminStreamers = lazyRoute(() => import("./routes/admin/Streamers"));
 const AdminSetChamps = lazyRoute(() => import("./routes/admin/SetChamps"));
-const AdminContests = lazyRoute(() => import("./routes/admin/Contests"));
 const AdminSponsors = lazyRoute(() => import("./routes/admin/Sponsors"));
 const AdminRecruit = lazyRoute(() => import("./routes/admin/Recruit"));
 const AdminCalendarEntries = lazyRoute(() => import("./routes/admin/CalendarEntries"));
@@ -75,8 +74,8 @@ const ManagerDeckMatch = lazyRoute(() => import("./routes/manager/DeckMatch"));
 const ManagerSchedule = lazyRoute(() => import("./routes/manager/Schedule"));
 const ManagerScheduleMatch = lazyRoute(() => import("./routes/manager/ScheduleMatch"));
 const ManagerSurveys = lazyRoute(() => import("./routes/manager/Surveys"));
-const ManagerBilling = lazyRoute(() => import("./routes/manager/Billing"));
-const ManagerShipping = lazyRoute(() => import("./routes/manager/Shipping"));
+const ManagerCostShare = lazyRoute(() => import("./routes/manager/CostShare"));
+const ManagerData = lazyRoute(() => import("./routes/manager/Data"));
 const ManagerQuali = lazyRoute(() => import("./routes/manager/Quali"));
 const Stellvertretung = lazyRoute(() => import("./routes/Stellvertretung"));
 const StellvertretungStart = lazyRoute(() => import("./routes/Stellvertretung").then((m) => ({ default: m.StellvertretungStart })));
@@ -94,7 +93,6 @@ const JudgeOverview = lazyRoute(() => import("./routes/judge/Overview"));
 const JudgeMatches = lazyRoute(() => import("./routes/judge/Matches"));
 const JudgeSlots = lazyRoute(() => import("./routes/judge/Slots"));
 const JudgeWarnings = lazyRoute(() => import("./routes/judge/Warnings"));
-const JudgeKit = lazyRoute(() => import("./routes/judge/Kit"));
 const JudgeTest = lazyRoute(() => import("./routes/JudgeTest"));
 const Caster = lazyRoute(() => import("./routes/Caster"));
 const Overlay = lazyRoute(() => import("./routes/overlay/Overlay"));
@@ -102,9 +100,6 @@ const Overlay = lazyRoute(() => import("./routes/overlay/Overlay"));
 const SetChampsOverview = lazyRoute(() => import("./routes/setchamps/Overview"));
 const SetChampsResults = lazyRoute(() => import("./routes/setchamps/Results"));
 const SetChampsRanking = lazyRoute(() => import("./routes/setchamps/Ranking"));
-const Contests = lazyRoute(() => import("./routes/contests/Contests"));
-const Contest = lazyRoute(() => import("./routes/contests/Contest"));
-const ContestShipping = lazyRoute(() => import("./routes/contests/Shipping"));
 const Sponsors = lazyRoute(() => import("./routes/sponsors/Sponsors"));
 const Sponsor = lazyRoute(() => import("./routes/sponsors/Sponsor"));
 const Recruit = lazyRoute(() => import("./routes/Recruit"));
@@ -115,8 +110,6 @@ const StreamerMatches = lazyRoute(() => import("./routes/streamer/Matches"));
 const StreamerSlots = lazyRoute(() => import("./routes/streamer/Slots"));
 const StreamerOwnProfile = lazyRoute(() => import("./routes/streamer/Profile"));
 const StreamerOverlay = lazyRoute(() => import("./routes/streamer/Overlay"));
-const StreamerCompensation = lazyRoute(() => import("./routes/streamer/Compensation"));
-const StreamerKit = lazyRoute(() => import("./routes/streamer/Kit"));
 const StreamerBriefing = lazyRoute(() => import("./routes/streamer/Briefing"));
 
 const showKit = import.meta.env.DEV || import.meta.env.VITE_KIT === "1";
@@ -165,9 +158,6 @@ export default function App() {
               <Route path="/set-champs/ergebnisse" element={<SetChampsResults />} />
               <Route path="/set-champs/rangliste" element={<SetChampsRanking />} />
             </Route>
-            <Route path="/gewinnspiel" element={<Contests />} />
-            <Route path="/gewinnspiel/versand" element={<ContestShipping />} />
-            <Route path="/gewinnspiel/:slug" element={<Contest />} />
             <Route path="/sponsoren" element={<Sponsors />} />
             <Route path="/sponsoren/:slug" element={<Sponsor />} />
             <Route path="/r" element={<Recruit />} />
@@ -195,8 +185,8 @@ export default function App() {
               <Route path="termine" element={<ManagerSchedule />} />
               <Route path="termine/:id" element={<ManagerScheduleMatch />} />
               <Route path="umfragen" element={<ManagerSurveys />} />
-              <Route path="beitrag" element={<ManagerBilling />} />
-              <Route path="versand" element={<ManagerShipping />} />
+              <Route path="kostenbeteiligung" element={<ManagerCostShare />} />
+              <Route path="daten" element={<ManagerData />} />
               <Route path="quali" element={<ManagerQuali />} />
             </Route>
             <Route path="/judge" element={<JudgeLayout />}>
@@ -204,7 +194,6 @@ export default function App() {
               <Route path="matches" element={<JudgeMatches />} />
               <Route path="verfuegbarkeit" element={<JudgeSlots />} />
               <Route path="verwarnungen" element={<JudgeWarnings />} />
-              <Route path="versand" element={<JudgeKit />} />
             </Route>
             <Route path="/judge-test" element={<JudgeTest />} />
             <Route path="/streamer" element={<StreamerLayout />}>
@@ -213,8 +202,6 @@ export default function App() {
               <Route path="verfuegbarkeit" element={<StreamerSlots />} />
               <Route path="profil" element={<StreamerOwnProfile />} />
               <Route path="overlay" element={<StreamerOverlay />} />
-              <Route path="verguetung" element={<StreamerCompensation />} />
-              <Route path="versand" element={<StreamerKit />} />
               <Route path="briefing/:matchId" element={<StreamerBriefing />} />
             </Route>
             <Route path="/caster" element={<Caster />} />
@@ -241,12 +228,11 @@ export default function App() {
               <Route path="integrationen" element={<AdminIntegrations />} />
               <Route path="postfach" element={<AdminInbox />} />
               <Route path="umfragen" element={<AdminSurveys />} />
-              <Route path="beitraege" element={<AdminBilling />} />
+              <Route path="kostenbeteiligung" element={<AdminCostShares />} />
               <Route path="judges" element={<AdminJudges />} />
               <Route path="judge-test" element={<AdminJudgeTest />} />
               <Route path="streamer" element={<AdminStreamers />} />
               <Route path="set-champs" element={<AdminSetChamps />} />
-              <Route path="gewinnspiele" element={<AdminContests />} />
               <Route path="sponsoren" element={<AdminSponsors />} />
               <Route path="rekrutierung" element={<AdminRecruit />} />
               <Route path="kalender" element={<AdminCalendarEntries />} />

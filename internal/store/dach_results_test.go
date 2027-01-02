@@ -70,9 +70,9 @@ func bo3(no int, a, b int64, games, outcome string) DachTable {
 	return t
 }
 
-// A 2–1 in tables (one timed draw at 1–0), 6–3 in games.
+// A 2–1 in tables (one timed draw at 1–1), 6–3 in games.
 func crowsBeatBears() []DachTable {
-	return []DachTable{bo3(1, 11, 21, "aa", "a"), bo3(2, 12, 22, "abb", "b"), bo3(3, 13, 23, "a", "draw"), bo3(4, 14, 24, "aba", "a")}
+	return []DachTable{bo3(1, 11, 21, "aa", "a"), bo3(2, 12, 22, "abb", "b"), bo3(3, 13, 23, "ab", "draw"), bo3(4, 14, 24, "aa", "a")}
 }
 
 // Level: 2–2 in tables, 5–5 in games.
@@ -158,8 +158,12 @@ func TestPublishDachResultScoresAtomicallyAndOnce(t *testing.T) {
 		t.Errorf("repeat audited: %d", audits)
 	}
 
-	changed := crowsBeatBears()
-	changed[2] = bo3(3, 13, 23, "a", "a")
+	aheadDrawn := crowsBeatBears()
+	aheadDrawn[2] = bo3(3, 13, 23, "a", "draw")
+	behindWon := crowsBeatBears()
+	behindWon[2] = bo3(3, 13, 23, "a", "b")
+	levelWon := crowsBeatBears()
+	levelWon[2] = bo3(3, 13, 23, "ab", "a")
 	for name, tc := range map[string]struct {
 		p    DachPublication
 		want error
@@ -169,7 +173,9 @@ func TestPublishDachResultScoresAtomicallyAndOnce(t *testing.T) {
 		"unconfirmed":                  {DachPublication{MatchID: 1, Source: DachFromRoom, SourceRevision: 11, Tables: crowsBeatBears(), ConfirmedA: i64(100)}, ErrDachUnconfirmed},
 		"legacy match":                 {fromRoom(t, s, 9, 1, crowsBeatBears()), ErrNotDACHMatch},
 		"unknown match":                {fromRoom(t, s, 99, 1, crowsBeatBears()), ErrUnknownMatch},
-		"draw at 1–0 called a win":     {fromRoom(t, s, 2, 1, changed), ErrInvalidDachResult},
+		"a lead on time called a draw": {fromRoom(t, s, 2, 1, aheadDrawn), ErrInvalidDachResult},
+		"level on time called a win":   {fromRoom(t, s, 2, 1, levelWon), ErrInvalidDachResult},
+		"won from behind":              {fromRoom(t, s, 2, 1, behindWon), ErrInvalidDachResult},
 		"game after the win":           {fromRoom(t, s, 2, 1, append(crowsBeatBears()[:3:3], bo3(4, 14, 24, "aab", "a"))), ErrInvalidDachResult},
 		"player twice on one side":     {fromRoom(t, s, 2, 1, append(crowsBeatBears()[:3:3], bo3(4, 11, 24, "aa", "a"))), ErrInvalidDachResult},
 		"three tables":                 {fromRoom(t, s, 2, 1, crowsBeatBears()[:3]), ErrInvalidDachResult},
@@ -188,19 +194,32 @@ func TestPublishDachResultScoresAtomicallyAndOnce(t *testing.T) {
 	}
 }
 
+func TestDachTableAheadOnTimeIsWon(t *testing.T) {
+	s := dachResultStore(t)
+	tables := []DachTable{bo3(1, 11, 21, "aa", "a"), bo3(2, 12, 22, "bb", "b"), bo3(3, 13, 23, "b", "b"), bo3(4, 14, 24, "ab", "draw")}
+	got, err := s.PublishDachResult(context.Background(), fromRoom(t, s, 1, 1, tables))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o := got.DachOutcome; o.TablesA != 1 || o.TablesB != 2 || o.TablesDrawn != 1 || o.GamesA != 3 || o.GamesB != 4 ||
+		o.Winner != "b" || o.DecidedBy != DachByTables {
+		t.Fatalf("published %+v", got)
+	}
+}
+
 func TestDachResultCorrectionsAndReopening(t *testing.T) {
 	s := dachResultStore(t)
 	ctx := context.Background()
 	if _, err := s.PublishDachResult(ctx, fromRoom(t, s, 1, 10, crowsBeatBears())); err != nil {
 		t.Fatal(err)
 	}
-	// Table 3 was in fact won by the bears before time: 2–2 in tables, 6–5 in games.
+	// Table 3 was in fact won by the bears before time: 2–2 in tables, 6–4 in games.
 	fixed := crowsBeatBears()
 	fixed[2] = bo3(3, 13, 23, "abb", "b")
 	correction := DachPublication{MatchID: 1, Source: DachFromAdmin, SourceRevision: 1, Tables: fixed, Reason: "Tisch 3 falsch gemeldet", By: i64(102)}
 	got, err := s.PublishDachResult(ctx, correction)
 	if err != nil || !got.Changed || got.Revision != 2 || got.TablesA != 2 || got.TablesB != 2 || got.Winner != "a" ||
-		got.DecidedBy != DachByGames || got.GamesA != 6 || got.GamesB != 5 {
+		got.DecidedBy != DachByGames || got.GamesA != 6 || got.GamesB != 4 {
 		t.Fatalf("correction: %+v %v", got, err)
 	}
 	if got, err := s.PublishDachResult(ctx, correction); err != nil || got.Changed || got.Revision != 2 {
@@ -333,7 +352,7 @@ func TestDachResultsFeedEloAndStandings(t *testing.T) {
 	ctx := context.Background()
 	// Ole (15) plays table 4 for the crows without a roster spot.
 	m1 := crowsBeatBears()
-	m1[3] = bo3(4, 15, 24, "aba", "a")
+	m1[3] = bo3(4, 15, 24, "aa", "a")
 	m2 := []DachTable{bo3(1, 31, 41, "aa", "a"), bo3(2, 32, 42, "aa", "a"), bo3(3, 33, 43, "", "draw"), bo3(4, 34, 44, "bb", "b")}
 	// Table 2 conceded after a game each: the bears score it 2–1.
 	m6 := []DachTable{bo3(1, 21, 41, "aa", "a"), {No: 2, PlayerA: i64(22), PlayerB: i64(42), Games: []DachGame{{1, "a", "a"}, {2, "b", "b"}}, Outcome: "a", Forfeit: "b"},

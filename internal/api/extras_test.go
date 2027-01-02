@@ -1,17 +1,13 @@
 package api
 
 import (
-	"bytes"
 	"context"
-	"database/sql"
 	"net/http"
-	"net/http/httptest"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
-	"inkwell/internal/secretbox"
 	"inkwell/internal/store"
 )
 
@@ -184,207 +180,6 @@ func TestSetChampsEventCRUD(t *testing.T) {
 	wantStatus(t, post(t, a, "/api/admin/set-champs/events/"+id+"/delete", `{}`, admin...), http.StatusNotFound, "not_found")
 }
 
-type publicContestResp struct {
-	Contest struct {
-		Slug     string  `json:"slug"`
-		Title    string  `json:"title"`
-		Phase    string  `json:"phase"`
-		Question *string `json:"question"`
-	} `json:"contest"`
-	Entries []any `json:"entries"`
-}
-
-type adminEntriesResp struct {
-	Contest struct {
-		ID    int64  `json:"id"`
-		Phase string `json:"phase"`
-	} `json:"contest"`
-	ShippingEnabled bool `json:"shippingEnabled"`
-	Entries         []struct {
-		ID         int64   `json:"id"`
-		Name       string  `json:"name"`
-		Email      string  `json:"email"`
-		Valid      bool    `json:"valid"`
-		Winner     bool    `json:"winner"`
-		NotifiedAt *string `json:"notifiedAt"`
-		HasAddress bool    `json:"hasAddress"`
-		ShippedAt  *string `json:"shippedAt"`
-	} `json:"entries"`
-}
-
-func createContest(t *testing.T, a *API, admin []string) int64 {
-	t.Helper()
-	rec := post(t, a, "/api/admin/contests", `{"slug":"winter","title":"Winterverlosung","description":"Gewinne ein **Playmat**.",
-		"prize":"Playmat","question":"Wie viele Inks gibt es?","correctAnswer":"sechs","winners":1,
-		"startsAt":"2026-11-01T00:00:00Z","endsAt":"2026-11-20T00:00:00Z","published":true}`, admin...)
-	wantStatus(t, rec, http.StatusOK, "")
-	return decode[struct {
-		ID int64 `json:"id"`
-	}](t, rec.Body.Bytes()).ID
-}
-
-func TestContestSlugOfAnotherPage(t *testing.T) {
-	a, _, admin := extrasAPI(t)
-	rec := post(t, a, "/api/admin/contests", `{"slug":"versand","title":"Versand","description":"","winners":1,
-		"startsAt":"2026-11-01T00:00:00Z","endsAt":"2026-11-20T00:00:00Z","published":true}`, admin...)
-	wantStatus(t, rec, http.StatusBadRequest, "bad_request")
-	if !strings.Contains(rec.Body.String(), `"field":"slug"`) {
-		t.Errorf("body = %s, want the error on the slug", rec.Body)
-	}
-}
-
-func enter(t *testing.T, a *API, body, ip string) *httptest.ResponseRecorder {
-	t.Helper()
-	return post(t, a, "/api/public/contest/winter/enter", body, "X-Forwarded-For", ip)
-}
-
-func TestContestEntryAndDraw(t *testing.T) {
-	a, s, admin := extrasAPI(t)
-	id := createContest(t, a, admin)
-	path := "/api/admin/contests/" + strconv.FormatInt(id, 10)
-
-	list := getJSON[[]struct {
-		Slug  string `json:"slug"`
-		Phase string `json:"phase"`
-	}](t, a, "/api/public/contests")
-	if len(list) != 1 || list[0].Slug != "winter" || list[0].Phase != "open" {
-		t.Fatalf("contests = %+v", list)
-	}
-	c := getJSON[publicContestResp](t, a, "/api/public/contest/winter")
-	if c.Contest.Title != "Winterverlosung" || c.Contest.Question == nil || c.Entries == nil {
-		t.Fatalf("contest = %+v", c)
-	}
-	if strings.Contains(get(t, a, "/api/public/contest/winter").Body.String(), "sechs") {
-		t.Fatal("the public contest shows the correct answer")
-	}
-
-	rec := enter(t, a, `{"name":"Mia","email":"mia@example.org","answer":"Sechs","consent":false}`, "198.51.100.1")
-	wantStatus(t, rec, http.StatusBadRequest, "bad_request")
-	if !strings.Contains(rec.Body.String(), `"field":"consent"`) {
-		t.Fatal(rec.Body)
-	}
-	rec = enter(t, a, `{"name":"Mia","email":"mia@example.org","consent":true}`, "198.51.100.1")
-	wantStatus(t, rec, http.StatusBadRequest, "bad_request")
-	if !strings.Contains(rec.Body.String(), `"field":"answer"`) {
-		t.Fatal(rec.Body)
-	}
-	wantStatus(t, enter(t, a, `{"name":"Mia","email":"mia@example.org","answer":"Sechs","consent":true}`, "198.51.100.1"), http.StatusOK, "")
-	rec = enter(t, a, `{"name":"Mia 2","email":"MIA@example.org","answer":"sechs","consent":true}`, "198.51.100.2")
-	wantStatus(t, rec, http.StatusConflict, "conflict")
-	wantStatus(t, enter(t, a, `{"name":"Bot","email":"bot@example.org","answer":"sechs","consent":true,"website":"x"}`, "198.51.100.3"), http.StatusOK, "")
-	wantStatus(t, enter(t, a, `{"name":"Ole","email":"ole@example.org","answer":"sieben","consent":true}`, "198.51.100.4"), http.StatusOK, "")
-	for i := range contestPerAddr + 1 {
-		rec = enter(t, a, `{"name":"Ida","email":"ida`+strconv.Itoa(i)+`@example.org","answer":"sechs","consent":true}`, "198.51.100.9")
-	}
-	wantStatus(t, rec, http.StatusTooManyRequests, "too_many_requests")
-	wantStatus(t, get(t, a, path+"/entries"), http.StatusUnauthorized, "unauthorized")
-	entries := decode[adminEntriesResp](t, get(t, a, path+"/entries", admin...).Body.Bytes())
-	if len(entries.Entries) != contestPerAddr+2 {
-		t.Fatalf("entries = %+v (the bot and the duplicate aren't stored)", entries)
-	}
-	for _, e := range entries.Entries {
-		if e.Name == "Ole" && e.Valid || e.Name == "Mia" && !e.Valid {
-			t.Fatalf("entry %+v", e)
-		}
-	}
-
-	wantStatus(t, post(t, a, path+"/draw", `{}`, admin...), http.StatusConflict, "conflict")
-	a.now = func() time.Time { return extrasNow.AddDate(0, 0, 13) }
-	wantStatus(t, enter(t, a, `{"name":"Spät","email":"spaet@example.org","answer":"sechs","consent":true}`, "198.51.100.5"), http.StatusConflict, "conflict")
-	rec = post(t, a, path+"/draw", `{}`, admin...)
-	wantStatus(t, rec, http.StatusOK, "")
-	entries = decode[adminEntriesResp](t, rec.Body.Bytes())
-	var winner int64
-	for _, e := range entries.Entries {
-		if e.Winner {
-			if winner != 0 || e.Name == "Ole" {
-				t.Fatalf("winners: %+v", entries.Entries)
-			}
-			winner = e.ID
-		}
-	}
-	draw := hasAudit(t, s, "contest.draw")
-	if winner == 0 || draw == nil || draw.Detail == nil || !strings.Contains(*draw.Detail, strconv.FormatInt(winner, 10)) || strings.Contains(*draw.Detail, "@") {
-		t.Fatalf("winner %d, audit %+v", winner, draw)
-	}
-	if c := getJSON[publicContestResp](t, a, "/api/public/contest/winter"); c.Contest.Phase != "drawn" {
-		t.Fatalf("after the draw: %+v", c)
-	}
-}
-
-func TestContestShipping(t *testing.T) {
-	a, s, admin := extrasAPI(t)
-	mails := &fakeMail{sent: make(chan sentMail, 4)}
-	a.WithMail(mails)
-	id := createContest(t, a, admin)
-	path := "/api/admin/contests/" + strconv.FormatInt(id, 10)
-	wantStatus(t, enter(t, a, `{"name":"Mia","email":"mia@example.org","answer":"sechs","consent":true}`, "198.51.100.1"), http.StatusOK, "")
-	a.now = func() time.Time { return extrasNow.AddDate(0, 0, 13) }
-	wantStatus(t, post(t, a, path+"/draw", `{}`, admin...), http.StatusOK, "")
-
-	wantStatus(t, post(t, a, path+"/notify", `{}`, admin...), http.StatusConflict, "conflict")
-	box, err := secretbox.FromKey(strings.Repeat("42", 32))
-	if err != nil {
-		t.Fatal(err)
-	}
-	a.WithSecrets(box)
-	rec := post(t, a, path+"/notify", `{}`, admin...)
-	wantStatus(t, rec, http.StatusOK, "")
-	notified := decode[struct {
-		Links []struct {
-			EntryID int64  `json:"entryId"`
-			URL     string `json:"url"`
-			Mailed  bool   `json:"mailed"`
-		} `json:"links"`
-	}](t, rec.Body.Bytes())
-	if len(notified.Links) != 1 || !notified.Links[0].Mailed || !strings.HasPrefix(notified.Links[0].URL, "https://liga.example/gewinnspiel/versand#") {
-		t.Fatalf("notify = %s", rec.Body)
-	}
-	m := <-mails.sent
-	if m.to != "mia@example.org" || !strings.Contains(m.body, notified.Links[0].URL) {
-		t.Fatalf("mail = %+v", m)
-	}
-	token := strings.TrimPrefix(notified.Links[0].URL, "https://liga.example/gewinnspiel/versand#")
-
-	wantStatus(t, post(t, a, "/api/contest-shipping", `{"token":"nope"}`), http.StatusNotFound, "not_found")
-	rec = post(t, a, "/api/contest-shipping", `{"token":"`+token+`"}`)
-	wantStatus(t, rec, http.StatusOK, "")
-	if !strings.Contains(rec.Body.String(), `"contest":"Winterverlosung"`) || !strings.Contains(rec.Body.String(), `"hasAddress":false`) {
-		t.Fatal(rec.Body)
-	}
-	rec = post(t, a, "/api/contest-shipping/save", `{"token":"`+token+`","address":`+demoAddress+`}`)
-	wantStatus(t, rec, http.StatusOK, "")
-	var sealed []byte
-	err = s.Write(context.Background(), func(tx *sql.Tx) error {
-		return tx.QueryRow("SELECT address FROM contest_entries").Scan(&sealed)
-	})
-	if err != nil || len(sealed) == 0 || bytes.Contains(sealed, []byte("Sternweg")) {
-		t.Fatalf("stored address = %q, %v", sealed, err)
-	}
-
-	entries := decode[adminEntriesResp](t, get(t, a, path+"/entries", admin...).Body.Bytes())
-	e := entries.Entries[0]
-	if !entries.ShippingEnabled || !e.HasAddress || e.NotifiedAt == nil {
-		t.Fatalf("entry = %+v", entries)
-	}
-	entryPath := path + "/entries/" + strconv.FormatInt(e.ID, 10)
-	rec = post(t, a, entryPath+"/address/reveal", `{}`, admin...)
-	wantStatus(t, rec, http.StatusOK, "")
-	if !strings.Contains(rec.Body.String(), `"street":"Sternweg 7"`) {
-		t.Fatal(rec.Body)
-	}
-	viewed := hasAudit(t, s, "contest.address_viewed")
-	if viewed == nil || viewed.Detail == nil || strings.Contains(*viewed.Detail, "Sternweg") {
-		t.Fatalf("audit = %+v", viewed)
-	}
-	wantStatus(t, post(t, a, entryPath+"/shipped", `{}`, admin...), http.StatusOK, "")
-	if hasAudit(t, s, "contest.shipped") == nil {
-		t.Fatal("shipping not audited")
-	}
-	wantStatus(t, post(t, a, entryPath+"/address/reveal", `{}`, admin...), http.StatusNotFound, "not_found")
-	wantStatus(t, post(t, a, "/api/contest-shipping", `{"token":"`+token+`"}`), http.StatusNotFound, "not_found")
-}
-
 type sponsorsResp struct {
 	Sponsors []struct {
 		Slug    string  `json:"slug"`
@@ -555,11 +350,6 @@ func TestExtrasDemoSeed(t *testing.T) {
 	a.now = func() time.Time { return extrasNow }
 	if events := getJSON[setChampsEventsResp](t, a, "/api/set-champs/events"); len(events.Events) < 3 {
 		t.Fatalf("demo set champs = %+v", events)
-	}
-	if list := getJSON[[]struct {
-		Slug string `json:"slug"`
-	}](t, a, "/api/public/contests"); len(list) < 2 {
-		t.Fatalf("demo contests = %+v", list)
 	}
 	if sponsors := getJSON[sponsorsResp](t, a, "/api/public/sponsors"); len(sponsors.Sponsors) < 2 {
 		t.Fatalf("demo sponsors = %+v", sponsors)

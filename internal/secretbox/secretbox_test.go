@@ -15,25 +15,25 @@ func TestRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sealed := b.Seal([]byte("Hauptstraße 1"), []byte("judge-kit:3"))
-	if bytes.Contains(sealed, []byte("Hauptstraße")) {
+	sealed := b.Seal([]byte("oauth-token"), []byte("streamer:3"))
+	if bytes.Contains(sealed, []byte("oauth")) {
 		t.Fatal("sealed holds the plaintext")
 	}
-	if again := b.Seal([]byte("Hauptstraße 1"), []byte("judge-kit:3")); bytes.Equal(again, sealed) {
+	if again := b.Seal([]byte("oauth-token"), []byte("streamer:3")); bytes.Equal(again, sealed) {
 		t.Fatal("two seals share a nonce")
 	}
-	plain, err := b.Open(sealed, []byte("judge-kit:3"))
-	if err != nil || string(plain) != "Hauptstraße 1" {
+	plain, err := b.Open(sealed, []byte("streamer:3"))
+	if err != nil || string(plain) != "oauth-token" {
 		t.Fatalf("open = %q, %v", plain, err)
 	}
-	if _, err := b.Open(sealed, []byte("judge-kit:4")); !errors.Is(err, ErrOpen) {
+	if _, err := b.Open(sealed, []byte("streamer:4")); !errors.Is(err, ErrOpen) {
 		t.Fatalf("open with another context: %v", err)
 	}
 	other, _ := FromKey(strings.Repeat("ab", 32))
-	if _, err := other.Open(sealed, []byte("judge-kit:3")); !errors.Is(err, ErrOpen) {
+	if _, err := other.Open(sealed, []byte("streamer:3")); !errors.Is(err, ErrOpen) {
 		t.Fatalf("open with another key: %v", err)
 	}
-	if _, err := b.Open(sealed[:10], []byte("judge-kit:3")); !errors.Is(err, ErrOpen) {
+	if _, err := b.Open(sealed[:10], []byte("streamer:3")); !errors.Is(err, ErrOpen) {
 		t.Fatalf("open truncated: %v", err)
 	}
 }

@@ -15,7 +15,7 @@ import (
 
 // Result entry (/admin/ergebnisse): a match's tables and games, saved as a
 // whole, and whether the match is live, finished and published. Every change
-// marks the match as edited (migration 007), so an import run keeps it.
+// marks the match as edited, so an import run keeps it.
 
 type ResultGame struct {
 	No       int

@@ -3,11 +3,8 @@ package store
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"strconv"
-	"strings"
 
 	"inkwell/internal/decks"
 	"inkwell/internal/league"
@@ -30,7 +27,6 @@ type SeasonSettings struct {
 	StartElo            int
 	KFactor             int
 	EloIncludesPlayoffs bool
-	EloPrizes           []int
 	// How many matches managers may put on one day; 0 is no limit. KeepMatchesPerDay
 	// in an update leaves it as it is (in a new season it is no limit).
 	MatchesPerDay int
@@ -60,7 +56,7 @@ var (
 
 const seasonAdminQuery = `
 	SELECT s.id, s.name, coalesce(s.starts_on, ''), s.is_current, s.playoff_divisions, s.direct_moves,
-	       s.start_elo, s.k_factor, s.elo_includes_playoffs, s.elo_prizes, s.source_id IS NOT NULL,
+	       s.start_elo, s.k_factor, s.elo_includes_playoffs, s.source_id IS NOT NULL,
 	       s.legal_sets, s.banned_cards, s.max_matches_per_day, s.competition_format,
 	       (SELECT count(*) FROM season_teams WHERE season_id = s.id),
 	       (SELECT count(*) FROM matchdays WHERE season_id = s.id),
@@ -70,10 +66,10 @@ const seasonAdminQuery = `
 
 func scanSeasonAdmin(row interface{ Scan(...any) error }) (SeasonAdmin, error) {
 	var se SeasonAdmin
-	var prizes, sets, banned sql.NullString
+	var sets, banned sql.NullString
 	var competition string
 	err := row.Scan(&se.ID, &se.Name, &se.StartsOn, &se.Current, &se.PlayoffDivisions, &se.DirectMoves,
-		&se.StartElo, &se.KFactor, &se.EloIncludesPlayoffs, &prizes, &se.Imported, &sets, &banned, &se.MatchesPerDay, &competition,
+		&se.StartElo, &se.KFactor, &se.EloIncludesPlayoffs, &se.Imported, &sets, &banned, &se.MatchesPerDay, &competition,
 		&se.Teams, &se.Matchdays, &se.Matches, &se.News)
 	if err != nil {
 		return se, err
@@ -83,11 +79,6 @@ func scanSeasonAdmin(row interface{ Scan(...any) error }) (SeasonAdmin, error) {
 	}
 	if se.Format, err = parseFormat(se.ID, sets, banned); err != nil {
 		return se, err
-	}
-	if prizes.Valid {
-		if err := json.Unmarshal([]byte(prizes.String), &se.EloPrizes); err != nil {
-			return se, fmt.Errorf("seasons.elo_prizes of season %d: %w", se.ID, err)
-		}
 	}
 	return se, nil
 }
@@ -118,15 +109,6 @@ func (s *Store) SeasonAdmin(ctx context.Context, id int64) (SeasonAdmin, error) 
 	return se, err
 }
 
-// prizesValue is elo_prizes as stored: NULL for no prizes.
-func prizesValue(p []int) (any, error) {
-	if len(p) == 0 {
-		return nil, nil
-	}
-	b, err := json.Marshal(p)
-	return string(b), err
-}
-
 func nameTaken(ctx context.Context, tx *sql.Tx, name string, except int64) error {
 	var n int
 	err := tx.QueryRowContext(ctx, "SELECT count(*) FROM seasons WHERE lower(trim(name)) = lower(trim(?)) AND id <> ?", name, except).Scan(&n)
@@ -138,17 +120,9 @@ func nameTaken(ctx context.Context, tx *sql.Tx, name string, except int64) error
 
 // auditSettings is the detail an audit entry keeps of a season's settings.
 func auditSettings(se SeasonSettings) map[string]any {
-	prizes := "–"
-	if len(se.EloPrizes) > 0 {
-		parts := make([]string, len(se.EloPrizes))
-		for i, p := range se.EloPrizes {
-			parts[i] = strconv.Itoa(p)
-		}
-		prizes = strings.Join(parts, "/")
-	}
 	return map[string]any{
 		"startsOn": se.StartsOn, "playoffDivisions": se.PlayoffDivisions, "directMoves": se.DirectMoves,
-		"startElo": se.StartElo, "kFactor": se.KFactor, "eloIncludesPlayoffs": se.EloIncludesPlayoffs, "eloPrizes": prizes,
+		"startElo": se.StartElo, "kFactor": se.KFactor, "eloIncludesPlayoffs": se.EloIncludesPlayoffs,
 		"matchesPerDay": se.MatchesPerDay,
 	}
 }
@@ -159,12 +133,8 @@ func (s *Store) CreateSeason(ctx context.Context, se SeasonSettings, current boo
 	if se.MatchesPerDay == KeepMatchesPerDay {
 		se.MatchesPerDay = 0
 	}
-	prizes, err := prizesValue(se.EloPrizes)
-	if err != nil {
-		return 0, err
-	}
 	var id int64
-	err = s.Write(ctx, func(tx *sql.Tx) error {
+	err := s.Write(ctx, func(tx *sql.Tx) error {
 		if err := nameTaken(ctx, tx, se.Name, 0); err != nil {
 			return err
 		}
@@ -175,9 +145,9 @@ func (s *Store) CreateSeason(ctx context.Context, se SeasonSettings, current boo
 		}
 		res, err := tx.ExecContext(ctx, `
 			INSERT INTO seasons (name, starts_on, is_current, playoff_divisions, direct_moves,
-			                     start_elo, k_factor, elo_includes_playoffs, elo_prizes, max_matches_per_day, competition_format)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			se.Name, se.StartsOn, current, se.PlayoffDivisions, se.DirectMoves, se.StartElo, se.KFactor, se.EloIncludesPlayoffs, prizes, se.MatchesPerDay,
+			                     start_elo, k_factor, elo_includes_playoffs, max_matches_per_day, competition_format)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			se.Name, se.StartsOn, current, se.PlayoffDivisions, se.DirectMoves, se.StartElo, se.KFactor, se.EloIncludesPlayoffs, se.MatchesPerDay,
 			competitionColumn(se.CompetitionFormat))
 		if err != nil {
 			return err
@@ -196,10 +166,6 @@ func (s *Store) CreateSeason(ctx context.Context, se SeasonSettings, current boo
 // UpdateSeason replaces a season's settings. The audit entry keeps only the
 // settings that changed, before and after.
 func (s *Store) UpdateSeason(ctx context.Context, id int64, se SeasonSettings, by *int64) error {
-	prizes, err := prizesValue(se.EloPrizes)
-	if err != nil {
-		return err
-	}
 	return s.Write(ctx, func(tx *sql.Tx) error {
 		old, err := scanSeasonAdmin(tx.QueryRowContext(ctx, seasonAdminQuery+" WHERE s.id = ?", id))
 		if errors.Is(err, sql.ErrNoRows) {
@@ -227,10 +193,10 @@ func (s *Store) UpdateSeason(ctx context.Context, id int64, se SeasonSettings, b
 		}
 		_, err = tx.ExecContext(ctx, `
 			UPDATE seasons SET name = ?, starts_on = ?, playoff_divisions = ?, direct_moves = ?,
-			       start_elo = ?, k_factor = ?, elo_includes_playoffs = ?, elo_prizes = ?, max_matches_per_day = ?,
+			       start_elo = ?, k_factor = ?, elo_includes_playoffs = ?, max_matches_per_day = ?,
 			       edited_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
 			WHERE id = ?`,
-			se.Name, se.StartsOn, se.PlayoffDivisions, se.DirectMoves, se.StartElo, se.KFactor, se.EloIncludesPlayoffs, prizes, se.MatchesPerDay, id)
+			se.Name, se.StartsOn, se.PlayoffDivisions, se.DirectMoves, se.StartElo, se.KFactor, se.EloIncludesPlayoffs, se.MatchesPerDay, id)
 		if err != nil {
 			return err
 		}

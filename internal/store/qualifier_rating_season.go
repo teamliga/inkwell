@@ -25,7 +25,7 @@ type TournamentRating struct {
 	Format         string
 	Locked         bool
 	// The latest admin assignment, from the audit log; nil if the link is
-	// still the one set on creation or by migration 032.
+	// still the one set on creation.
 	Assignment *RatingAssignment
 }
 
@@ -73,8 +73,8 @@ func tournamentRating(ctx context.Context, q querier, id int64) (string, Tournam
 	return name, r, err
 }
 
-// SetTournamentRatingSeason sets tournaments.rating_season_id (migration
-// 032), nil for none, until a round is started (ErrRatingSeasonLocked).
+// SetTournamentRatingSeason sets tournaments.rating_season_id, nil for none,
+// until a round is started (ErrRatingSeasonLocked).
 // Bo3s are captured in dach2027 only, so a rated tournament is pinned to it.
 func (s *Store) SetTournamentRatingSeason(ctx context.Context, tournamentID int64, ratingSeason *int64, reason string, by *int64) error {
 	reason = strings.TrimSpace(reason)

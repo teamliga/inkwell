@@ -6,12 +6,11 @@ import (
 	"strconv"
 	"time"
 
-	"inkwell/internal/secretbox"
 	"inkwell/internal/store"
 )
 
 // The judge dashboard (/judge, Phase 5): availability, claiming matches, the
-// warnings a judge issued and the shipping address for the judge kit.
+// warnings a judge issued.
 
 func (a *API) routeJudge() {
 	judge := func(h handlerFunc) http.Handler { return a.authed("judge", h) }
@@ -23,15 +22,6 @@ func (a *API) routeJudge() {
 	a.mux.Handle("POST /api/judge/slots", judge(a.mutation(a.judgeCreateSlot)))
 	a.mux.Handle("POST /api/judge/slots/{id}/delete", judge(a.mutation(a.judgeDeleteSlot)))
 	a.mux.Handle("GET /api/judge/warnings", judge(a.judgeWarnings))
-	a.mux.Handle("GET /api/judge/kit", judge(a.kit))
-	a.mux.Handle("POST /api/judge/kit", judge(a.mutation(a.saveKit)))
-	a.mux.Handle("POST /api/judge/kit/delete", judge(a.mutation(a.deleteKit)))
-}
-
-// WithSecrets turns on what needs INKWELL_SECRET_KEY: the judges' and streamers' shipping addresses.
-func (a *API) WithSecrets(b *secretbox.Box) *API {
-	a.secrets = b
-	return a
 }
 
 // stampOf is t as the database stores times, to compare with stored ones.
@@ -59,8 +49,6 @@ func judgeError(err error) error {
 		return BadRequest("Ein Zeitfenster ist höchstens " + strconv.Itoa(int(store.MaxJudgeSlotLength.Hours())) + " Stunden lang.").On("endsAt")
 	case errors.Is(err, store.ErrTooManySlots):
 		return BadRequest("Du hast schon " + strconv.Itoa(store.MaxJudgeSlots) + " Zeitfenster. Lösch erst ein paar.").On("startsAt")
-	case errors.Is(err, store.ErrNoKit):
-		return errNoKit
 	}
 	return err
 }
@@ -94,13 +82,11 @@ type judgeRefJSON struct {
 }
 
 // judgeMatchesJSON: mine and open as the overview and the claim list use
-// them; all is the current season's whole calendar, and judged how many of
-// its matches the caller judged to the end (a booster each).
+// them; all is the current season's whole calendar.
 type judgeMatchesJSON struct {
-	Mine   []judgeMatchJSON `json:"mine"`
-	Open   []judgeMatchJSON `json:"open"`
-	All    []judgeMatchJSON `json:"all"`
-	Judged int              `json:"judged"`
+	Mine []judgeMatchJSON `json:"mine"`
+	Open []judgeMatchJSON `json:"open"`
+	All  []judgeMatchJSON `json:"all"`
 }
 
 func (a *API) toJudgeMatches(list []store.JudgeMatch, judgeID int64) []judgeMatchJSON {
@@ -132,11 +118,11 @@ func (a *API) judgeMatches(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	all, judged, err := a.store.JudgeBoard(r.Context(), id)
+	all, err := a.store.JudgeBoard(r.Context(), id)
 	if err != nil {
 		return err
 	}
-	writeJSON(w, judgeMatchesJSON{a.toJudgeMatches(mine, id), a.toJudgeMatches(open, id), a.toJudgeMatches(all, id), judged})
+	writeJSON(w, judgeMatchesJSON{a.toJudgeMatches(mine, id), a.toJudgeMatches(open, id), a.toJudgeMatches(all, id)})
 	return nil
 }
 

@@ -10,12 +10,12 @@ import (
 )
 
 // Prune deletes page view counts, contact messages, match chats, job runs,
-// contest entries, recruit applications and activity log entries past their retention
+// recruit applications and activity log entries past their retention
 // (store.PageViewDays, store.ContactHandledDays, store.ContactKeepYears,
-// store.ChatRetentionDays, store.JobRunDays, store.ContestEntryDays,
-// store.ContestWinnerDays, store.RecruitHandledDays, store.RecruitOpenDays,
-// store.RegistrationKeepDays, store.AuditLoginDays, store.AuditKeepYears), and
-// the records of notifications that can't become due again.
+// store.ChatRetentionDays, store.JobRunDays, store.RecruitHandledDays,
+// store.RecruitOpenDays, store.RegistrationKeepDays, store.AuditLoginDays,
+// store.AuditKeepYears), and the records of notifications that can't become
+// due again.
 func Prune(ctx context.Context, st *store.Store, now time.Time) error {
 	views, errViews := st.PrunePageViews(ctx, now)
 	messages, errMessages := st.PruneContactMessages(ctx, now)
@@ -27,10 +27,9 @@ func Prune(ctx context.Context, st *store.Store, now time.Time) error {
 		log.Printf("jobs: deleted %d chat messages of matches past their retention", chat)
 	}
 	_, errRuns := st.PruneJobRuns(ctx, now)
-	entries, errEntries := st.PurgeContestData(ctx, now)
 	applications, errApplications := st.PruneRecruitApplications(ctx, now)
-	if entries > 0 || applications > 0 {
-		log.Printf("jobs: deleted %d contest entries and %d recruit applications past their retention", entries, applications)
+	if applications > 0 {
+		log.Printf("jobs: deleted %d recruit applications past their retention", applications)
 	}
 	registrations, errRegistrations := st.PruneRegistrations(ctx, now)
 	if registrations > 0 {
@@ -44,5 +43,5 @@ func Prune(ctx context.Context, st *store.Store, now time.Time) error {
 	if notifications > 0 {
 		log.Printf("jobs: deleted %d records of sent notifications", notifications)
 	}
-	return errors.Join(errViews, errMessages, errChat, errRuns, errEntries, errApplications, errRegistrations, errAudit, errNotifications)
+	return errors.Join(errViews, errMessages, errChat, errRuns, errApplications, errRegistrations, errAudit, errNotifications)
 }

@@ -60,7 +60,7 @@ func duelResultsAPI(t *testing.T) (*API, *store.Store) {
 		{MatchID: 1, Tables: byGames},
 		{MatchID: 2, NoShow: "b"},
 		{MatchID: 3, Tables: []store.DachTable{dachBo3(1, 11, 31, "aa", "a"), dachBo3(2, 12, 32, "bb", "b"),
-			dachBo3(3, 13, 33, "a", "draw"), dachBo3(4, 14, 34, "b", "draw")}},
+			dachBo3(3, 13, 33, "ab", "draw"), dachBo3(4, 14, 34, "", "draw")}},
 		{MatchID: 4, Tables: []store.DachTable{dachBo3(1, 41, 21, "aa", "a"), dachBo3(2, 42, 22, "aa", "a"), dachBo3(3, 43, 23, "bb", "b"),
 			{No: 4, PlayerA: ptrTo(int64(44)), PlayerB: ptrTo(int64(24)), Outcome: "a", Forfeit: "b", Games: []store.DachGame{{No: 1, Winner: "b"}}}}},
 		{MatchID: 5, Tables: append(level(10, 40), dachBo3(5, 11, 41, "b", "b"))},
@@ -271,10 +271,10 @@ func TestDuelGamesInStatistics(t *testing.T) {
 		recent = append(recent, fmt.Sprintf("%d t%d %d:%d decider=%v timed=%v", r.MatchID, r.TableNo, r.GamesWon, r.GamesLost, r.IsDecider, r.TimedDraw))
 	}
 	if got, want := strings.Join(recent, ", "), "6 t4 0:2 decider=false timed=false, 5 t4 0:2 decider=false timed=false, "+
-		"3 t4 0:1 decider=false timed=true, 1 t4 1:2 decider=false timed=false"; got != want {
+		"3 t4 0:0 decider=false timed=true, 1 t4 1:2 decider=false timed=false"; got != want {
 		t.Errorf("p14's tables:\n%s\nwant\n%s", got, want)
 	}
-	if p.Stats.Appearances != 4 || p.Stats.GamesWon != 1 || p.Stats.GamesLost != 7 {
+	if p.Stats.Appearances != 4 || p.Stats.GamesWon != 1 || p.Stats.GamesLost != 6 {
 		t.Errorf("p14's record %+v", p.Stats)
 	}
 	if p24 := getJSON[playerDetailResponse](t, a, "/api/player/p24"); p24.Stats.Appearances != 2 || p24.Stats.GamesWon != 4 {

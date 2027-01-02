@@ -22,7 +22,7 @@ import (
 func (a *API) routeAdmin() {
 	admin := func(h handlerFunc) http.Handler { return a.authed("admin", h) }
 	a.routeAdminSurveys(admin)
-	a.routeAdminBilling(admin)
+	a.routeAdminCostShares(admin)
 	a.mux.Handle("GET /api/admin/accounts", admin(a.adminAccounts))
 	a.mux.Handle("POST /api/admin/accounts/invite", admin(a.mutation(a.adminInvite)))
 	a.mux.Handle("POST /api/admin/accounts/{id}/roles", admin(a.mutation(a.adminRoles)))
@@ -47,7 +47,6 @@ func (a *API) routeAdmin() {
 	a.routeAdminStreamers(admin)
 	a.routeAdminJobs(admin)
 	a.routeAdminSetChamps(admin)
-	a.routeAdminContests(admin)
 	a.routeAdminSponsors(admin)
 	a.routeAdminRecruit(admin)
 	a.routeAdminCalendarEntries(admin)
@@ -159,6 +158,19 @@ func (a *API) sendLink(ctx context.Context, acc *store.Account, subject, body st
 	defer cancel()
 	if err := a.mail.Send(ctx, acc.Email, subject, body); err != nil {
 		log.Printf("link mail for account %d: %v", acc.ID, err)
+		return false
+	}
+	return true
+}
+
+func (a *API) sendMail(ctx context.Context, to, subject, body string) bool {
+	if !a.mailOn(ctx) {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	if err := a.mail.Send(ctx, to, subject, body); err != nil {
+		log.Printf("mail: %v", err)
 		return false
 	}
 	return true

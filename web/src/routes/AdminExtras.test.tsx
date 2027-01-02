@@ -2,7 +2,6 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import App from "../App";
-import type { AdminContest, AdminEntries, AdminEntry } from "../api/contests";
 import type { AdminRecruit } from "../api/recruit";
 import type { AdminSetChamps, SetChampsEvent } from "../api/setChamps";
 import type { AdminSponsor } from "../api/sponsors";
@@ -150,110 +149,6 @@ test("import errors block the save", async () => {
   expect(screen.getByRole("button", { name: "Importieren" })).toBeDisabled();
 });
 
-const contest = (over: Partial<AdminContest> = {}): AdminContest => ({
-  id: 1,
-  slug: "winterlos",
-  title: "Winterlos",
-  description: "",
-  prize: "Spielmatte",
-  question: "Wie viele Tische?",
-  correctAnswer: "drei",
-  winners: 1,
-  startsAt: "2026-11-01T00:00:00Z",
-  endsAt: "2026-11-07T23:00:00Z",
-  published: true,
-  phase: "ended",
-  drawnAt: null,
-  entries: 2,
-  drawn: 0,
-  ...over,
-});
-
-const entry = (id: number, over: Partial<AdminEntry> = {}): AdminEntry => ({
-  id,
-  name: `Gast ${id}`,
-  email: `gast${id}@example.org`,
-  answer: "drei",
-  createdAt: "2026-11-03T09:00:00Z",
-  valid: true,
-  disqualified: false,
-  winner: false,
-  wonAt: null,
-  notifiedAt: null,
-  hasAddress: false,
-  addressAt: null,
-  shippedAt: null,
-  ...over,
-});
-
-function contestState() {
-  const state: AdminEntries = { contest: contest(), entries: [entry(1), entry(2, { answer: "vier", valid: false })], shippingEnabled: true, mail: false };
-  return {
-    state,
-    routes: {
-      "GET /api/admin/contests": () => ({ contests: [state.contest], shippingEnabled: true, mail: false }),
-      "GET /api/admin/contests/1/entries": () => state,
-      "POST /api/admin/contests/1/draw": () => {
-        state.contest = { ...state.contest, phase: "drawn", drawn: 1, drawnAt: "2026-11-08T10:00:00Z" };
-        state.entries[0] = { ...state.entries[0], winner: true, wonAt: "2026-11-08T10:00:00Z" };
-        return state;
-      },
-      "POST /api/admin/contests/1/notify": () => ({ links: [{ entryId: 1, name: "Gast 1", url: "https://liga.example/gewinnspiel/versand#gewinn1", mailed: false }] }),
-      "POST /api/admin/contests": () => ({ contests: [state.contest], shippingEnabled: true, mail: false }),
-    },
-  };
-}
-
-test("/admin/gewinnspiele?id= shows the entries, draws after confirming and marks the winner", async () => {
-  const { routes } = contestState();
-  const calls = fakeAPI(routes);
-  const user = userEvent.setup();
-  render("/admin/gewinnspiele?id=1");
-  expect(await screen.findByRole("heading", { name: "Teilnahmen: Winterlos" })).toBeInTheDocument();
-  expect(within(screen.getByText("Gast 2").closest("tr")!).getByText("Falsche Antwort")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Gewinner benachrichtigen" })).toBeDisabled();
-  await user.click(screen.getByRole("button", { name: "Gewinner ziehen" }));
-  const dialog = within(await screen.findByRole("dialog", { name: "Gewinner jetzt ziehen?" }));
-  await user.click(dialog.getByRole("button", { name: "Gewinner ziehen" }));
-  await vi.waitFor(() => expect(within(screen.getByText("Gast 1").closest("tr")!).getByText("Gewinner")).toBeInTheDocument());
-  expect(posts(calls).map((c) => c.url)).toEqual(["/api/admin/contests/1/draw"]);
-  expect(screen.getByRole("button", { name: "Gewinner ziehen" })).toBeDisabled();
-
-  await user.click(screen.getByRole("button", { name: "Gewinner benachrichtigen" }));
-  const confirm = within(await screen.findByRole("dialog", { name: "Gewinner benachrichtigen" }));
-  await user.click(confirm.getByRole("button", { name: "Gewinner benachrichtigen" }));
-  const links = within(await screen.findByRole("dialog", { name: "Links für die Gewinner" }));
-  expect(links.getByLabelText("Gast 1")).toHaveValue("https://liga.example/gewinnspiel/versand#gewinn1");
-  expect(links.getByText("Nicht verschickt")).toBeInTheDocument();
-});
-
-test("a new contest sends the Berlin times as the fields hold them", async () => {
-  const { routes } = contestState();
-  const calls = fakeAPI(routes);
-  const user = userEvent.setup();
-  render("/admin/gewinnspiele");
-  await user.click(await screen.findByRole("button", { name: "Gewinnspiel anlegen" }));
-  const dialog = within(await screen.findByRole("dialog", { name: "Gewinnspiel anlegen" }));
-  await fill(user, dialog.getByLabelText("Titel"), "Frühlingslos");
-  expect(dialog.getByLabelText("Adresse")).toHaveValue("fruehlingslos");
-  await user.type(dialog.getByLabelText("Beginn"), "2027-03-01T10:00");
-  await user.type(dialog.getByLabelText("Ende"), "2027-03-31T20:00");
-  await user.click(dialog.getByRole("button", { name: "Anlegen" }));
-  await vi.waitFor(() => expect(posts(calls)).toHaveLength(1));
-  expect(posts(calls)[0].body).toEqual({
-    slug: "fruehlingslos",
-    title: "Frühlingslos",
-    description: "",
-    prize: "",
-    question: "",
-    correctAnswer: "",
-    winners: 1,
-    startsAt: "2027-03-01T10:00",
-    endsAt: "2027-03-31T20:00",
-    published: false,
-  });
-});
-
 const sponsor = (id: number, name: string): AdminSponsor => ({
   id,
   slug: name.toLowerCase(),
@@ -369,15 +264,6 @@ test("every new audit action has a German label", () => {
     "set_champs.delete",
     "set_champs.points",
     "set_champs.import",
-    "contest.create",
-    "contest.update",
-    "contest.delete",
-    "contest.draw",
-    "contest.entry_disqualified",
-    "contest.entry_requalified",
-    "contest.notify",
-    "contest.address_viewed",
-    "contest.shipped",
     "sponsor.create",
     "sponsor.update",
     "sponsor.delete",

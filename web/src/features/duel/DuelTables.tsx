@@ -1,4 +1,4 @@
-import { Flag, Hourglass, Play, Timer, Trophy, Undo2 } from "lucide-react";
+import { Flag, Play, Timer, Trophy, Undo2 } from "lucide-react";
 import { useDuelCommand, type DuelSide, type DuelTable, type DuelView } from "../../api/duel";
 import { de } from "../../i18n/de";
 import { cn } from "../../lib/cn";
@@ -64,16 +64,22 @@ export function DuelTables({ view }: { view: DuelView }) {
               onDone={dialog.close}
             />
           ),
-          time: ({ table }) => (
-            <CommandDialog
-              matchId={view.matchId}
-              command={{ type: "time", table }}
-              title={t.callTimeTitle(t.table(table))}
-              description={t.callTimeHint}
-              action={t.callTime}
-              onDone={dialog.close}
-            />
-          ),
+          time: ({ table }) => {
+            const tb = view.tables.find((x) => x.no === table);
+            const { a, b } = tb?.score ?? { a: 0, b: 0 };
+            const ahead = a > b ? "a" : b > a ? "b" : null;
+            const outcome = tb && ahead ? t.callTimeWin(playerName(view, tb, ahead), Math.max(a, b), Math.min(a, b)) : t.callTimeDraw(a);
+            return (
+              <CommandDialog
+                matchId={view.matchId}
+                command={{ type: "time", table }}
+                title={t.callTimeTitle(t.table(table))}
+                description={`${tb?.overtime ? t.callTimePlayed : t.callTimeEarly} ${outcome}`}
+                action={t.callTime}
+                onDone={dialog.close}
+              />
+            );
+          },
           concede: ({ table, side, revision }) => {
             const tb = view.tables.find((x) => x.no === table);
             const name = tb ? playerName(view, tb, side) : view.teams[side].name;
@@ -128,14 +134,15 @@ function Status({ view, table, now }: { view: DuelView; table: DuelTable; now: n
     return <Badge tone="win">{t.concededOutcome(playerName(view, table, table.outcome))}</Badge>;
   }
   if (table.done && table.outcome) {
-    const text = table.outcome === "draw" ? t.outcome.draw : t.outcome[table.outcome](playerName(view, table, table.outcome));
+    const name = table.outcome === "draw" ? "" : playerName(view, table, table.outcome);
+    const onTime = table.timeCalled && Math.max(table.score.a, table.score.b) < 2;
+    const text = table.outcome === "draw" ? t.outcome.draw : onTime ? t.wonOnTime(name) : t.outcome[table.outcome](name);
     return <Badge tone={table.outcome === "draw" ? "draw" : "win"}>{text}</Badge>;
   }
   if (!table.startedAt) return <Badge>{t.notStarted}</Badge>;
   if (!table.timeAt) return null;
   const left = Date.parse(table.timeAt) - now;
-  if (table.overtime || left <= 0)
-    return <Badge tone="overtime">{table.extraTurnsTotal > 0 ? t.extraTurns(table.extraTurns, table.extraTurnsTotal) : t.timeUp}</Badge>;
+  if (table.overtime || left <= 0) return <Badge tone="overtime">{t.timeUp}</Badge>;
   return (
     <span role="timer" aria-live="off" className="flex items-baseline gap-1 text-sm">
       <span className="text-muted">{t.remaining}</span>
@@ -154,9 +161,8 @@ function TableCard({ view, table, now, dialog }: { view: DuelView; table: DuelTa
   const earlierRoundOpen = table.round === 2 && view.tables.some((tb) => tb.round === 1 && !tb.done);
   const chooserActs = table.chooser !== null && can(view, "choose") && (admin || view.viewer.side === table.chooser);
   const deciderChoice = running && table.nextOnPlay === null && table.chooser === null;
-  const timed = running && table.extraTurnsTotal > 0;
-  const extraTurnsDone = timed && table.extraTurns >= table.extraTurnsTotal;
-  const extraTurnControls = timed && can(view, "extra_turn") && (overtime || admin);
+  const timed = table.no <= 4;
+  const callsTime = running && timed && can(view, "time") && (overtime || admin);
   const revision = view.result?.revision;
   const conceders =
     revision !== undefined && can(view, "concede") && table.no <= 4 && !table.done && table.a.player && table.b.player ? actingSides(view) : [];
@@ -200,39 +206,9 @@ function TableCard({ view, table, now, dialog }: { view: DuelView; table: DuelTa
         )}
         {overtime && (
           <p role="note" className="rounded-xl border border-warning bg-surface-2 px-3 py-2 text-sm">
-            {table.extraTurnsTotal > 0 ? t.overtime : t.deciderOvertime}
+            {timed ? t.overtime : t.deciderOvertime}
           </p>
         )}
-        {timed && (overtime || table.extraTurns > 0 || extraTurnControls) && (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm font-medium tabular-nums">{t.extraTurns(table.extraTurns, table.extraTurnsTotal)}</span>
-            {extraTurnControls && table.extraTurns < table.extraTurnsTotal && (
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={send.isPending}
-                aria-label={t.extraTurnFor(label, table.extraTurns + 1)}
-                onClick={() => send.mutate({ type: "extra_turn", table: table.no, value: table.extraTurns + 1 })}
-              >
-                <Hourglass />
-                {t.extraTurn}
-              </Button>
-            )}
-            {extraTurnControls && table.extraTurns > 0 && (
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={send.isPending}
-                aria-label={t.undoExtraTurnFor(label, table.extraTurns)}
-                onClick={() => send.mutate({ type: "extra_turn", table: table.no, value: table.extraTurns - 1 })}
-              >
-                <Undo2 />
-                {t.undoExtraTurn}
-              </Button>
-            )}
-          </div>
-        )}
-        {extraTurnControls && !extraTurnsDone && can(view, "time") && <p className="text-sm text-muted">{t.timeAfterExtraTurns}</p>}
         {running && table.nextOnPlay === null && table.chooser !== null && (
           <div className="flex flex-col gap-2">
             <p className="text-sm">{chooserActs && !admin ? t.yourChoice : t.choose(playerName(view, table, table.chooser))}</p>
@@ -296,7 +272,7 @@ function TableCard({ view, table, now, dialog }: { view: DuelView; table: DuelTa
           </div>
         )}
         <div className="flex flex-wrap justify-end gap-2">
-          {extraTurnsDone && can(view, "time") && (
+          {callsTime && (
             <Button size="sm" variant="secondary" onClick={() => dialog.open("time", { table: table.no })}>
               <Timer />
               {t.callTime}

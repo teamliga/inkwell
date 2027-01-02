@@ -92,6 +92,7 @@ The password is `SITE_PASSWORD` in the VM's `/opt/doco-cd/secrets/inkwell-stagin
 A demo site offers these accounts for switching with one click, on the login page and in the bar at the top of every page. The bar names the account that is logged in with its team, and offers the other accounts of the test step on the open page and the account used before. The buttons send the email and password to the normal login; nothing logs in without a password. The logins are data, not code (`meta.demo_logins`), and the site offers them only if both are true: the server runs with `SEED=demo` or `SEED=season-4`, and the seed filled this very database. The seed leaves a database with seasons, teams or accounts alone, so neither the wrong setting nor a restored backup of staging is enough on its own. It isn't behind a build flag on purpose: staging would then test a different build than production runs.
 
 - **Start over:** as the demo admin on `/demo`. If the site doesn't come up: `docker compose -p inkwell-staging stop`, `sudo rm /opt/apps/inkwell/staging/inkwell.db*`, `docker compose -p inkwell-staging start`.
+- **A database from before a squash of the migrations** is refused at start (`ErrPreSquash` in the log). It held no real data, so delete it the same way; the demo league is built again at the next start.
 - **Test a migration on real data:** stop the staging stack, `sudo rsync -a --delete /opt/apps/inkwell/data/ /opt/apps/inkwell/staging/`, and start it.
 - **Remove it:** `docker compose -p inkwell-staging down`.
 
@@ -110,7 +111,7 @@ A serious bug, or a security problem that Renovate has no fix for, may not be ab
    ```
 3. **Once it has shipped, merge `main` back into `staging`**, so that the next promotion doesn't trip over the same change: `gh pr create --base staging --head main`. Use a merge commit, not a squash, or Git won't know that the two match. If it conflicts, merge `origin/main` into a branch from `staging`, resolve it there and open the pull request from that branch.
 
-**With a migration**, this only works while `staging` has no other migration that `main` lacks. The database records how many migrations ran, not which ones. If `main` got 049 while 047 and 048 were still waiting on `staging`, the next promotion would skip 047 and run 049 a second time. Before step 1, this must print nothing:
+**With a migration**, this only works while `staging` has no other migration that `main` lacks. The database records how many migrations ran, not which ones. If `main` got 004 while 002 and 003 were still waiting on `staging`, the next promotion would skip 002 and run 004 a second time. Before step 1, this must print nothing:
 
 ```bash
 git fetch origin && git diff --name-only origin/main origin/staging -- internal/store/migrations
@@ -138,7 +139,7 @@ AWS_SECRET_ACCESS_KEY=...
 - **The password** is any long random string (`openssl rand -hex 32`). Write these lines without quotes or trailing comments: `docker run --env-file`, which the restore uses, takes them literally.
 - **Storage:** anything restic reaches over HTTPS, such as S3-compatible storage, Backblaze B2 or its own REST server ([all variables](https://restic.readthedocs.io/en/stable/040_backup.html#environment-variables)). SFTP doesn't work: the image has no SSH client. A REST server's login goes into `RESTIC_REST_USERNAME` and `RESTIC_REST_PASSWORD`; the job refuses one in the address, because error messages would show it.
 - **At another provider or at least another site** than the server, with a repository and a key of its own for each stack. The key has to be allowed to delete, and the bucket must not keep old versions, or erased data stays there.
-- **Keep `RESTIC_PASSWORD`, the storage's keys and `INKWELL_SECRET_KEY` somewhere other than the server.** Without the first nobody can read the copies, and without the last the restored addresses, SMTP password, webhooks and Twitch tokens stay unreadable. None of them is in the backup.
+- **Keep `RESTIC_PASSWORD`, the storage's keys and `INKWELL_SECRET_KEY` somewhere other than the server.** Without the first nobody can read the copies, and without the last the restored SMTP password, webhooks and Twitch tokens stay unreadable. None of them is in the backup.
 - **Privacy policy:** the draft in `/admin/seiten` names the copy once the job is on. The published page has to name the provider, and the provider needs a data processing agreement.
 
 The job creates the repository on its first run, right after the start. If it fails or hasn't succeeded for 26 hours, the admin overview says so under "Betrieb". When a deploy cuts a run short, its lock can block the repository for 30 minutes ("already locked"); the next run after that removes it.

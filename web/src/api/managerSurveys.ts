@@ -1,8 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { BillingStatus } from "./adminBilling";
+import type { CostShareStatus } from "./adminCostShares";
 import type { Answers, Question, SurveyState } from "./adminSurveys";
 import { getJSON, postJSON } from "./client";
-import type { TableFormat } from "./table";
 
 export type ManagerSurvey = {
   id: number;
@@ -15,17 +14,14 @@ export type ManagerSurvey = {
   submittedAt: string | null;
 };
 
-export type ManagerBilling = {
+export type ManagerCostShare = {
   season: { id: number; name: string } | null;
-  format: TableFormat;
-  // Null while the team isn't entered in the season.
-  division: number | null;
-  status: BillingStatus | null;
+  // Null until an admin sets the season's share per team.
   amountCents: number | null;
+  // Null while the team isn't entered in the season.
+  status: CostShareStatus | null;
   paidOn: string | null;
   note: string | null;
-  dueOn: string | null;
-  overdue: boolean;
 };
 
 const base = (slug: string) => `/api/manager/team/${encodeURIComponent(slug)}`;
@@ -47,9 +43,9 @@ export function useAnswerSurvey(slug: string) {
   });
 }
 
-export function useManagerBilling(slug: string) {
+export function useManagerCostShare(slug: string) {
   return useQuery({
-    queryKey: ["manager", "team", slug, "billing"],
-    queryFn: ({ signal }) => getJSON<ManagerBilling>(`${base(slug)}/billing`, signal),
+    queryKey: ["manager", "team", slug, "cost-share"],
+    queryFn: ({ signal }) => getJSON<ManagerCostShare>(`${base(slug)}/cost-share`, signal),
   });
 }

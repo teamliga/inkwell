@@ -4,7 +4,7 @@ const t = de.nav;
 
 // An item with an area shows only once that area has content (the API's
 // /api/public/site), an item with a page once that page has a text.
-export type Area = "sponsors" | "contests" | "setChamps" | "streamerTeam" | "qualifier" | "demo";
+export type Area = "sponsors" | "setChamps" | "streamerTeam" | "qualifier" | "demo";
 export type NavItem = { to: string; label: string; description: string; area?: Area; page?: PageSlug };
 export type NavColumn = { label?: string; items: NavItem[] };
 
@@ -45,7 +45,6 @@ export const sections: NavSection[] = [
         items: [
           { to: "/regelwerk", label: t.rules, description: t.descriptions.rules, page: "regelwerk" },
           { to: "/mitmachen", label: t.join, description: t.descriptions.join },
-          { to: "/gewinnspiel", label: t.contests, description: t.descriptions.contests, area: "contests" },
         ],
       },
     ],

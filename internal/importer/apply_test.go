@@ -101,7 +101,7 @@ func testPlan() *Plan {
 	owls, foxes := "team:1", "team:2"
 	p := &Plan{
 		Seasons: []SeasonRow{{ID: 1, SourceID: "season:1", Name: "Saison 1", StartsOn: ptr("2026-06-01"), IsCurrent: true,
-			PlayoffDivisions: 1, DirectMoves: 1, StartElo: 1200, KFactor: 32, EloIncludesPlayoffs: true, EloPrizes: ptr("[25,15,10]")}},
+			PlayoffDivisions: 1, DirectMoves: 1, StartElo: 1200, KFactor: 32, EloIncludesPlayoffs: true}},
 		Teams: []TeamRow{
 			{SourceID: owls, Slug: "amber-owls", Name: "Amber Owls", Short: ptr("OWL"), LogoScale: 1, Active: true, SortOrder: 1},
 			{SourceID: foxes, Slug: "copper-foxes", Name: "Copper Foxes", LogoScale: 1.2, Active: true, SortOrder: 2},
@@ -226,7 +226,7 @@ func TestApplyIntoEmptyStore(t *testing.T) {
 		t.Errorf("data_version %d → %d, want one bump", v0, v)
 	}
 
-	if got := db.query(t, "SELECT id, is_current, elo_prizes FROM seasons"); got != "1|1|[25,15,10]" {
+	if got := db.query(t, "SELECT id, is_current, k_factor FROM seasons"); got != "1|1|32" {
 		t.Errorf("seasons = %s", got)
 	}
 	if got := db.query(t, "SELECT slug, logo_path FROM teams ORDER BY slug"); got != "amber-owls|uploads/teams/0123.png copper-foxes|NULL" {

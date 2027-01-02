@@ -105,9 +105,9 @@ func (s *Store) SetCompetitionFormat(ctx context.Context, seasonID int64, f leag
 		}
 		// Tournaments follow their season into and out of dach2027 and so its
 		// rating, as tournaments_default_rating_season does on creation. A
-		// qualifier an admin rated for this season from another one
-		// (migration 032) has to be unassigned first; one rated for another
-		// season keeps that season's format.
+		// qualifier an admin rated for this season from another one has to
+		// be unassigned first; one rated for another season keeps that
+		// season's format.
 		if to != "dach2027" {
 			var rated int64
 			err := tx.QueryRowContext(ctx, `SELECT id FROM tournaments WHERE rating_season_id = ?1 AND season_id IS NOT ?1

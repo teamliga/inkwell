@@ -25,7 +25,7 @@ type sitemapSource func(ctx context.Context) ([]sitemapURL, error)
 
 // noIndex are the areas behind a login or a link token, for robots.txt.
 var noIndex = []string{"/admin", "/manager", "/judge", "/streamer", "/caster", "/overlay", "/api/", "/konto",
-	"/login", "/passwort-reset", "/account-signup", "/manager-signup", "/gewinnspiel/versand"}
+	"/login", "/passwort-reset", "/account-signup", "/manager-signup"}
 
 type seo struct {
 	publicURL string
@@ -103,7 +103,6 @@ func sitemapSources(st *store.Store, setChamps bool) []sitemapSource {
 		},
 		slugPages("/streamer-team/", st.SitemapStreamers),
 		slugPages("/sponsoren/", st.SitemapSponsors),
-		slugPages("/gewinnspiel/", st.SitemapContests),
 	}
 }
 
@@ -140,7 +139,7 @@ func staticPages(st *store.Store, setChamps bool) sitemapSource {
 		if err != nil {
 			return nil, err
 		}
-		site, err := st.SiteContent(ctx, time.Now())
+		site, err := st.SiteContent(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -187,7 +186,6 @@ func hiddenAreas(c store.SiteContent) []string {
 		prefixes []string
 	}{
 		{c.Sponsors, []string{"/sponsoren"}},
-		{c.Contests, []string{"/gewinnspiel"}},
 		{c.SetChamps, []string{"/set-champs"}},
 		{c.StreamerTeam, []string{"/streamer-team"}},
 		{c.Qualifier, []string{"/qualifikation", "/quali-turnier"}},

@@ -1,107 +1,99 @@
 package store
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
+	"sort"
+	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 )
 
-// openMigratedFrom fills a database that has only the first n migrations with
-// seed, then opens it, which runs the rest.
-func openMigratedFrom(t *testing.T, n int, seed string) *Store {
+// later is the schema followed by migrations of the test's own: the embedded
+// files are a single one since the squash.
+func later(t *testing.T, files map[string]string) fstest.MapFS {
 	t.Helper()
-	s := open(t, migratedFile(t, n, seed))
-	t.Cleanup(func() { s.Close() })
-	return s
-}
-
-func migratedFile(t *testing.T, n int, seed string) string {
-	t.Helper()
-	path := filepath.Join(t.TempDir(), "test.db")
-	files, err := migrations.ReadDir("migrations")
+	schema, err := migrations.ReadFile("migrations/001_schema.sql")
 	if err != nil {
 		t.Fatal(err)
 	}
-	db := rawDB(t, path)
-	db.SetMaxOpenConns(1)
-	if _, err := db.Exec("PRAGMA synchronous = OFF; PRAGMA journal_mode = MEMORY"); err != nil {
+	out := fstest.MapFS{"migrations/001_schema.sql": &fstest.MapFile{Data: schema}}
+	for name, body := range files {
+		out["migrations/"+name] = &fstest.MapFile{Data: []byte(body)}
+	}
+	return out
+}
+
+// migratedTo is a database that has the first n of files, with seed run in it.
+func migratedTo(t *testing.T, files fstest.MapFS, n int, seed string) string {
+	t.Helper()
+	names := make([]string, 0, len(files))
+	for name := range files {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	first := fstest.MapFS{}
+	for _, name := range names[:n] {
+		first[name] = files[name]
+	}
+	path := filepath.Join(t.TempDir(), "test.db")
+	s, err := openFrom(path, first)
+	if err != nil {
 		t.Fatal(err)
 	}
-	for _, f := range files[:n] {
-		body, err := migrations.ReadFile("migrations/" + f.Name())
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := db.Exec(string(body)); err != nil {
-			t.Fatalf("%s: %v", f.Name(), err)
-		}
-	}
-	if _, err := db.Exec(fmt.Sprintf("%s; PRAGMA user_version = %d;", seed, n)); err != nil {
+	defer s.Close()
+	if _, err := s.db.Exec(seed); err != nil {
 		t.Fatal(err)
 	}
-	db.Close()
 	return path
 }
 
-func TestSeasonCountryMigrationCopiesTheTeams(t *testing.T) {
-	s := openMigratedFrom(t, 41, `
-		INSERT INTO seasons (id, name, is_current, competition_format) VALUES (4, 'Saison 4', 1, 'dach2027');
-		INSERT INTO teams (id, slug, name, country) VALUES (1, 'crows', 'Crows', 'AT'), (2, 'bears', 'Bears', NULL);
-		INSERT INTO season_teams (season_id, team_id, division) VALUES (4, 1, 1), (4, 2, 1)`)
-	if got := rows(t, s, "SELECT team_id, country FROM season_teams ORDER BY team_id"); got != "1 AT\n2 <nil>" {
-		t.Fatalf("countries after the migration: %q", got)
+func TestMigrateAppliesLaterFilesInOrderAndOnce(t *testing.T) {
+	steps := map[string]string{
+		"002_notes.sql": "CREATE TABLE notes (id INTEGER PRIMARY KEY, team_id INTEGER REFERENCES teams(id), body TEXT); INSERT INTO notes (body) VALUES ('first')",
+		"003_shout.sql": "UPDATE notes SET body = upper(body)",
 	}
-}
+	path := migratedTo(t, later(t, nil), 1, "SELECT 1")
+	for range 2 {
+		s, err := openFrom(path, later(t, steps))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := rows(t, s, "SELECT n.id, n.body, v.user_version FROM notes n, pragma_user_version v"); got != "1 FIRST 3" {
+			t.Fatalf("notes and version = %q, want one row 'FIRST' at 3", got)
+		}
+		s.Close()
+	}
 
-func TestResyncMigrationMakesTheCardSyncDue(t *testing.T) {
-	s := openMigratedFrom(t, 44, "UPDATE meta SET value = 1800000000 WHERE key = 'cards_synced_at'")
-	if last, err := s.CardsSyncedAt(t.Context()); err != nil || !last.IsZero() {
-		t.Fatalf("last sync %v (%v), want none", last, err)
+	steps["004_orphan.sql"] = "INSERT INTO notes (team_id, body) VALUES (404, 'nobody')"
+	if s, err := openFrom(path, later(t, steps)); err == nil || !strings.Contains(err.Error(), "004_orphan.sql") {
+		if err == nil {
+			s.Close()
+		}
+		t.Fatalf("a migration leaving a dangling reference: %v", err)
 	}
-}
-
-func TestCommunityMigrationDropsItsTablesAndKeepsTheCalendar(t *testing.T) {
-	s := openMigratedFrom(t, 47, `
-		INSERT INTO players (id, slug, name) VALUES (1, 'mira', 'Mira');
-		INSERT INTO stores (id, name, city, created_at) VALUES (1, 'Laden', 'Bonn', '2026-09-01T10:00:00Z');
-		INSERT INTO community_players (id, name, name_key, player_id, created_at) VALUES (1, 'Mira K.', 'mira k.', 1, '2026-10-01T20:00:00Z');
-		INSERT INTO community_events (id, store_id, name, starts_at, category, created_at)
-			VALUES (1, 1, 'Runde', '2026-10-01T17:00:00Z', 'locals', '2026-09-20T10:00:00Z');
-		INSERT INTO community_results (event_id, player_id, place) VALUES (1, 1, 1);
-		INSERT INTO calendar_events (id, title, starts_on, kind, url, created_at) VALUES
-			(7, 'Winterpause', '2026-12-21', 'community', NULL, '2026-11-01T10:00:00Z'),
-			(8, 'Runde', '2026-10-01', 'community', '/community/events/1', '2026-11-01T10:00:00Z'),
-			(9, 'Finale', '2027-06-01', 'league', '/tabelle', '2026-11-01T10:00:00Z'),
-			(10, 'Rangliste', '2027-06-02', 'community', '/community?category=locals', '2026-11-01T10:00:00Z')`)
-	if got := rows(t, s, `SELECT type, name FROM sqlite_master
-		WHERE tbl_name IN ('stores', 'community_players', 'community_events', 'community_results')
-			OR sql LIKE '%community\_%' ESCAPE '\' OR sql LIKE '%REFERENCES stores%'`); got != "" {
-		t.Errorf("left of the community area:\n%s", got)
+	delete(steps, "004_orphan.sql")
+	s, err := openFrom(path, later(t, steps))
+	if err != nil {
+		t.Fatal(err)
 	}
-	if got := rows(t, s, "SELECT id, title, kind, url FROM calendar_events ORDER BY id"); got != "7 Winterpause community <nil>\n8 Runde community <nil>\n9 Finale league /tabelle\n10 Rangliste community <nil>" {
-		t.Errorf("calendar entries after the migration: %q", got)
-	}
-	if got := rows(t, s, "SELECT name FROM sqlite_master WHERE name = 'calendar_events_by_day'"); got != "calendar_events_by_day" {
-		t.Errorf("the calendar's index: %q", got)
-	}
-	if got := rows(t, s, "SELECT id, name FROM players"); got != "1 Mira" {
-		t.Errorf("players after the migration: %q", got)
+	defer s.Close()
+	if got := rows(t, s, "SELECT count(*), v.user_version FROM notes, pragma_user_version v"); got != "1 3" {
+		t.Fatalf("after the refused migration: %q, want 1 note at version 3", got)
 	}
 }
 
 func TestADatabaseIsCopiedBeforeItIsMigrated(t *testing.T) {
-	files, err := migrations.ReadDir("migrations")
-	if err != nil {
-		t.Fatal(err)
-	}
-	last := len(files)
+	files := later(t, map[string]string{
+		"002_notes.sql": "CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT)",
+		"003_loud.sql":  "ALTER TABLE notes ADD COLUMN loud INTEGER NOT NULL DEFAULT 0",
+	})
 	backups := filepath.Join(t.TempDir(), "backups")
 	migrate := func(path string) {
 		t.Helper()
-		s, err := Open(path, BackupBeforeMigrating(backups))
+		s, err := openFrom(path, files, BackupBeforeMigrating(backups))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -135,17 +127,17 @@ func TestADatabaseIsCopiedBeforeItIsMigrated(t *testing.T) {
 		t.Fatalf("a new database, or one with nothing pending, was copied: %v", got)
 	}
 
-	migrate(migratedFile(t, last-2, "INSERT INTO meta (key, value) VALUES ('step', 'two behind')"))
-	migrate(migratedFile(t, last-1, "INSERT INTO meta (key, value) VALUES ('step', 'one behind')"))
-	name := fmt.Sprintf("before-migration-%03d.db", last)
-	if got, want := copies(), []string{fmt.Sprintf("before-migration-%03d.db", last-1), name}; !slices.Equal(got, want) {
+	migrate(migratedTo(t, files, 1, "INSERT INTO meta (key, value) VALUES ('step', 'two behind')"))
+	migrate(migratedTo(t, files, 2, "INSERT INTO meta (key, value) VALUES ('step', 'one behind')"))
+	const name = "before-migration-003.db"
+	if got, want := copies(), []string{"before-migration-002.db", name}; !slices.Equal(got, want) {
 		t.Fatalf("copies = %v, want %v", got, want)
 	}
-	if version, step := copied(name); version != last-1 || step != "one behind" {
+	if version, step := copied(name); version != 2 || step != "one behind" {
 		t.Errorf("the copy has schema %d and step %q, want the state before the migration", version, step)
 	}
 
-	migrate(migratedFile(t, last-1, "INSERT INTO meta (key, value) VALUES ('step', 'after a rollback')"))
+	migrate(migratedTo(t, files, 2, "INSERT INTO meta (key, value) VALUES ('step', 'after a rollback')"))
 	if _, step := copied(name); step != "after a rollback" {
 		t.Errorf("the copy still holds %q: an older copy of the same name was kept", step)
 	}
@@ -153,14 +145,14 @@ func TestADatabaseIsCopiedBeforeItIsMigrated(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(backups, "blocked"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	path := migratedFile(t, last-1, "SELECT 1")
-	if s, err := Open(path, BackupBeforeMigrating(filepath.Join(backups, "blocked"))); err == nil {
+	path := migratedTo(t, files, 2, "SELECT 1")
+	if s, err := openFrom(path, files, BackupBeforeMigrating(filepath.Join(backups, "blocked"))); err == nil {
 		s.Close()
 		t.Error("a database was migrated although it could not be copied first")
 	}
 	var version int
-	if err := rawDB(t, path).QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != last-1 {
-		t.Errorf("schema %d (%v) after a refused migration, want %d", version, err, last-1)
+	if err := rawDB(t, path).QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 2 {
+		t.Errorf("schema %d (%v) after a refused migration, want 2", version, err)
 	}
 }
 

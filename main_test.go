@@ -426,28 +426,23 @@ func TestDeckPages(t *testing.T) {
 	}
 }
 
-func TestSponsorAndContestTitles(t *testing.T) {
+func TestSponsorTitles(t *testing.T) {
 	h := seededHandler(t)
 	for path, want := range map[string]string{
 		"/sponsoren/spielwiese-tintenhafen": "<title>Spielwiese Tintenhafen · Inkwell</title>",
 		"/sponsoren/gibt-es-nicht":          "<title>Inkwell · Lorcana Teamliga</title>",
-		"/gewinnspiel/winterlos":            `<meta name="description" content="Zum Jahresende verlosen wir zwei Spielmatten im Liga-Design unter allen, die die Frage richtig beantworten." />`,
-		"/gewinnspiel/versand":              "<title>",
 	} {
 		rec := get(t, h, path)
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), want) {
 			t.Errorf("GET %s = %d, lacks %q", path, rec.Code, want)
 		}
 	}
-	if body := get(t, h, "/gewinnspiel/winterlos").Body.String(); !strings.Contains(body, "<title>Winterlos · Inkwell</title>") {
-		t.Errorf("contest title missing:\n%s", body)
-	}
 }
 
-func TestCommunityPagesAreUnknown(t *testing.T) {
+func TestRemovedPagesAreUnknown(t *testing.T) {
 	h := seededHandler(t)
 	for _, path := range []string{"/community", "/community/termine", "/community/statistik", "/community/stores", "/community/stores/1",
-		"/community/events/3", "/community/spieler/4"} {
+		"/community/events/3", "/community/spieler/4", "/gewinnspiel", "/gewinnspiel/winterlos", "/gewinnspiel/versand"} {
 		body := get(t, h, path).Body.String()
 		if !strings.Contains(body, "<title>Inkwell · Lorcana Teamliga</title>") || strings.Contains(body, "canonical") {
 			t.Errorf("GET %s has a head of its own:\n%s", path, body)

@@ -15,7 +15,7 @@ import (
 )
 
 // Rosters of dach2027 seasons (Ligakonzept 2027 §§2, 9) live in
-// roster_memberships (migration 029), not in rosters.
+// roster_memberships, not in rosters.
 
 var (
 	ErrNotDACHSeason = errors.New("season doesn't play the 2027 format")

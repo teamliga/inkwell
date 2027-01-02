@@ -38,7 +38,7 @@ type StreamStats struct {
 
 type StreamMatch struct {
 	JudgeMatch
-	// DACH streams run on the streamer's own channel, unpaid and without stats.
+	// DACH streams run on the streamer's own channel, without stats.
 	DACH       bool
 	IsLive     bool
 	InReview   bool

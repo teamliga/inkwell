@@ -36,10 +36,16 @@ func BackupBeforeMigrating(dir string) Option {
 
 func dsn(path string) string {
 	return "file:" + filepath.ToSlash(path) +
-		"?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_txlock=immediate"
+		"?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_txlock=immediate"
 }
 
 func Open(path string, opts ...Option) (*Store, error) {
+	return openFrom(path, migrations, opts...)
+}
+
+// openFrom takes the migration files as an argument so that tests can add
+// their own after the schema.
+func openFrom(path string, files fs.FS, opts ...Option) (*Store, error) {
 	db, err := sql.Open("sqlite", dsn(path))
 	if err != nil {
 		return nil, err
@@ -48,7 +54,13 @@ func Open(path string, opts ...Option) (*Store, error) {
 	for _, opt := range opts {
 		opt(s)
 	}
-	if err := s.migrate(); err != nil {
+	if err := s.migrate(files); err != nil {
+		db.Close()
+		return nil, err
+	}
+	// Not in the DSN: the mode is stored in the file, and a database that is
+	// refused must stay as it was.
+	if _, err := db.Exec("PRAGMA journal_mode = WAL"); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -180,19 +192,12 @@ func (s *Store) DataVersion(ctx context.Context) (int64, error) {
 // migrate applies migrations/NNN_*.sql in order; PRAGMA user_version records how many ran.
 // Foreign keys are off while a migration runs, so table rebuilds (DROP + RENAME) don't
 // cascade-delete rows; foreign_key_check then verifies the result before commit.
-func (s *Store) migrate() error { return s.migrateFirst(-1) }
-
-// migrateFirst applies the first n migrations (all for n < 0), so tests can
-// load data into the schema a migration starts from.
-func (s *Store) migrateFirst(n int) error {
-	names, err := fs.Glob(migrations, "migrations/*.sql")
+func (s *Store) migrate(files fs.FS) error {
+	names, err := fs.Glob(files, "migrations/*.sql")
 	if err != nil {
 		return err
 	}
 	sort.Strings(names)
-	if n >= 0 && n < len(names) {
-		names = names[:n]
-	}
 
 	ctx := context.Background()
 	conn, err := s.db.Conn(ctx)
@@ -209,8 +214,16 @@ func (s *Store) migrateFirst(n int) error {
 		if err := checkBaseline(ctx, conn); err != nil {
 			return err
 		}
+	} else if applied == 0 {
+		var objects int
+		if err := conn.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_master").Scan(&objects); err != nil {
+			return err
+		}
+		if objects > 0 {
+			return ErrNotInkwell
+		}
 	}
-	if applied > len(names) {
+	if applied < 0 || applied > len(names) {
 		return fmt.Errorf("database has %d migrations applied, this build only knows %d", applied, len(names))
 	}
 	if applied == len(names) {
@@ -227,7 +240,7 @@ func (s *Store) migrateFirst(n int) error {
 	}
 	defer conn.ExecContext(ctx, "PRAGMA foreign_keys = ON")
 	for i := applied; i < len(names); i++ {
-		if err := applyMigration(ctx, conn, names[i], i+1); err != nil {
+		if err := applyMigration(ctx, conn, files, names[i], i+1); err != nil {
 			return fmt.Errorf("%s: %w", names[i], err)
 		}
 	}
@@ -286,16 +299,30 @@ func RemoveMigrationBackups(dir string, before time.Time) (int, error) {
 	return removed, nil
 }
 
-// ErrPreSquash is a database migrated by the files before the 2026-11-05 squash:
+// schemaBaseline is what 001_schema.sql writes to meta.schema_baseline. It
+// goes up with every squash: 1 on 2026-11-05, 2 on 2027-01-01.
+const schemaBaseline = 2
+
+// ErrPreSquash is a database migrated by the files before the last squash:
 // its migration count means something else now, so its schema can't be trusted.
-var ErrPreSquash = errors.New("database was created before the migrations were squashed (no meta.schema_baseline); " +
+var ErrPreSquash = errors.New("database was created before the migrations were squashed on 2027-01-01 (meta.schema_baseline); " +
 	"it held no real data then, so delete it (inkwell.db, -wal, -shm) and start again")
+
+// ErrNotInkwell is a file with tables in it that no migration made: the
+// schema would be written beside them, and a demo reset would replace the lot.
+var ErrNotInkwell = errors.New("database has content but no migrations applied: it is not an Inkwell database, so nothing is written to it")
 
 // checkBaseline makes sure a migrated database started from 001_schema.sql.
 func checkBaseline(ctx context.Context, conn *sql.Conn) error {
 	var baseline int
 	err := conn.QueryRowContext(ctx, "SELECT value FROM meta WHERE key = 'schema_baseline'").Scan(&baseline)
 	if err == nil {
+		if baseline > schemaBaseline {
+			return fmt.Errorf("database has schema baseline %d, this build only knows %d", baseline, schemaBaseline)
+		}
+		if baseline < schemaBaseline {
+			return ErrPreSquash
+		}
 		return nil
 	}
 	var meta bool
@@ -309,8 +336,8 @@ func checkBaseline(ctx context.Context, conn *sql.Conn) error {
 	return err
 }
 
-func applyMigration(ctx context.Context, conn *sql.Conn, name string, version int) error {
-	body, err := migrations.ReadFile(name)
+func applyMigration(ctx context.Context, conn *sql.Conn, files fs.FS, name string, version int) error {
+	body, err := fs.ReadFile(files, name)
 	if err != nil {
 		return err
 	}

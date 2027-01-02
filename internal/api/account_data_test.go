@@ -5,22 +5,14 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-
-	"inkwell/internal/secretbox"
 )
 
 func TestAccountExport(t *testing.T) {
 	a, s := newTestAPI(t)
-	box, err := secretbox.FromKey(strings.Repeat("42", 32))
-	if err != nil {
-		t.Fatal(err)
-	}
-	a.WithSecrets(box)
 	_, session := loggedIn(t, s, "judge@example.org", "judge")
 	loggedIn(t, s, "other@example.org", "judge")
 	judge := cookieOf(session)
 	wantStatus(t, get(t, a, "/api/auth/export"), http.StatusUnauthorized, "unauthorized")
-	wantStatus(t, post(t, a, "/api/judge/kit", `{"name":"Jo","street":"Weg 1","zip":"50667","city":"Köln"}`, judge...), http.StatusOK, "")
 
 	rec := get(t, a, "/api/auth/export", judge...)
 	wantStatus(t, rec, http.StatusOK, "")
@@ -28,7 +20,7 @@ func TestAccountExport(t *testing.T) {
 		t.Errorf("Content-Disposition = %q", cd)
 	}
 	body := rec.Body.String()
-	for _, want := range []string{"judge@example.org", "account.signup", "Köln"} {
+	for _, want := range []string{"judge@example.org", "account.signup"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("export lacks %s", want)
 		}

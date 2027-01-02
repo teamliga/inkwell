@@ -56,7 +56,7 @@ func exec1(t *testing.T, s *Store, q string, args ...any) error {
 	})
 }
 
-func TestRatingSeasonMigrationKeepsExistingQualifiers(t *testing.T) {
+func TestRatingSeasonOfTheFixtureQualifiers(t *testing.T) {
 	s := qualifierRatingStore(t)
 	ctx := context.Background()
 	r, err := s.TournamentRatingSeason(ctx, 7)
@@ -286,35 +286,9 @@ func TestCapturedSidesAreBound(t *testing.T) {
 		VALUES (1, 2, 1, 'x', 'vertauscht', '2027-02-06T15:00:00Z', 72, 71)`); err == nil {
 		t.Fatal("a submission naming the sides the other way round was stored")
 	}
-}
-
-// Rows stored before migration 032 have no sides, so no evidence: their
-// players are judged by the rosters as they stand.
-func TestUncapturedRowsGetNoEvidence(t *testing.T) {
-	s := qualifierRatingStore(t)
-	ctx := context.Background()
-	if err := exec1(t, s, `
-		INSERT INTO qualifier_bo3_submissions (id, pairing_id, revision, base_revision, digest, entered_at)
-			VALUES (1, 1, 1, 0, 'alt', '2027-02-06T15:00:00Z');
-		INSERT INTO qualifier_bo3_tables (submission_id, table_no, kind, status, player_a, player_b, games_a, games_b, outcome)
-			VALUES (1, 1, 'table', 'completed', 11, 21, 2, 0, 'a')`); err != nil {
-		t.Fatal(err)
-	}
-	rows, err := s.DachQualifierBo3s(ctx, []int64{7})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(rows) != 1 || rows[0].Evidence.present() {
-		t.Fatalf("rows %+v, want one without evidence", rows)
-	}
-	if games := rate(t, s); len(games) != 1 {
-		t.Fatalf("games %v, want the Bo3 while both players are on the rosters", games)
-	}
-	if err := exec1(t, s, "DELETE FROM t_roster WHERE participant_id = 72 AND player_id = 21"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.DachQualifierEloTables(ctx, 4, s); !errors.Is(err, ErrInvalidQualifierBo3) {
-		t.Fatalf("player since off the roster, no evidence: err = %v, want ErrInvalidQualifierBo3", err)
+	if err := exec1(t, s, `INSERT INTO qualifier_bo3_submissions (pairing_id, revision, base_revision, digest, reason, entered_at)
+		VALUES (1, 2, 1, 'x', 'ohne Seiten', '2027-02-06T15:00:00Z')`); err == nil {
+		t.Fatal("a submission without sides was stored")
 	}
 }
 

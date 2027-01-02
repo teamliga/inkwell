@@ -128,9 +128,9 @@ func TestDACH2027UnresolvedTies(t *testing.T) {
 		duel("a", "b", tables(3, 0, 1)...),
 		duel("b", "c", tables(3, 0, 1)...),
 		duel("c", "a", tables(3, 0, 1)...),
-		duel("d", "a", drawn0_0, drawn0_0, drawn0_0, TableResult{1, 0, SideNone, SideNone}),
-		duel("d", "b", drawn0_0, drawn0_0, drawn0_0, TableResult{1, 0, SideNone, SideNone}),
-		duel("d", "c", drawn0_0, drawn0_0, drawn0_0, TableResult{1, 0, SideNone, SideNone}),
+		duel("d", "a", drawn0_0, drawn0_0, drawn0_0, TableResult{1, 0, SideA, SideNone}),
+		duel("d", "b", drawn0_0, drawn0_0, drawn0_0, TableResult{1, 0, SideA, SideNone}),
+		duel("d", "c", drawn0_0, drawn0_0, drawn0_0, TableResult{1, 0, SideA, SideNone}),
 	}, DACH2027Policy{})
 	if duelOrder(got) != "d a b c" || !slices.Equal(duelRanks(got), []int{1, 2, 2, 2}) || !slices.Equal(unresolved(got), []bool{false, true, true, true}) {
 		t.Errorf("cycle = %s %v %v", duelOrder(got), duelRanks(got), unresolved(got))

@@ -3,119 +3,10 @@ package store
 import (
 	"context"
 	"database/sql"
-	"errors"
-	"time"
 )
 
-// What a team's managers keep for the league office and may ask for: the
-// team's shipping and billing address (team_addresses) and the export of
-// everything personal stored about the account and the team (DSGVO Art. 15).
-
-var (
-	ErrNoAddress   = errors.New("team has no such address")
-	ErrAddressKind = errors.New("unknown kind of address")
-)
-
-// AddressKinds are the addresses a team keeps: where prizes go, and who the
-// invoice for the season fee is made out to.
-var AddressKinds = []string{"shipping", "billing"}
-
-func checkAddressKind(kind string) error {
-	for _, k := range AddressKinds {
-		if k == kind {
-			return nil
-		}
-	}
-	return ErrAddressKind
-}
-
-// TeamAddress is a stored address, sealed (secretbox).
-type TeamAddress struct {
-	Kind      string
-	Address   []byte
-	UpdatedAt string
-}
-
-func teamAddresses(ctx context.Context, q querier, teamID int64) ([]TeamAddress, error) {
-	rows, err := q.QueryContext(ctx, "SELECT kind, address, updated_at FROM team_addresses WHERE team_id = ? ORDER BY kind", teamID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []TeamAddress{}
-	for rows.Next() {
-		var a TeamAddress
-		if err := rows.Scan(&a.Kind, &a.Address, &a.UpdatedAt); err != nil {
-			return nil, err
-		}
-		out = append(out, a)
-	}
-	return out, rows.Err()
-}
-
-func (s *Store) TeamAddresses(ctx context.Context, teamID int64) ([]TeamAddress, error) {
-	return teamAddresses(ctx, s.db, teamID)
-}
-
-// SaveTeamAddress stores the team's sealed address of that kind. The audit
-// entry says that it changed, never what it is.
-func (s *Store) SaveTeamAddress(ctx context.Context, teamID int64, kind string, sealed []byte, by *int64, now time.Time) error {
-	if err := checkAddressKind(kind); err != nil {
-		return err
-	}
-	return s.writeAuth(ctx, func(tx *sql.Tx) error {
-		name, err := teamName(ctx, tx, teamID)
-		if err != nil {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO team_addresses (team_id, kind, address, updated_at, updated_by) VALUES (?, ?, ?, ?, ?)
-			ON CONFLICT (team_id, kind) DO UPDATE SET address = excluded.address, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
-			teamID, kind, sealed, stamp(now), by); err != nil {
-			return err
-		}
-		return audit(ctx, tx, by, "team.address_save", name, map[string]any{"kind": kind})
-	})
-}
-
-func (s *Store) DeleteTeamAddress(ctx context.Context, teamID int64, kind string, by *int64) error {
-	if err := checkAddressKind(kind); err != nil {
-		return err
-	}
-	return s.writeAuth(ctx, func(tx *sql.Tx) error {
-		name, err := teamName(ctx, tx, teamID)
-		if err != nil {
-			return err
-		}
-		res, err := tx.ExecContext(ctx, "DELETE FROM team_addresses WHERE team_id = ? AND kind = ?", teamID, kind)
-		if err != nil {
-			return err
-		}
-		if n, err := res.RowsAffected(); err != nil || n == 0 {
-			if err == nil {
-				err = ErrNoAddress
-			}
-			return err
-		}
-		return audit(ctx, tx, by, "team.address_delete", name, map[string]any{"kind": kind})
-	})
-}
-
-// RevealTeamAddresses gives an admin the team's sealed addresses and records
-// that they looked.
-func (s *Store) RevealTeamAddresses(ctx context.Context, teamID int64, by *int64) ([]TeamAddress, error) {
-	var out []TeamAddress
-	err := s.writeAuth(ctx, func(tx *sql.Tx) error {
-		name, err := teamName(ctx, tx, teamID)
-		if err != nil {
-			return err
-		}
-		if out, err = teamAddresses(ctx, tx, teamID); err != nil {
-			return err
-		}
-		return audit(ctx, tx, by, "team.address_viewed", name, nil)
-	})
-	return out, err
-}
+// What a team's managers may ask for: the export of everything personal
+// stored about the account and the team (DSGVO Art. 15).
 
 // MatchCrew is who judges and streams a match, and where to watch it. A
 // streamer without a public profile isn't named, as on the public pages.
@@ -189,10 +80,9 @@ func records(ctx context.Context, q querier, query string, args ...any) ([]map[s
 }
 
 // DataExport is everything personal stored about an account and a team it
-// manages, section by section. Addresses come sealed, for the caller to open.
+// manages, section by section.
 type DataExport struct {
-	Sections  map[string][]map[string]any
-	Addresses []TeamAddress
+	Sections map[string][]map[string]any
 }
 
 // ExportTeamData collects the export for the account and the team and
@@ -219,8 +109,8 @@ func (s *Store) ExportTeamData(ctx context.Context, accountID, teamID int64) (*D
 				p.edited_at AS editedAt
 				FROM ` + seasonRosters + ` r JOIN players p ON p.id = r.player_id JOIN seasons se ON se.id = r.season_id
 				WHERE r.team_id = ? AND p.erased_at IS NULL ORDER BY se.id, lower(p.name)`, []any{teamID}},
-			{"fees", `SELECT se.name AS season, b.status, b.amount_cents AS amountCents, b.paid_on AS paidOn, b.note, b.updated_at AS updatedAt
-				FROM team_billing b JOIN seasons se ON se.id = b.season_id WHERE b.team_id = ? ORDER BY se.id`, []any{teamID}},
+			{"costShares", `SELECT se.name AS season, c.status, se.cost_share_cents AS amountCents, c.paid_on AS paidOn, c.note, c.updated_at AS updatedAt
+				FROM team_cost_shares c JOIN seasons se ON se.id = c.season_id WHERE c.team_id = ? ORDER BY se.id`, []any{teamID}},
 			{"availability", `SELECT starts_at AS startsAt, ends_at AS endsAt, note, created_at AS createdAt
 				FROM schedule_slots WHERE team_id = ? ORDER BY starts_at`, []any{teamID}},
 			{"dateProposals", `SELECT p.match_id AS matchId, p.starts_at AS startsAt, p.status, p.by_default AS byDefault,
@@ -238,9 +128,6 @@ func (s *Store) ExportTeamData(ctx context.Context, accountID, teamID int64) (*D
 				WHERE w.team_id = ? ORDER BY w.issued_at, w.id`, []any{teamID}},
 		}...)
 		if err := collectSections(ctx, tx, d.Sections, sections); err != nil {
-			return err
-		}
-		if d.Addresses, err = teamAddresses(ctx, tx, teamID); err != nil {
 			return err
 		}
 		return audit(ctx, tx, &accountID, "team.data_export", name, nil)

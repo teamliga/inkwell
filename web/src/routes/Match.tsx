@@ -171,6 +171,8 @@ function TableCard({ table, m }: { table: MatchTable; m: MatchDetail }) {
   const won = (side: Side) =>
     table.outcome ? table.outcome === side : table.hasResult && table.a.wins !== table.b.wins && (side === "A") === table.a.wins > table.b.wins;
   const running = m.isLive && !table.hasResult;
+  const wonOnTime =
+    !table.isDecider && !table.forfeit && (table.outcome === "A" || table.outcome === "B") && Math.max(table.a.wins, table.b.wins) < 2;
   return (
     <li>
       <div role="group" aria-label={title} className={cn("bg-surface px-4 py-4 sm:px-5", running ? "frame-strong" : "frame")}>
@@ -179,6 +181,7 @@ function TableCard({ table, m }: { table: MatchTable; m: MatchDetail }) {
           {running && <span className="label-caps text-accent">{t.playing}</span>}
           {!table.hasResult && !m.isLive && <span className="text-xs text-muted">{t.notPlayed}</span>}
           {table.outcome === "D" && <Badge tone="neutral">{td.timedDraw}</Badge>}
+          {wonOnTime && <Badge tone="neutral">{td.timedWin}</Badge>}
           {table.forfeit && <span className="text-xs text-muted">{td.forfeit(names[table.forfeit])}</span>}
         </div>
         <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 sm:gap-5">

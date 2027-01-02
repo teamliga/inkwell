@@ -15,10 +15,11 @@ import (
 	"unicode/utf8"
 
 	"inkwell/internal/elo"
+	"inkwell/internal/league"
 )
 
 // Admin capture of a dach2027 qualifier pairing's individual Bo3s, the
-// recorder DachQualifierBo3Source waits for (migration 030). Provisional
+// recorder DachQualifierBo3Source waits for. Provisional
 // pending the council (season-4.md): it records what was played and fixes no
 // format, so a pairing has as many tables as the admin enters.
 
@@ -192,8 +193,7 @@ type storedQualifierRevision struct {
 	QualifierBo3Revision
 	pairing, tournament int64
 	digest              string
-	// The pairing's sides the capture checked the players against; 0 in rows
-	// stored before migration 032.
+	// The pairing's sides the capture checked the players against.
 	participantA, participantB int64
 }
 
@@ -202,7 +202,7 @@ type storedQualifierRevision struct {
 func qualifierRevisions(ctx context.Context, q querier, where string, args ...any) ([]storedQualifierRevision, error) {
 	rows, err := q.QueryContext(ctx, `
 		SELECT s.id, s.pairing_id, p.tournament_id, s.revision, s.digest, s.reason, s.entered_by, s.entered_at,
-		       coalesce(s.participant_a, 0), coalesce(s.participant_b, 0), qt.table_no, qt.kind, qt.status, coalesce(qt.player_a, 0), coalesce(qt.player_b, 0),
+		       s.participant_a, s.participant_b, qt.table_no, qt.kind, qt.status, coalesce(qt.player_a, 0), coalesce(qt.player_b, 0),
 		       qt.games_a, qt.games_b, coalesce(qt.outcome, ''), coalesce(qt.forfeit_by, '')
 		FROM qualifier_bo3_submissions s
 		JOIN t_pairings p ON p.id = s.pairing_id
@@ -383,16 +383,14 @@ func validateQualifierTables(p *QualifierBo3Pairing, tables []QualifierBo3Table)
 			if t.ForfeitBy != "" {
 				return bad("a played Bo3 has no forfeit")
 			}
-			ok := false
-			switch t.Winner {
-			case elo.OutcomeA:
-				ok = t.GamesA == 2 && t.GamesB < 2
-			case elo.OutcomeB:
-				ok = t.GamesB == 2 && t.GamesA < 2
-			case elo.OutcomeDraw:
-				ok = t.GamesA < 2 && t.GamesB < 2
+			want := elo.OutcomeDraw
+			switch league.TableWinner(t.GamesA, t.GamesB) {
+			case league.SideA:
+				want = elo.OutcomeA
+			case league.SideB:
+				want = elo.OutcomeB
 			}
-			if !ok {
+			if t.Winner != want || t.GamesA+t.GamesB > 3 {
 				return bad("winner %q at %d–%d", t.Winner, t.GamesA, t.GamesB)
 			}
 		case elo.StatusForfeit, elo.StatusConceded:
@@ -437,13 +435,12 @@ func auditQualifierTables(tables []QualifierBo3Table) []map[string]any {
 
 // DachQualifierBo3s makes the Store the DachQualifierBo3Source of the
 // entered Bo3s: every revision of every pairing of the tournaments. Rows
-// captured since migration 032 carry capture evidence for the sides stored
-// with them, so a later roster change doesn't unrate them; earlier rows carry
-// none and are judged by t_roster as it stands. A table
-// that an earlier revision had and the current one dropped comes again at
-// the current revision as pending, so the rating forgets it. Confirmed
-// pairings without any entry fail the call with *QualifierBo3sMissingError:
-// rating without them would silently leave them out.
+// carry capture evidence for the sides stored with them, so a later roster
+// change doesn't unrate them. A table that an earlier revision had and the
+// current one dropped comes again at the current revision as pending, so the
+// rating forgets it. Confirmed pairings without any entry fail the call with
+// *QualifierBo3sMissingError: rating without them would silently leave them
+// out.
 func (s *Store) DachQualifierBo3s(ctx context.Context, tournaments []int64) ([]DachQualifierBo3, error) {
 	out := []DachQualifierBo3{}
 	if len(tournaments) == 0 {
@@ -492,9 +489,7 @@ func (s *Store) DachQualifierBo3s(ctx context.Context, tournaments []int64) ([]D
 				Tournament: r.tournament, Pairing: r.pairing, Table: t.Table, Kind: t.Kind, Revision: r.Revision,
 				Status: t.Status, PlayerA: t.PlayerA, PlayerB: t.PlayerB, GamesA: t.GamesA, GamesB: t.GamesB, Winner: t.Winner,
 			}
-			if r.participantA != 0 && r.participantB != 0 {
-				row.Evidence = qualifierCaptureEvidence(row, r.participantA, r.participantB)
-			}
+			row.Evidence = qualifierCaptureEvidence(row, r.participantA, r.participantB)
 			out = append(out, row)
 		}
 		if i+1 < len(revs) && revs[i+1].pairing == r.pairing {

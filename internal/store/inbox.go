@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// ContactTopics are what a contact message can be about (009_inbox_analytics.sql).
+// ContactTopics are what a contact message can be about.
 var ContactTopics = []string{"team", "question", "press", "other"}
 
 // Which messages ContactMessages lists.

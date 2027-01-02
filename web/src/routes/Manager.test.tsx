@@ -5,7 +5,6 @@ import { afterEach, expect, test, vi } from "vitest";
 import App from "../App";
 import type { Role } from "../api/auth";
 import type { ManagerTeam, OnboardingStep, ManagerTeamRef } from "../api/manager";
-import type { TeamAddresses } from "../api/managerData";
 import type { TeamSchedule } from "../api/managerSchedule";
 import { renderWithProviders } from "../test/render";
 
@@ -100,10 +99,9 @@ const undated = (id: number, team: string, respondBy: string, status: "open" | "
   status,
 });
 
-type Fake = { refs?: ManagerTeamRef[]; roles?: Role[]; schedule?: TeamSchedule["matches"]; addresses?: TeamAddresses; onboarding?: OnboardingStep[] };
+type Fake = { refs?: ManagerTeamRef[]; roles?: Role[]; schedule?: TeamSchedule["matches"]; onboarding?: OnboardingStep[] };
 
-function fakeManager({ refs = [{ slug: "glimmer-gang", name: "Glimmer Gang", logoUrl: null }], roles = ["manager"], schedule = [], addresses, onboarding }: Fake = {}) {
-  let stored = addresses ?? { enabled: true, shipping: { address: null, updatedAt: null }, billing: { address: null, updatedAt: null } };
+function fakeManager({ refs = [{ slug: "glimmer-gang", name: "Glimmer Gang", logoUrl: null }], roles = ["manager"], schedule = [], onboarding }: Fake = {}) {
   const calls: Call[] = [];
   const teams = new Map(
     refs.map((r) => {
@@ -127,13 +125,6 @@ function fakeManager({ refs = [{ slug: "glimmer-gang", name: "Glimmer Gang", log
       const team = m && teams.get(m[1]);
       if (team && method === "GET" && !m[2]) return json(team);
       if (team && m[2] === "/schedule") return json({ season: team.season, calendarUrl: "", slots: [], matches: schedule });
-      if (team && m[2] === "/addresses") return json(stored);
-      const kind = team && m[2]?.match(/^\/addresses\/(shipping|billing)(\/delete)?$/);
-      if (kind) {
-        if (!kind[2] && !sent.zip) return json({ error: { code: "bad_request", message: "Bitte gib die Postleitzahl an.", field: "zip" } }, 400);
-        stored = { ...stored, [kind[1]]: kind[2] ? { address: null, updatedAt: null } : { address: sent, updatedAt: "2026-11-08T12:00:00Z" } };
-        return json(stored);
-      }
       if (team && method === "POST") {
         const step = m[2]?.match(/^\/onboarding\/(\w+)$/)?.[1];
         if (step) {
@@ -339,42 +330,16 @@ test("matches name their streamer and judge and link the stream, played ones the
   expect(within(upcoming).getByRole("link", { name: "Zum Stream: Spiel gegen Funkenflug Hamburg" })).toHaveAttribute("href", "https://www.twitch.tv/ltd1");
 });
 
-test("shipping and billing address are kept apart, and the data export downloads", async () => {
-  const user = userEvent.setup();
-  const calls = fakeManager();
-  render("/manager/versand");
-  const shipping = within(await screen.findByRole("region", { name: "Versandadresse" }));
-  const billing = within(screen.getByRole("region", { name: "Rechnungsadresse" }));
-  expect(billing.getByText(/Die Rechnung für den Ligabeitrag geht dann an die Versandadresse/)).toBeInTheDocument();
-  await user.type(shipping.getByLabelText("Name oder Verein"), "Glimmer Gang e. V.");
-  await user.type(shipping.getByLabelText("Straße und Hausnummer"), "Funkelweg 3");
-  await user.type(shipping.getByLabelText("Ort"), "Köln");
-  await user.type(shipping.getByLabelText("PLZ"), "50667");
-  await user.click(shipping.getByRole("button", { name: "Adresse speichern" }));
-  await vi.waitFor(() =>
-    expect(calls.filter((c) => c.method === "POST").at(-1)).toMatchObject({
-      url: "/api/manager/team/glimmer-gang/addresses/shipping",
-      body: { name: "Glimmer Gang e. V.", zip: "50667", country: "Deutschland" },
-    }),
-  );
-  const saved = within(await screen.findByRole("region", { name: "Versandadresse" }));
-  expect(await saved.findByText(/Gespeichert am/)).toBeInTheDocument();
-  expect(saved.getByLabelText("Ort")).toHaveValue("Köln");
-  // The billing address is still its own, empty form.
-  expect(within(screen.getByRole("region", { name: "Rechnungsadresse" })).getByLabelText("Ort")).toHaveValue("");
-
-  const download = within(screen.getByRole("region", { name: "Datenauskunft (DSGVO)" })).getByRole("link", { name: "Datenauskunft herunterladen" });
+test("the data page offers the download of everything stored about the account and the team", async () => {
+  fakeManager();
+  render("/manager/daten");
+  const panel = within(await screen.findByRole("region", { name: "Datenauskunft (DSGVO)" }));
+  expect(panel.getByText(/Konto, Kader, Kostenbeteiligung, Termine/)).toBeInTheDocument();
+  const download = panel.getByRole("link", { name: "Datenauskunft herunterladen" });
   expect(download).toHaveAttribute("href", "/api/manager/team/glimmer-gang/export");
   expect(download).toHaveAttribute("download");
-  expect(screen.getByRole("link", { name: "Versand & Rechnung" })).toHaveAttribute("href", "/manager/versand");
-});
-
-test("without the key the shipping page explains itself but still offers the export", async () => {
-  fakeManager({ addresses: { enabled: false, shipping: { address: null, updatedAt: null }, billing: { address: null, updatedAt: null } } });
-  render("/manager/versand");
-  expect(await screen.findByText("Adressen lassen sich noch nicht hinterlegen")).toBeInTheDocument();
-  expect(screen.queryByRole("region", { name: "Versandadresse" })).not.toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Datenauskunft herunterladen" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Daten" })).toHaveAttribute("href", "/manager/daten");
+  expect(screen.getByRole("heading", { level: 1, name: "Daten" })).toBeInTheDocument();
 });
 
 test("the profile edits the team's links, which stay hidden until the team agrees", async () => {

@@ -10,7 +10,6 @@ afterEach(() => vi.unstubAllGlobals());
 type Call = { method: string; url: string; body: unknown };
 
 const judges = (): AdminJudges => ({
-  kitEnabled: true,
   judges: [
     {
       id: 4,
@@ -21,7 +20,6 @@ const judges = (): AdminJudges => ({
       judged: 4,
       lastMatchAt: "2026-10-28T18:30:00Z",
       slots: 3,
-      kit: { hasAddress: true, updatedAt: "2026-11-01T10:00:00Z", shippedAt: null },
     },
     {
       id: 5,
@@ -32,7 +30,6 @@ const judges = (): AdminJudges => ({
       judged: 0,
       lastMatchAt: null,
       slots: 0,
-      kit: { hasAddress: false, updatedAt: null, shippedAt: null },
     },
   ],
 });
@@ -72,13 +69,6 @@ function fake() {
       calls.push({ method, url, body: sent });
       if (url === "/api/auth/me") return json({ account: { id: 1, email: "kim@example.org", name: "Kim", roles: ["admin"] } });
       if (url === "/api/admin/judges") return json(state.judges);
-      if (url === "/api/admin/judges/4/kit/reveal") {
-        return json({ address: { name: "Jo Beispiel", street: "Tintenweg 3", extra: "c/o Laden", zip: "50667", city: "Köln", country: "Deutschland" } });
-      }
-      if (url === "/api/admin/judges/4/kit/shipped") {
-        state.judges.judges[0].kit = { hasAddress: false, updatedAt: null, shippedAt: "2026-11-08T12:00:00Z" };
-        return json(state.judges);
-      }
       if (url === "/api/admin/judge-test") return json(state.test);
       if (url === "/api/admin/judge-test/links") {
         state.test.links.unshift(link(10, { name: sent.name }));
@@ -109,51 +99,21 @@ function fake() {
 
 const render = (route: string) => renderWithProviders(<App />, { route });
 
-test("/admin/judges lists every judge with matches, windows and kit, under Personal", async () => {
+test("/admin/judges lists every judge with matches and windows, under Personal", async () => {
   fake();
   render("/admin/judges");
   const jo = (await screen.findByText("Jo Judge")).closest("tr")!;
   expect(within(jo).getByText("Aktiv")).toBeInTheDocument();
   expect(within(jo).getByText("2 anstehend")).toBeInTheDocument();
-  expect(within(jo).getByText("4 betreut in dieser Saison (4 Booster)")).toBeInTheDocument();
+  expect(within(jo).getByText("4 betreut in dieser Saison")).toBeInTheDocument();
   expect(within(jo).getByText("zuletzt 28.10.2026, 19:30")).toBeInTheDocument();
   expect(within(jo).getByText("3 Zeitfenster")).toBeInTheDocument();
-  expect(within(jo).getByText("Adresse da")).toBeInTheDocument();
   const neu = screen.getByText("Neu").closest("tr")!;
   expect(within(neu).getByText("Eingeladen")).toBeInTheDocument();
-  expect(within(neu).getByText("Keine Adresse")).toBeInTheDocument();
   const nav = within(screen.getByRole("navigation", { name: "Verwaltung" }));
   expect(nav.getByText("Personal")).toBeInTheDocument();
   expect(nav.getByRole("link", { name: "Judges" })).toHaveAttribute("aria-current", "page");
   expect(nav.getByRole("link", { name: "Judge-Test" })).toHaveAttribute("href", "/admin/judge-test");
-});
-
-test("revealing an address shows it in a dialog, and marking shipped asks first and deletes it", async () => {
-  const calls = fake();
-  const user = userEvent.setup();
-  render("/admin/judges");
-  await user.click(await screen.findByRole("button", { name: "Aktionen für Jo Judge" }));
-  await user.click(await screen.findByRole("menuitem", { name: "Adresse anzeigen" }));
-  const dialog = within(await screen.findByRole("dialog", { name: "Adresse von Jo Judge" }));
-  expect(dialog.getByText("Tintenweg 3")).toBeInTheDocument();
-  expect(dialog.getByText("c/o Laden")).toBeInTheDocument();
-  expect(dialog.getByText("50667 Köln")).toBeInTheDocument();
-  expect(calls.filter((c) => c.method === "POST").map((c) => c.url)).toEqual(["/api/admin/judges/4/kit/reveal"]);
-
-  await user.click(dialog.getByRole("button", { name: "Als versendet markieren" }));
-  const confirm = within(await screen.findByRole("dialog", { name: "Kit an Jo Judge verschickt?" }));
-  expect(confirm.getByText(/Die Adresse wird dabei sofort gelöscht/)).toBeInTheDocument();
-  await user.click(confirm.getByRole("button", { name: "Als versendet markieren" }));
-  await vi.waitFor(() => expect(within(screen.getByText("Jo Judge").closest("tr")!).getByText("Verschickt")).toBeInTheDocument());
-  expect(calls.filter((c) => c.method === "POST").at(-1)?.url).toBe("/api/admin/judges/4/kit/shipped");
-});
-
-test("a judge without an address can't be revealed", async () => {
-  fake();
-  const user = userEvent.setup();
-  render("/admin/judges");
-  await user.click(await screen.findByRole("button", { name: "Aktionen für Neu" }));
-  expect(await screen.findByRole("menuitem", { name: /Adresse anzeigen/ })).toHaveAttribute("aria-disabled", "true");
 });
 
 test("a new test link shows its URL once, with a copy button", async () => {

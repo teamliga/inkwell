@@ -141,7 +141,7 @@ test("a demo account isn't sent to an area it has no role for", async () => {
 test("the bar of a demo site switches: an area makes way, any other page stays", async () => {
   const user = userEvent.setup();
   for (const [pathname, stays] of [
-    ["/judge/kit", false],
+    ["/judge/matches", false],
     ["/match/126", true],
   ] as const) {
     const calls = fakeAuth({ account: { ...kim, email: "judge@example.org" }, site: demoSite });

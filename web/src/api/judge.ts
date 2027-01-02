@@ -31,8 +31,8 @@ export type JudgeMatch = {
 };
 
 // mine and open feed the overview and the claim list; all is the current
-// season's whole calendar, judged how many of its matches the judge saw through.
-export type JudgeMatches = { mine: JudgeMatch[]; open: JudgeMatch[]; all: JudgeMatch[]; judged: number };
+// season's whole calendar.
+export type JudgeMatches = { mine: JudgeMatch[]; open: JudgeMatch[]; all: JudgeMatch[] };
 
 export type JudgeSlot = { id: number; startsAt: string; endsAt: string; note: string | null };
 
@@ -55,10 +55,6 @@ export type JudgeWarning = {
   mine: boolean;
 };
 
-export type Address = { name: string; street: string; extra: string; zip: string; city: string; country: string };
-
-export type Kit = { enabled: boolean; address: Address | null; updatedAt: string | null; shippedAt: string | null };
-
 // An open call for a judge from a Season 4 duel room.
 export type JudgeCall = {
   matchId: number;
@@ -80,7 +76,6 @@ export type JudgeCall = {
 const matchesKey = ["judge", "matches"] as const;
 const callsKey = ["judge", "calls"] as const;
 const slotsKey = ["judge", "slots"] as const;
-const kitKey = ["judge", "kit"] as const;
 
 export function useJudgeMatches() {
   return useQuery({ queryKey: matchesKey, queryFn: ({ signal }) => getJSON<JudgeMatches>("/api/judge/matches", signal) });
@@ -146,19 +141,6 @@ export const useDeleteJudgeSlot = () => useSlotMutation((id: number) => postJSON
 export function useJudgeWarnings() {
   return useQuery({ queryKey: ["judge", "warnings"], queryFn: ({ signal }) => getJSON<JudgeWarning[]>("/api/judge/warnings", signal) });
 }
-
-export function useJudgeKit() {
-  return useQuery({ queryKey: kitKey, queryFn: ({ signal }) => getJSON<Kit>("/api/judge/kit", signal) });
-}
-
-function useKitMutation<V>(fn: (vars: V) => Promise<Kit>) {
-  const client = useQueryClient();
-  return useMutation({ mutationFn: fn, onSuccess: (body) => client.setQueryData(kitKey, body) });
-}
-
-export const useSaveKit = () => useKitMutation((a: Address) => postJSON<Kit>("/api/judge/kit", a));
-
-export const useDeleteKit = () => useKitMutation<void>(() => postJSON<Kit>("/api/judge/kit/delete", {}));
 
 export type JudgeTestQuestion = { id: number; prompt: string; options: string[]; multiple: boolean; points: number };
 

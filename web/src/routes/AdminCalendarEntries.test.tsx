@@ -121,20 +121,9 @@ test("/admin/community is gone", async () => {
   expect(await screen.findByRole("heading", { level: 1, name: "Seite nicht gefunden" })).toBeInTheDocument();
 });
 
-test("audit entries from the removed Community area keep their German labels", () => {
+test("audit entries about calendar entries have German labels", () => {
   const actions: Record<string, string> = de.admin.activity.actions;
   for (const a of [
-    "community.store_create",
-    "community.store_update",
-    "community.store_delete",
-    "community.event_create",
-    "community.event_update",
-    "community.event_delete",
-    "community.results",
-    "community.player_rename",
-    "community.player_link",
-    "community.player_unlink",
-    "community.player_erase",
     "calendar.create",
     "calendar.update",
     "calendar.delete",

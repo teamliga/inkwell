@@ -86,7 +86,7 @@ func TestOverlayFollowsADuel(t *testing.T) {
 	}
 	got := timers()
 	if len(got) != 2 || !got[0].Running || got[0].ElapsedMs != (15*time.Minute).Milliseconds() || got[1].Table != 2 ||
-		got[1].ElapsedMs != (5*time.Minute).Milliseconds() || got[0].ExtraTurnsTotal != 5 {
+		got[1].ElapsedMs != (5*time.Minute).Milliseconds() {
 		t.Errorf("clocks of round 1: %+v", got)
 	}
 	do(f.mb, `{"type":"choose","table":1,"game":2,"onPlay":"b"}`)
@@ -157,24 +157,11 @@ func TestOverlayFollowsASemifinalToTheCaptainsGame(t *testing.T) {
 
 	do(f.ma, `{"type":"captain","player":1}`)
 	do(f.mb, `{"type":"captain","player":12}`)
-	if got := clocks("captains named", 5); got[0].Running || got[0].ExtraTurnsTotal != 0 {
+	if got := clocks("captains named", 5); got[0].Running {
 		t.Errorf("clock of the captains' game: %+v", got[0])
 	}
 	o := decode[duelOverlayResp](t, post(t, f.a, "/api/overlay", `{"secret":"inkwell-demo-overlay"}`).Body.Bytes())
 	if len(o.Lore) != 5 || o.Duel.Phase != draft.DuelPhaseDecider || len(o.Duel.Tables) != 5 || o.Duel.Tables[4].A.Player == nil {
 		t.Errorf("overlay of the captains' game: %+v, lore %v", o.Duel, o.Lore)
-	}
-}
-
-func TestOverlayStaysUpWithoutTheDuelRoom(t *testing.T) {
-	f := streamedDuelAPI(t)
-	exec(t, f.a.store, "DROP TABLE team_deputies")
-	rec := post(t, f.a, "/api/overlay", `{"secret":"inkwell-demo-overlay"}`)
-	wantStatus(t, rec, http.StatusOK, "")
-	if o := decode[duelOverlayResp](t, rec.Body.Bytes()); o.Match.Format != "dach2027" || o.Duel != nil {
-		t.Errorf("overlay without a room: %s", rec.Body)
-	}
-	if got := getJSON[timerJSON](t, f.a, "/api/public/match/1/timer"); got.Tables == nil || len(*got.Tables) != 0 {
-		t.Errorf("timer without a room: %+v", got)
 	}
 }
