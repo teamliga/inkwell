@@ -99,16 +99,19 @@ func (s *Store) DeleteChat(ctx context.Context, matchID, id int64, by *int64) er
 
 // PruneMatchChat deletes the chat of matches more than ChatRetentionDays past:
 // past their date, else the end of their matchday, else, once they have a
-// result, the chat's last message.
+// result, the chat's last message. Without any of these the chat goes
+// ChatUndatedMonths after its last message.
 func (s *Store) PruneMatchChat(ctx context.Context, now time.Time) (int64, error) {
 	var n int64
 	err := s.writeAuth(ctx, func(tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx, `DELETE FROM match_chat WHERE match_id IN (
 			SELECT m.id FROM matches m LEFT JOIN matchdays md ON md.id = m.matchday_id
 			WHERE m.id IN (SELECT match_id FROM match_chat)
-			  AND coalesce(m.scheduled_at, md.date_to || 'T23:59:59Z',
-			               CASE WHEN m.has_result THEN (SELECT max(created_at) FROM match_chat c WHERE c.match_id = m.id) END) < ?)`,
-			stamp(now.AddDate(0, 0, -ChatRetentionDays)))
+			  AND (coalesce(m.scheduled_at, md.date_to || 'T23:59:59Z',
+			               CASE WHEN m.has_result THEN (SELECT max(created_at) FROM match_chat c WHERE c.match_id = m.id) END) < ?1
+			  OR m.scheduled_at IS NULL AND md.date_to IS NULL AND NOT m.has_result
+			     AND (SELECT max(created_at) FROM match_chat c WHERE c.match_id = m.id) < ?2))`,
+			stamp(now.AddDate(0, 0, -ChatRetentionDays)), stamp(now.AddDate(0, -ChatUndatedMonths, 0)))
 		if err != nil {
 			return err
 		}

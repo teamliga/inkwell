@@ -41,6 +41,7 @@ func TestDraftNamesOnlyWhatIsOn(t *testing.T) {
 // The forms tell people how long their data is kept, next to a link to the
 // privacy policy, so both have to name the periods the code applies.
 func TestFormsNameTheSamePeriods(t *testing.T) {
+	words := map[int]string{2: "zwei", 3: "drei", 4: "vier", 6: "sechs"}
 	for _, form := range []struct {
 		file, text string
 		times      int
@@ -49,6 +50,9 @@ func TestFormsNameTheSamePeriods(t *testing.T) {
 		{"extras.ts", fmt.Sprintf("löschen deine Angaben %d Tage nach der Entscheidung über deine Bewerbung, spätestens nach %d Tagen.",
 			store.RecruitHandledDays, store.RecruitOpenDays), 2},
 		{"extras.ts", fmt.Sprintf("Judge-Test mit Name, E-Mail-Adresse und Ergebnis löschen wir nach %d Tagen.", store.JudgeTestKeepDays), 1},
+		{"admin.ts", fmt.Sprintf("Entsperren geht %s Monate lang", words[store.UnusedAccountMonths]), 1},
+		{"admin.ts", fmt.Sprintf("wird das Konto nach %s Monaten gelöscht", words[store.UnusedAccountMonths]), 1},
+		{"adminSurveys.ts", fmt.Sprintf("Die Antworten bleiben %s Jahre gespeichert", words[store.SurveyAnswerYears]), 1},
 	} {
 		b, err := os.ReadFile("../../web/src/i18n/de/" + form.file)
 		if err != nil {

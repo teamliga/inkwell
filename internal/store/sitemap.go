@@ -7,8 +7,8 @@ import (
 // What /sitemap.xml lists: the public pages of teams, players, matches with a
 // published result, public streamer profiles and the static pages.
 
-func column[T any](ctx context.Context, q querier, query string) ([]T, error) {
-	rows, err := q.QueryContext(ctx, query)
+func column[T any](ctx context.Context, q querier, query string, args ...any) ([]T, error) {
+	rows, err := q.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}

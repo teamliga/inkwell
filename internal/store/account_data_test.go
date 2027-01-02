@@ -241,6 +241,9 @@ func TestPruneAuditLog(t *testing.T) {
 		{"team.update", now.AddDate(0, 0, -AuditLoginDays-1)},
 		{"judge_test.submit", now.AddDate(0, 0, -AuditJudgeTestDays-1)},
 		{"judge_test.submit", now.AddDate(0, 0, -AuditJudgeTestDays+1)},
+		{"warning.create", now.AddDate(-WarningKeepYears, 0, -1)},
+		{"room.warning", now.AddDate(-WarningKeepYears, 0, -1)},
+		{"deduction.create", now.AddDate(-WarningKeepYears, 0, 1)},
 		{"team.create", now.AddDate(-AuditKeepYears, 0, -1)},
 		{"tournament.rating_season", now.AddDate(-AuditKeepYears, 0, -1)},
 	} {
@@ -249,10 +252,10 @@ func TestPruneAuditLog(t *testing.T) {
 		}
 	}
 	n, err := s.PruneAuditLog(ctx, now)
-	if err != nil || n != 4 {
+	if err != nil || n != 6 {
 		t.Fatalf("pruned %d, %v", n, err)
 	}
-	if got := strings.Join(names(t, s.db, "SELECT action FROM audit_log ORDER BY id"), " "); got != "account.login_failed team.update judge_test.submit tournament.rating_season" {
+	if got := strings.Join(names(t, s.db, "SELECT action FROM audit_log ORDER BY id"), " "); got != "account.login_failed team.update judge_test.submit deduction.create tournament.rating_season" {
 		t.Errorf("kept %s", got)
 	}
 }
