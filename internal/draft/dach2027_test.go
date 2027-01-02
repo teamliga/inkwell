@@ -413,9 +413,6 @@ func TestDuelGames(t *testing.T) {
 	duelIs(t, duelDo(r, mgrA, kickoff, duelGame(1, 1, "draw")), ErrWinner)
 	duelMust(t, r, reporterB, kickoff, duelGame(1, 1, SideA))
 	duelIs(t, duelDo(r, mgrB, kickoff, duelGame(1, 1, SideA)), ErrUnchanged)
-	// Play or draw from game 2 on is settled at the table, for an admin too.
-	duelIs(t, duelDo(r, mgrB, kickoff, DuelCommand{Type: ActChoose, Table: 1, Game: 2, OnPlay: SideA}), ErrPolicy)
-	duelIs(t, duelDo(r, duelAdmin, kickoff, DuelCommand{Type: ActChoose, Table: 1, Game: 2, OnPlay: SideA}), ErrPhase)
 	duelMust(t, r, mgrA, kickoff, duelGame(1, 2, SideB))
 	if g := ProjectDuel(*r, duelState(t, r, kickoff), mgrA, kickoff).Tables[0]; g.Games[0].OnPlay == nil || *g.Games[0].OnPlay != SideA ||
 		g.Games[1].OnPlay != nil || g.NextOnPlay != nil {
@@ -658,10 +655,7 @@ func TestDuelKnockoutDecider(t *testing.T) {
 		t.Fatalf("decider %+v", d)
 	}
 	duelMust(t, r, mgrA, after, DuelCommand{Type: ActStart, Table: DeciderTable})
-	duelIs(t, duelDo(r, mgrA, after, duelGame(DeciderTable, 1, SideA)), ErrChoice)
-	duelIs(t, duelDo(r, mgrA, after, DuelCommand{Type: ActChoose, Table: DeciderTable, Game: 1, OnPlay: SideA}), ErrPolicy)
 	duelIs(t, duelDo(r, mgrA, after, DuelCommand{Type: ActTime, Table: DeciderTable}), ErrPhase)
-	duelMust(t, r, duelAdmin, after, DuelCommand{Type: ActChoose, Table: DeciderTable, Game: 1, OnPlay: SideB})
 	duelMust(t, r, mgrB, after, duelGame(DeciderTable, 1, SideB))
 	s = duelState(t, r, after)
 	res := s.Result()
@@ -670,9 +664,8 @@ func TestDuelKnockoutDecider(t *testing.T) {
 		t.Fatalf("after decider: %s %+v", s.Phase, res)
 	}
 	duelIs(t, duelDo(r, mgrA, after, duelGame(DeciderTable, 2, SideA)), ErrGame)
-	duelMust(t, r, duelAdmin, after, DuelCommand{Type: ActVoid, Table: DeciderTable, Game: 1})
-	if on := duelState(t, r, after).decider().OnPlay(1); on != SideB {
-		t.Errorf("voiding the decider's game drops who starts: %q", on)
+	if g := s.decider().Games[0]; g.OnPlay != "" {
+		t.Errorf("the decider's start is recorded: %q", g.OnPlay)
 	}
 }
 

@@ -160,7 +160,6 @@ function TableCard({ view, table, now, dialog }: { view: DuelView; table: DuelTa
   const admin = view.viewer.role === "admin";
   const earlierRoundOpen = table.round === 2 && view.tables.some((tb) => tb.round === 1 && !tb.done);
   const lastWinner = table.games.at(-1)?.winner;
-  const deciderChoice = running && table.no > 4 && table.nextOnPlay === null;
   const timed = table.no <= 4;
   const callsTime = running && timed && can(view, "time") && (overtime || admin);
   const revision = view.result?.revision;
@@ -209,27 +208,13 @@ function TableCard({ view, table, now, dialog }: { view: DuelView; table: DuelTa
             {timed ? t.overtime : t.deciderOvertime}
           </p>
         )}
-        {deciderChoice && (
-          <div className="flex flex-col gap-2">
-            <p className="text-sm text-muted">{t.deciderChoice}</p>
-            {admin && can(view, "choose") && (
-              <div className="flex flex-wrap gap-2">
-                {sides.map((side) => (
-                  <Button key={side} size="sm" variant="secondary" disabled={send.isPending} onClick={() => send.mutate({ type: "choose", table: table.no, game: next, onPlay: side })}>
-                    {t.starts(playerName(view, table, side))}
-                  </Button>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-        {running && !deciderChoice && (
+        {running && (
           <div className="flex flex-col gap-2 rounded-xl border border-border bg-surface-2 p-3">
             <p className="text-sm text-muted">
               {t.game(next)}
               {table.nextOnPlay
                 ? ` · ${t.onPlay(playerName(view, table, table.nextOnPlay))}`
-                : lastWinner && ` · ${t.loserChooses(playerName(view, table, other(lastWinner)))}`}
+                : ` · ${lastWinner ? t.loserChooses(playerName(view, table, other(lastWinner))) : t.startAtTable}`}
             </p>
             {can(view, "game") && (
               <div className="flex flex-wrap gap-2">

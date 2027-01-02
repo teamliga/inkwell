@@ -102,7 +102,6 @@ type duelCommandJSON struct {
 	Table      int                 `json:"table"`
 	Game       int                 `json:"game"`
 	Winner     string              `json:"winner"`
-	OnPlay     string              `json:"onPlay"`
 	Value      int                 `json:"value"`
 	Revision   int64               `json:"revision"`
 	Note       string              `json:"note"`
@@ -147,7 +146,7 @@ func (a *API) duelPost(w http.ResponseWriter, r *http.Request) error {
 		return BadRequest("Die Notiz ist zu lang (höchstens " + strconv.Itoa(maxNote) + " Zeichen).").On("note")
 	}
 	cmd := draft.DuelCommand{Type: req.Type, Team: req.Team, Lineup: req.Lineup, Player: req.Player, Table: req.Table,
-		Game: req.Game, Winner: req.Winner, OnPlay: req.OnPlay, Value: req.Value, Revision: req.Revision, Note: req.Note,
+		Game: req.Game, Winner: req.Winner, Value: req.Value, Revision: req.Revision, Note: req.Note,
 		Escalation: req.Escalation}
 	ctx := r.Context()
 	done, err := a.store.DuelCommand(ctx, id, cmd, who, a.now())
@@ -408,8 +407,6 @@ func duelRefusal(err error) error {
 		return BadRequest("Dieses Spiel kann jetzt nicht eingetragen werden.").On("game")
 	case errors.Is(err, draft.ErrWinner):
 		return BadRequest("Wähle a oder b.").On("winner")
-	case errors.Is(err, draft.ErrChoice):
-		return Conflict("Erst legt die Ligaleitung fest, wer das Kapitäns-Bo1 beginnt.")
 	case errors.Is(err, draft.ErrTooEarly):
 		return Conflict("Nach Zeit endet ein Tisch erst, wenn seine 60 Minuten und die Zusatzzüge gespielt sind.")
 	case errors.Is(err, draft.ErrRevision):

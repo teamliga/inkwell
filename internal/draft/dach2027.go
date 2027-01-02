@@ -79,7 +79,6 @@ const (
 	ActCheckIn         = "check_in"
 	ActSeat            = "seat"
 	ActStart           = "start"
-	ActChoose          = "choose"
 	ActTime            = "time"
 	ActEscalate        = "escalate"
 	ActTakeEscalation  = "take_escalation"
@@ -94,7 +93,7 @@ const (
 	ActVoidConcession  = "void_concession"
 )
 
-var duelActions = []string{ActOpen, ActLineup, ActCheckIn, ActRoll, ActSeat, ActStart, ActChoose, ActGame,
+var duelActions = []string{ActOpen, ActLineup, ActCheckIn, ActRoll, ActSeat, ActStart, ActGame,
 	ActVoid, ActTime, ActEscalate, ActTakeEscalation, ActCloseEscalation, ActCaptain, ActConfirm, ActDispute, ActCloseDispute,
 	ActNoShow, ActVoidNoShow, ActConcede, ActVoidConcession, ActReset}
 
@@ -177,7 +176,6 @@ type DuelCommand struct {
 	Table  int
 	Game   int
 	Winner string
-	OnPlay string
 	// The die for roll.
 	Value int
 	// The result revision the actor saw: confirm, no_show, void_no_show,
@@ -197,7 +195,6 @@ var (
 	ErrPlayer   = errors.New("draft: player can't take this place")
 	ErrStarted  = errors.New("draft: table already started")
 	ErrNotReady = errors.New("draft: table can't start yet")
-	ErrChoice   = errors.New("draft: an admin sets who starts the decider first")
 	ErrTooEarly = errors.New("draft: a table ends on time only after its 60 minutes")
 	ErrRevision = errors.New("draft: that result revision is no longer current")
 	ErrDisputed = errors.New("draft: the result is disputed")
@@ -308,8 +305,8 @@ type DuelTable struct {
 	// The side whose player conceded the Bo3, "" if none did.
 	Conceded string
 	Games    []DuelGame
-	// Who starts a game not reported yet, by game number: the decider's, and
-	// games 2 and 3 in rooms from when the loser's choice was recorded.
+	// Who starts a game not reported yet, by game number, in rooms from when
+	// that was recorded for the decider and games 2 and 3.
 	Choices map[int]string
 }
 
@@ -390,9 +387,9 @@ func (t DuelTable) Outcome() string {
 	return ""
 }
 
-// OnPlay is who is on the play in game no: the blind side in game 1, an
-// admin's choice in the decider. From game 2 on the previous game's loser
-// chooses at the table (§4.2), which isn't recorded: "".
+// OnPlay is who is on the play in game no: the blind side in game 1.
+// "" for later games, where the loser chooses at the table (§4.2), and for the
+// decider, whose start the captains settle there; neither is recorded.
 func (t DuelTable) OnPlay(no int) string {
 	if g := slices.IndexFunc(t.Games, func(g DuelGame) bool { return g.No == no }); g >= 0 {
 		return t.Games[g].OnPlay
@@ -1131,12 +1128,6 @@ func (s DuelState) allowed(act string, a DuelActor, now time.Time) error {
 		}
 	case ActStart:
 		return need(RightReport, DuelPhasePlaying, DuelPhaseDecider)
-	case ActChoose:
-		// Who is on the play in the decider's one game is undecided.
-		if a.Role == RoleTeam {
-			return ErrPolicy
-		}
-		return need(RightReport, DuelPhaseDecider)
 	case ActGame, ActVoid:
 		if admin {
 			return need(RightReport, DuelPhasePlaying, DuelPhaseDecider, DuelPhaseReview, DuelPhasePublished)
@@ -1375,20 +1366,6 @@ func (s DuelState) command(cmd DuelCommand, a DuelActor, now time.Time) (Event, 
 			return Event{}, ErrNotReady
 		}
 		return event(EvTableStart, nil, by, now, tableP{t.No}), nil
-	case ActChoose:
-		t, err := tableOf(cmd.Table)
-		if err != nil {
-			return Event{}, err
-		}
-		switch {
-		case t.No != DeciderTable || t.StartedAt == nil || t.Done() || cmd.Game != 1:
-			return Event{}, ErrGame
-		case cmd.OnPlay != SideA && cmd.OnPlay != SideB:
-			return Event{}, ErrWinner
-		case t.OnPlay(1) != "":
-			return Event{}, ErrUnchanged
-		}
-		return event(EvPlayChoice, nil, by, now, choiceP{t.No, 1, cmd.OnPlay}), nil
 	case ActGame:
 		t, err := tableOf(cmd.Table)
 		if err != nil {
@@ -1412,8 +1389,6 @@ func (s DuelState) command(cmd DuelCommand, a DuelActor, now time.Time) (Event, 
 			return Event{}, ErrGame
 		case t.StartedAt == nil || t.Done():
 			return Event{}, ErrGame
-		case t.No == DeciderTable && t.OnPlay(cmd.Game) == "":
-			return Event{}, ErrChoice
 		}
 		return event(EvGame, nil, by, now, duelGameP{t.No, cmd.Game, cmd.Winner}), nil
 	case ActVoid:

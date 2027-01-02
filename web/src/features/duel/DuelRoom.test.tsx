@@ -821,17 +821,18 @@ test("a level championship duel asks for captains without saying whom the other 
   await waitFor(() => expect(posts(calls)).toEqual([{ type: "captain", player: 11 }]));
 });
 
-test("only an admin decides who starts the captains' Bo1", async () => {
+test("the captains settle who starts their Bo1 at the table; a team reports it at once", async () => {
   const decider = running(5, { blind: null, nextOnPlay: null, a: { player: person("Ben Bär") }, b: { player: person("Fee Fuchs") } });
   const calls = stub({
-    "GET /api/duel/7": view({ phase: "decider", viewer: { role: "admin", side: null, can: ["choose", "game"] }, tables: [decider] }),
+    "GET /api/duel/7": view({ phase: "decider", viewer: { role: "team", side: "a", can: ["game"] }, tables: [decider] }),
     "POST /api/duel/7": view({ seq: 33 }),
   });
   const user = userEvent.setup();
   renderWithProviders(<DuelRoom matchId={7} />);
   const card = await screen.findByRole("group", { name: "Kapitäns-Bo1" });
-  await user.click(within(card).getByRole("button", { name: "Fee Fuchs beginnt" }));
-  await waitFor(() => expect(posts(calls)).toEqual([{ type: "choose", table: 5, game: 1, onPlay: "b" }]));
+  expect(card).toHaveTextContent("Wer beginnt, klären die Kapitäne am Tisch");
+  await user.click(within(card).getByRole("button", { name: "Spiel 1: Fee Fuchs gewinnt" }));
+  await waitFor(() => expect(posts(calls)).toEqual([{ type: "game", table: 5, game: 1, winner: "b" }]));
 });
 
 test("a published duel shows both full lists to everyone", async () => {
