@@ -1,8 +1,12 @@
 package legal
 
 import (
+	"fmt"
+	"os"
 	"strings"
 	"testing"
+
+	"inkwell/internal/store"
 )
 
 func TestDraft(t *testing.T) {
@@ -30,6 +34,28 @@ func TestDraftNamesOnlyWhatIsOn(t *testing.T) {
 		}
 		if strings.Contains(off, s) {
 			t.Errorf("%s is named though it is off", s)
+		}
+	}
+}
+
+// The forms tell people how long their data is kept, next to a link to the
+// privacy policy, so both have to name the periods the code applies.
+func TestFormsNameTheSamePeriods(t *testing.T) {
+	for _, form := range []struct {
+		file, text string
+		times      int
+	}{
+		{"contact.ts", fmt.Sprintf("löschen sie %d Tage nach der Bearbeitung, spätestens nach %d Jahren.", store.ContactHandledDays, store.ContactKeepYears), 1},
+		{"extras.ts", fmt.Sprintf("löschen deine Angaben %d Tage nach der Entscheidung über deine Bewerbung, spätestens nach %d Tagen.",
+			store.RecruitHandledDays, store.RecruitOpenDays), 2},
+		{"extras.ts", fmt.Sprintf("Judge-Test mit Name, E-Mail-Adresse und Ergebnis löschen wir nach %d Tagen.", store.JudgeTestKeepDays), 1},
+	} {
+		b, err := os.ReadFile("../../web/src/i18n/de/" + form.file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n := strings.Count(string(b), form.text); n != form.times {
+			t.Errorf("%s says %q %d times, want %d", form.file, form.text, n, form.times)
 		}
 	}
 }

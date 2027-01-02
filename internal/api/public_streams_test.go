@@ -60,20 +60,24 @@ func TestPublicStreams(t *testing.T) {
 		t.Fatalf("Saison 1 = %v", old.Streams)
 	}
 
-	exec(t, s, "UPDATE streamers SET public = 0 WHERE id = 2")
+	exec(t, s, "UPDATE streamers SET public = 0 WHERE id = 2; UPDATE streams SET co_streamer = 'Kim' WHERE match_id = 123")
 	rec = get(t, a, "/api/public/streams")
 	var hidden struct {
 		Streams []struct {
 			MatchID      int64        `json:"matchId"`
-			MainStreamer string       `json:"mainStreamer"`
+			MainStreamer *string      `json:"mainStreamer"`
+			CoStreamer   *string      `json:"coStreamer"`
 			Streamer     *teamRefJSON `json:"streamer"`
 		} `json:"streams"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &hidden); err != nil {
 		t.Fatal(err)
 	}
-	if hidden.Streams[1].MatchID != 123 || hidden.Streams[1].Streamer != nil {
-		t.Fatalf("stream of a hidden profile = %+v", hidden.Streams[1])
+	if h := hidden.Streams[1]; h.MatchID != 123 || h.Streamer != nil || h.MainStreamer != nil || h.CoStreamer != nil {
+		t.Fatalf("stream of a hidden profile = %+v", h)
+	}
+	if strings.Contains(rec.Body.String(), "Funkenfee") {
+		t.Fatalf("a hidden streamer is named: %s", rec.Body)
 	}
 }
 

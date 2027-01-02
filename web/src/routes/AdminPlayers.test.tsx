@@ -254,6 +254,7 @@ test("a player who played is anonymised on request, after typing their name", as
   await user.click(await screen.findByRole("button", { name: "Aktionen für Mira Tinte" }));
   await user.click(await screen.findByRole("menuitem", { name: "Anonymisieren" }));
   const dialog = within(await screen.findByRole("dialog", { name: "Mira Tinte anonymisieren?" }));
+  expect(dialog.getByText(/Freie Texte anderer musst du selbst prüfen/)).toBeInTheDocument();
   const button = dialog.getByRole("button", { name: "Endgültig anonymisieren" });
   expect(button).toBeDisabled();
   await user.type(dialog.getByLabelText("Zur Bestätigung „Mira Tinte“ eingeben"), "Mira Tinte");

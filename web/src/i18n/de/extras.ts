@@ -70,7 +70,11 @@ export const extras = {
     streamLabel: "Dein Kanal (optional)",
     messageLabel: "Ein paar Worte zu dir (optional)",
     honeypot: "Nicht ausfüllen",
-    privacy: "Wir speichern deine Angaben, bis wir über deine Bewerbung entschieden haben, längstens 180 Tage. Mehr dazu in der",
+    privacy: {
+      judge:
+        "Wir löschen deine Angaben 90 Tage nach der Entscheidung über deine Bewerbung, spätestens nach 180 Tagen. Deinen beantworteten Judge-Test mit Name, E-Mail-Adresse und Ergebnis löschen wir nach 365 Tagen. Mehr dazu in der",
+      streamer: "Wir löschen deine Angaben 90 Tage nach der Entscheidung über deine Bewerbung, spätestens nach 180 Tagen. Mehr dazu in der",
+    },
     privacyLink: "Datenschutzerklärung",
     send: "Bewerbung abschicken",
     sending: "Wird gesendet …",

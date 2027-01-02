@@ -683,7 +683,9 @@ function EraseDialog({ player, onDone }: { player: AdminPlayer; onDone: () => vo
           },
         })
       }
-    />
+    >
+      <p className="text-sm">{t.eraseByHand}</p>
+    </ConfirmDialog>
   );
 }
 

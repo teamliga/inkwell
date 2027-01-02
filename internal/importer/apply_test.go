@@ -608,6 +608,22 @@ func TestApplyLeavesAnErasedPlayerAlone(t *testing.T) {
 	if got := db.query(t, "SELECT count(*) FROM players WHERE slug = 'nova'"); got != "0" {
 		t.Fatalf("nova is back: %s", got)
 	}
+	if got := db.query(t, "SELECT count(*) FROM players WHERE instr(source_id, 'nova') > 0"); got != "0" {
+		t.Fatal("the source key still holds the name")
+	}
+	if got := db.query(t, "SELECT count(*), count(name) FROM deck_submissions WHERE player_id = "+strconv.FormatInt(id, 10)); got != "1|0" {
+		t.Fatalf("decks and their names after the import: %s", got)
+	}
+	// The plan's nova is still the erased row, so the same import again finds
+	// nothing new and nothing left over.
+	if diff, err = Apply(ctx, db.st, plan, sink, false); err != nil {
+		t.Fatal(err)
+	}
+	for _, td := range diff.Tables {
+		if len(td.Added)+len(td.Changed)+len(td.Removed)+len(td.Stale) > 0 {
+			t.Errorf("%s: added %v, changed %v, removed %v, stale %v", td.Table, td.Added, td.Changed, td.Removed, td.Stale)
+		}
+	}
 	if got := db.query(t, "SELECT count(*) FROM rosters WHERE player_id = "+strconv.FormatInt(id, 10)); got != before || got == "0" {
 		t.Fatalf("rosters %s, were %s", got, before)
 	}

@@ -299,3 +299,28 @@ func TestQualifierPhotoOrdersUndatedTournamentsByCreation(t *testing.T) {
 		t.Fatalf("cy doesn't follow the newer tournament's team: %v %v", ok, err)
 	}
 }
+
+func TestErasePlayerClearsTheirDecksNames(t *testing.T) {
+	s, _ := roomLeague(t, "regular")
+	mustExec(t, s, `
+		UPDATE players SET source_id = 'player:p1' WHERE id = 1;
+		INSERT INTO tournaments (id, slug, name, rounds_total, created_at) VALUES (1, 'quali', 'Quali', 3, '2026-09-01T00:00:00Z');
+		INSERT INTO participants (id, tournament_id, team_id, seed, created_at) VALUES (1, 1, 1, 1, '2026-09-01T00:00:00Z');
+		INSERT INTO t_decks (participant_id, slot, player_id, name, inks, list, submitted_at) VALUES
+			(1, 1, 1, 'P1s Deck', 'amber_steel', '', '2026-09-01T00:00:00Z'), (1, 2, 2, 'P2s Deck', 'amber_steel', '', '2026-09-01T00:00:00Z');
+		UPDATE deck_submissions SET name = 'Deck von ' || player_id`)
+	if _, err := s.ErasePlayer(context.Background(), 1, nil); err != nil {
+		t.Fatal(err)
+	}
+	for _, table := range []string{"t_decks", "deck_submissions"} {
+		if got := rows(t, s, "SELECT count(*) > 0, count(name) FROM "+table+" WHERE player_id = 1"); got != "1 0" {
+			t.Errorf("%s of the erased player: %s", table, got)
+		}
+		if got := rows(t, s, "SELECT count(*) > 0, count(*) = count(name) FROM "+table+" WHERE player_id = 2"); got != "1 1" {
+			t.Errorf("%s of a teammate: %s", table, got)
+		}
+	}
+	if got := rows(t, s, "SELECT source_id = '"+ErasedSourceID("player:p1")+"' FROM players WHERE id = 1"); got != "1" {
+		t.Errorf("source id after erasing: %s", rows(t, s, "SELECT source_id FROM players WHERE id = 1"))
+	}
+}

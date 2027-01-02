@@ -12,7 +12,8 @@ import (
 // The public stream pages: the season's streams (/api/public/streams, in the
 // original's shape), the streamer team and a streamer's profile, and their
 // photos. Discord never shows here; photo, bio and links only once the
-// streamer agreed.
+// streamer agreed, and nobody on a stream is named while its streamer's
+// profile is hidden.
 
 func (a *API) routePublicStreams() {
 	a.mux.Handle("GET /api/public/streams", a.cached(handlerFunc(a.publicStreams)))
@@ -30,7 +31,7 @@ type publicStreamJSON struct {
 	TeamAName    string       `json:"teamAName"`
 	TeamBName    string       `json:"teamBName"`
 	Pairing      string       `json:"pairing"`
-	MainStreamer string       `json:"mainStreamer"`
+	MainStreamer *string      `json:"mainStreamer"`
 	CoStreamer   *string      `json:"coStreamer"`
 	ChannelType  *string      `json:"channelType"`
 	StreamURL    *string      `json:"streamUrl"`
@@ -69,13 +70,14 @@ func itoaPtr(n *int) *string {
 func toPublicStream(p store.PublicStream) publicStreamJSON {
 	out := publicStreamJSON{
 		ID: p.MatchID, MatchID: p.MatchID, StreamDate: berlinDate(p.ScheduledAt), Division: itoaPtr(p.Division), Spieltag: itoaPtr(p.MatchdayNo),
-		TeamAName: p.TeamA.Name, TeamBName: p.TeamB.Name, Pairing: p.TeamA.Name + " - " + p.TeamB.Name, MainStreamer: p.Streamer.Name,
-		CoStreamer: p.CoStreamer, ChannelType: p.Channel, StreamURL: p.StreamURL, VodURL: p.VodURL, ScheduledAt: p.ScheduledAt,
+		TeamAName: p.TeamA.Name, TeamBName: p.TeamB.Name, Pairing: p.TeamA.Name + " - " + p.TeamB.Name,
+		ChannelType: p.Channel, StreamURL: p.StreamURL, VodURL: p.VodURL, ScheduledAt: p.ScheduledAt,
 		DACH: p.DACH, IsLive: p.IsLive, InReview: p.InReview, HasResult: p.HasResult,
 		TeamA: teamRefJSON{p.TeamA.Slug, p.TeamA.Name}, TeamB: teamRefJSON{p.TeamB.Slug, p.TeamB.Name},
 	}
 	if p.Public {
 		out.Streamer = &teamRefJSON{p.Streamer.Slug, p.Streamer.Name}
+		out.MainStreamer, out.CoStreamer = &p.Streamer.Name, p.CoStreamer
 	}
 	return out
 }

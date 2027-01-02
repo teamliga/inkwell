@@ -153,7 +153,7 @@ function StreamCard({ stream: s }: { stream: PublicStream }) {
           {!s.isLive && date && <span className="text-muted tabular-nums">{date}</span>}
         </h2>
         <p className="mt-1 font-display text-xl break-words">{s.pairing}</p>
-        <p className="text-sm text-muted">{f.by(s.mainStreamer)}</p>
+        {s.mainStreamer && <p className="text-sm text-muted">{f.by(s.mainStreamer)}</p>}
       </div>
       <div className="flex flex-wrap gap-2">
         {s.streamUrl && <ExternalLink href={s.streamUrl} label={f.watch} primary={s.isLive} />}

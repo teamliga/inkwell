@@ -95,7 +95,7 @@ function ApplyForm({ token, kind }: { token: string; kind: RecruitKind }) {
             </label>
           </div>
           <p className="text-sm text-muted">
-            {t.privacy} <Link to="/datenschutz" className="underline">{t.privacyLink}</Link>.
+            {t.privacy[kind]} <Link to="/datenschutz" className="underline">{t.privacyLink}</Link>.
           </p>
           <FormError>{formError(err, fields)}</FormError>
           <div>
