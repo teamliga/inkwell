@@ -830,6 +830,12 @@ test("a level championship duel asks for captains without saying whom the other 
   await waitFor(() => expect(posts(calls)).toEqual([{ type: "captain", player: 11 }]));
 });
 
+test("naming a captain says so when the roster can't be loaded", async () => {
+  stub({ "GET /api/duel/7": view({ phase: "decider", viewer: { role: "admin", side: null, can: ["captain"] }, captainsNamed: { a: false, b: false } }) });
+  renderWithProviders(<DuelRoom matchId={7} />);
+  expect(await screen.findByText("Der Kader konnte nicht geladen werden.")).toBeInTheDocument();
+});
+
 test("a team can enter who starts a game and take it back, but not for game 1", async () => {
   const playing = (nextOnPlay: "a" | null) =>
     view({

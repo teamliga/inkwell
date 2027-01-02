@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useDuelOptions, type DuelResult, type DuelSide, type DuelView } from "../../api/duel";
 import { de } from "../../i18n/de";
 import { formatDateTime } from "../../lib/format";
-import { Badge, Button, Select, type BadgeTone } from "../../ui";
+import { Badge, Button, FormError, Select, type BadgeTone } from "../../ui";
 import { DialogSwitch, useDialog } from "../admin/useDialog";
 import { RoomPanel } from "../draft/parts";
 import { CommandDialog } from "./CommandDialog";
@@ -188,6 +188,7 @@ export function Captains({ view }: { view: DuelView }) {
           onPick={(player, name) => dialog.open("captain", { side, player, name })}
         />
       ))}
+      {editors.length > 0 && options.isError && <FormError>{t.lineup.noOptions}</FormError>}
       <DialogSwitch
         dialog={dialog}
         views={{

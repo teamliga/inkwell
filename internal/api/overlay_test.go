@@ -158,4 +158,15 @@ func TestOverlayFollowsASemifinalToTheCaptainsGame(t *testing.T) {
 	if len(o.Lore) != 5 || o.Duel.Phase != draft.DuelPhaseDecider || len(o.Duel.Tables) != 5 || o.Duel.Tables[4].A.Player == nil {
 		t.Errorf("overlay of the captains' game: %+v, lore %v", o.Duel, o.Lore)
 	}
+
+	do(f.ma, `{"type":"start","table":5}`, `{"type":"game","table":5,"game":1,"winner":"a"}`)
+	for _, who := range [][]string{f.ma, f.mb} {
+		v := decode[draft.DuelView](t, get(t, f.a, "/api/duel/1", who...).Body.Bytes())
+		do(who, fmt.Sprintf(`{"type":"confirm","revision":%d}`, v.Result.Revision))
+	}
+	captains := sqlString(t, f.a.store, `SELECT coalesce(group_concat(d.player_id, ','), '') FROM dach_result_tables t
+		JOIN deck_submissions d ON d.id IN (t.deck_a, t.deck_b) WHERE t.table_no = 5`)
+	if captains != "1,12" && captains != "12,1" {
+		t.Errorf("the published captains' game has the decks of players %q, want 1 and 12", captains)
+	}
 }

@@ -526,10 +526,7 @@ func duelPublication(r draft.DuelRoom, st draft.DuelState, e draft.Event, actor 
 			continue
 		}
 		dt := DachTable{No: t.No, PlayerA: duelPtr(t.PlayerA), PlayerB: duelPtr(t.PlayerB), Outcome: t.Outcome(),
-			Forfeit: t.Conceded}
-		if t.No <= draft.DuelTables {
-			dt.DeckA, dt.DeckB = deckOf(draft.SideA, t.PlayerA), deckOf(draft.SideB, t.PlayerB)
-		}
+			Forfeit: t.Conceded, DeckA: deckOf(draft.SideA, t.PlayerA), DeckB: deckOf(draft.SideB, t.PlayerB)}
 		for _, g := range t.Games {
 			dt.Games = append(dt.Games, DachGame{No: g.No, Winner: g.Winner, OnPlay: g.OnPlay})
 		}

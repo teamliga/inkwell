@@ -1373,6 +1373,9 @@ func (s DuelState) command(cmd DuelCommand, a DuelActor, now time.Time) (Event, 
 		if err != nil {
 			return Event{}, err
 		}
+		if err := s.editable(t, a); err != nil {
+			return Event{}, err
+		}
 		switch {
 		case t.StartedAt == nil || t.Done() || cmd.Game != len(t.Games)+1 || (cmd.Game == 1 && t.Blind != ""):
 			return Event{}, ErrGame

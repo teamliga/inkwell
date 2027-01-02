@@ -471,6 +471,10 @@ func TestDuelOnPlayIsOptional(t *testing.T) {
 	starts("voided", SideB)
 	duelMust(t, r, mgrA, kickoff, duelGame(1, 1, SideB))
 	starts("game 1 corrected", "")
+	duelMust(t, r, duelAdmin, kickoff, onPlay(1, 2, SideA))
+	starts("entered by an admin", SideA)
+	duelMust(t, r, mgrA, kickoff, duelGame(1, 1, SideA))
+	starts("game 1 corrected again", "")
 }
 
 func TestDuelConfirmAndPublish(t *testing.T) {
@@ -660,6 +664,12 @@ func TestDuelKnockoutDecider(t *testing.T) {
 	duelIs(t, duelDo(r, mgrA, after, DuelCommand{Type: ActCaptain, Player: 11}), ErrPlayer)
 	duelMust(t, r, mgrA, after, DuelCommand{Type: ActCaptain, Player: 2})
 	duelIs(t, duelDo(r, mgrA, after, duelGame(4, 3, SideA)), ErrDeciderOpen)
+	frozen := *r
+	frozen.Events = slices.Clone(r.Events)
+	reopened := DuelCommand{Type: ActOnPlay, Table: 4, Game: 3, OnPlay: SideA}
+	duelMust(t, &frozen, duelAdmin, after, DuelCommand{Type: ActVoid, Table: 4, Game: 3})
+	duelIs(t, duelDo(&frozen, mgrA, after, reopened), ErrDeciderOpen)
+	duelMust(t, &frozen, duelAdmin, after, reopened)
 	v := ProjectDuel(*r, duelState(t, r, after), mgrB, after)
 	for _, e := range v.Log {
 		if _, ok := e.Data["player"]; e.Type == EvCaptain && ok {
@@ -692,6 +702,20 @@ func TestDuelKnockoutDecider(t *testing.T) {
 		DuelCommand{Type: ActOnPlay, Table: DeciderTable, Game: 1, OnPlay: SideA}, duelGame(DeciderTable, 1, SideB))
 	if g := duelState(t, r, after).decider().Games[0]; g.OnPlay != SideA {
 		t.Errorf("the decider's entered start: %q", g.OnPlay)
+	}
+}
+
+// Rooms from before the lineup rule may have any roster player as captain.
+func TestDuelReplaysCaptainOutsideLineup(t *testing.T) {
+	r := duelRoom("semi1")
+	toDuelPlaying(t, r)
+	playAll(t, r, []string{"a", "a"}, []string{"b", "b"}, []string{"a", "b", "a"}, []string{"b", "a", "b"})
+	r.Events = append(r.Events, Event{Seq: r.Events[len(r.Events)-1].Seq + 1, Type: EvCaptain, Account: ptr(mgrA.Account),
+		Payload: []byte(`{"team":"a","player":5}`), At: after})
+	duelMust(t, r, mgrB, after, DuelCommand{Type: ActCaptain, Player: 12})
+	tb := ProjectDuel(*r, duelState(t, r, after), mgrA, after).Tables[DeciderTable-1]
+	if tb.A.Player == nil || tb.A.Player.Slug != "spieler-5" || tb.A.Ink != nil || tb.B.Ink == nil {
+		t.Errorf("captains %+v, %+v", tb.A, tb.B)
 	}
 }
 
